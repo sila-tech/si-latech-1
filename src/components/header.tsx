@@ -1,155 +1,153 @@
 'use client';
 
+import React, { useState } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
-import { Phone, MessageCircle, Menu, X, Calculator, ShoppingBag } from 'lucide-react';
-import { useState } from 'react';
-import { cn } from '@/lib/utils';
-import { Button } from '@/components/ui/button';
+import { Phone, Menu, X, ArrowUpRight } from 'lucide-react';
 
-const phoneNumber = '254185218251';
-const whatsappUrl = `https://wa.me/${phoneNumber}?text=${encodeURIComponent('Hello SI-LATECH, I would like to inquire about purchasing precast beams and blocks.')}`;
-
-const navLinks = [
-  { href: '/#marketplace', label: 'Marketplace' },
-  { href: '/#calculator', label: 'Calculator' },
-  { href: '/contact', label: 'Contact' },
-];
+const HOTLINE_DISPLAY = '0185218251';
+const HOTLINE_TEL = '+254185218251';
+const WHATSAPP_URL = `https://wa.me/254185218251?text=${encodeURIComponent('Hello SI-LATECH, I would like to inquire about your Precast Slab Systems.')}`;
 
 export function Header() {
-  const pathname = usePathname();
-  const [mobileOpen, setMobileOpen] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   return (
-    <header className="sticky top-0 z-50 w-full border-b border-slate-200/80 bg-white/95 backdrop-blur-md shadow-xs transition-all">
-      <div className="container flex h-20 items-center justify-between mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+    <header className="fixed top-0 left-0 right-0 z-50 h-[60px] bg-white border-b border-slate-200/90 shadow-xs">
+      <div className="max-w-7xl mx-auto h-full px-4 sm:px-6 lg:px-8 flex items-center justify-between">
         
-        {/* Logo + Brand */}
-        <div className="flex items-center gap-3">
-          <Link href="/" className="flex h-12 w-12 sm:h-14 sm:w-14 items-center justify-center overflow-hidden shrink-0">
-            <img src="/logo.png" alt="SI-LATECH Logo" className="h-full w-full object-contain" />
-          </Link>
+        {/* Left: Brand Logo + Wordmark */}
+        <Link href="/" className="flex items-center gap-3 shrink-0 group">
+          <img 
+            src="/logo.png" 
+            alt="SI-LATECH Logo" 
+            className="h-9 w-9 object-contain transition-transform group-hover:scale-105" 
+          />
           <div className="flex flex-col">
-            <span className="text-xl sm:text-2xl font-black leading-none tracking-tight text-slate-950">SI-LATECH</span>
-            <span className="text-[9px] sm:text-[10px] font-bold uppercase tracking-widest text-amber-600">Precast &amp; EcoSlabs</span>
+            <span className="text-lg font-black tracking-tighter text-slate-950 uppercase leading-none">
+              SI-LATECH
+            </span>
+            <span className="text-[8px] font-black uppercase tracking-[0.25em] text-amber-600 leading-tight">
+              Precast Systems
+            </span>
+          </div>
+        </Link>
+
+        {/* Center: 3-4 Minimal Anchor Links */}
+        <nav className="hidden md:flex items-center gap-8">
+          <a 
+            href="#products" 
+            className="text-xs font-bold uppercase tracking-wider text-slate-700 hover:text-black transition-colors"
+          >
+            Products
+          </a>
+          <a 
+            href="#ecosystem" 
+            className="text-xs font-bold uppercase tracking-wider text-slate-700 hover:text-black transition-colors"
+          >
+            Ecosystem
+          </a>
+          <a 
+            href="#comparison" 
+            className="text-xs font-bold uppercase tracking-wider text-slate-700 hover:text-black transition-colors"
+          >
+            Comparison
+          </a>
+          <a 
+            href="#calculator" 
+            className="text-xs font-bold uppercase tracking-wider text-slate-700 hover:text-black transition-colors"
+          >
+            Estimator
+          </a>
+          <a 
+            href="#inspection" 
+            className="text-xs font-bold uppercase tracking-wider text-slate-700 hover:text-black transition-colors"
+          >
+            Inspection
+          </a>
+        </nav>
+
+        {/* Right: Bold Hotline + Country Flag/Label */}
+        <div className="hidden lg:flex items-center gap-4">
+          <a 
+            href={`tel:${HOTLINE_TEL}`} 
+            className="flex items-center gap-2 text-xs font-black tracking-wide text-slate-950 hover:text-amber-600 transition-colors"
+          >
+            <span className="text-[10px] font-bold tracking-widest text-slate-400 uppercase">
+              TELEPHONE HOTLINE:
+            </span>
+            <span className="underline underline-offset-4 decoration-amber-500 font-black">
+              {HOTLINE_DISPLAY}
+            </span>
+          </a>
+
+          <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100 border border-slate-200 text-[11px] font-black text-slate-800">
+            <span>🇰🇪</span>
+            <span className="tracking-wider">KENYA</span>
           </div>
         </div>
 
-        {/* Desktop Nav Links */}
-        <nav className="hidden md:flex items-center gap-2">
-          {navLinks.map(({ href, label }) => (
-            <a
-              key={href}
-              href={href}
-              className={cn(
-                'px-4 py-2 rounded-xl text-sm font-bold transition-colors text-slate-700 hover:bg-slate-100 hover:text-slate-950'
-              )}
-            >
-              {label}
-            </a>
-          ))}
-          <Link
-            href="/partner/login"
-            className="px-4 py-2 rounded-xl text-sm font-semibold transition-colors text-slate-600 hover:bg-slate-100 hover:text-slate-900"
-          >
-            Sign In
-          </Link>
-        </nav>
-
-        {/* Desktop Right CTA Buttons */}
-        <div className="hidden md:flex items-center gap-3">
+        {/* Mobile Hamburger Button */}
+        <div className="flex md:hidden items-center gap-2">
           <a
-            href={whatsappUrl}
+            href={WHATSAPP_URL}
             target="_blank"
             rel="noopener noreferrer"
-            aria-label="WhatsApp SI-LATECH"
-            className="flex items-center gap-1.5 bg-[#25D366] hover:bg-[#1fbb57] text-white px-4 py-2.5 rounded-xl text-xs font-bold transition-all shadow-xs"
+            className="px-3 py-1 rounded-full bg-[#25D366] text-white text-xs font-bold flex items-center gap-1 shadow-xs"
           >
-            <MessageCircle size={15} />
-            WhatsApp Order
+            Chat
           </a>
-
-          <Button
-            asChild
-            className="bg-slate-950 hover:bg-slate-800 text-amber-400 font-bold px-4 py-2.5 text-xs rounded-xl shadow-md transition-all hover:scale-105 border border-slate-800"
-          >
-            <a href="/#calculator" className="flex items-center gap-1.5">
-              <Calculator className="h-4 w-4 text-amber-400" />
-              Material Estimator
-            </a>
-          </Button>
-        </div>
-
-        {/* Mobile Header Right: WhatsApp + Prominent Calculate CTA + Hamburger */}
-        <div className="flex md:hidden items-center gap-2 shrink-0">
-          <a
-            href={whatsappUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label="WhatsApp SI-LATECH"
-            className="flex items-center justify-center w-9 h-9 rounded-xl bg-[#25D366] text-white shadow-xs active:scale-95 transition-transform"
-          >
-            <MessageCircle size={17} />
-          </a>
-
-          <Button
-            asChild
-            size="sm"
-            className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold px-3 py-1.5 text-xs rounded-xl shadow-xs active:scale-95 transition-transform"
-          >
-            <a href="/#calculator" className="flex items-center gap-1">
-              <Calculator className="h-3.5 w-3.5" />
-              <span>Calculate</span>
-            </a>
-          </Button>
-
           <button
-            onClick={() => setMobileOpen(!mobileOpen)}
-            aria-label="Toggle navigation menu"
-            className="flex items-center justify-center w-10 h-10 rounded-xl bg-slate-100 text-slate-800 hover:bg-slate-200 active:scale-95 transition-all"
+            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+            aria-label="Toggle mobile menu"
+            className="p-1.5 text-slate-800 hover:text-black rounded-lg"
           >
-            {mobileOpen ? <X size={20} /> : <Menu size={20} />}
+            {mobileMenuOpen ? <X size={22} /> : <Menu size={22} />}
           </button>
         </div>
-
       </div>
 
-      {/* Mobile Dropdown Menu */}
-      {mobileOpen && (
-        <div className="md:hidden border-t border-slate-100 bg-white px-4 py-4 space-y-2 shadow-2xl animate-in slide-in-from-top-2 duration-200">
-          {navLinks.map(({ href, label }) => (
-            <a
-              key={href}
-              href={href}
-              onClick={() => setMobileOpen(false)}
-              className="block px-4 py-3 rounded-xl text-sm font-bold text-slate-900 hover:bg-slate-50 transition-colors"
-            >
-              {label}
-            </a>
-          ))}
-          <Link
-            href="/partner/login"
-            onClick={() => setMobileOpen(false)}
-            className="block px-4 py-3 rounded-xl text-sm font-bold text-slate-600 hover:bg-slate-50 transition-colors"
+      {/* Mobile Drawer */}
+      {mobileMenuOpen && (
+        <div className="md:hidden bg-white border-b border-slate-200 px-6 py-4 space-y-3 shadow-lg">
+          <a 
+            href="#products" 
+            onClick={() => setMobileMenuOpen(false)}
+            className="block text-sm font-bold uppercase tracking-wider text-slate-800"
           >
-            Sign In
-          </Link>
-          <div className="pt-3 grid grid-cols-2 gap-2 border-t border-slate-100">
-            <a
-              href={whatsappUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={() => setMobileOpen(false)}
-              className="flex items-center justify-center gap-1.5 bg-[#25D366] text-white py-3 rounded-xl text-xs font-bold shadow-xs active:scale-95 transition-transform"
-            >
-              <MessageCircle size={15} /> WhatsApp
-            </a>
-            <a
-              href="tel:+254185218251"
-              onClick={() => setMobileOpen(false)}
-              className="flex items-center justify-center gap-1.5 bg-slate-900 text-white py-3 rounded-xl text-xs font-bold shadow-xs active:scale-95 transition-transform"
-            >
-              <Phone size={15} /> Call Factory
+            Products
+          </a>
+          <a 
+            href="#ecosystem" 
+            onClick={() => setMobileMenuOpen(false)}
+            className="block text-sm font-bold uppercase tracking-wider text-slate-800"
+          >
+            Ecosystem
+          </a>
+          <a 
+            href="#comparison" 
+            onClick={() => setMobileMenuOpen(false)}
+            className="block text-sm font-bold uppercase tracking-wider text-slate-800"
+          >
+            Comparison
+          </a>
+          <a 
+            href="#calculator" 
+            onClick={() => setMobileMenuOpen(false)}
+            className="block text-sm font-bold uppercase tracking-wider text-slate-800"
+          >
+            Material Estimator
+          </a>
+          <a 
+            href="#inspection" 
+            onClick={() => setMobileMenuOpen(false)}
+            className="block text-sm font-bold uppercase tracking-wider text-slate-800"
+          >
+            Request Inspection
+          </a>
+          <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-xs">
+            <span className="text-slate-500 font-bold">HOTLINE:</span>
+            <a href={`tel:${HOTLINE_TEL}`} className="font-black text-slate-950">
+              {HOTLINE_DISPLAY} 🇰🇪
             </a>
           </div>
         </div>
