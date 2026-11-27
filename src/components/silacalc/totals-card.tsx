@@ -21,7 +21,6 @@ import {
   Coins,
   Hammer,
   Scale,
-  Lock,
 } from 'lucide-react';
 import { Separator } from '../ui/separator';
 import { useCalculator } from '@/context/calculator-context';
@@ -29,9 +28,6 @@ import { Switch } from '@/components/ui/switch';
 import { OrderModal } from './order-modal';
 import { useFirebase } from '@/firebase';
 import { saveGeneratedQuote } from '@/lib/firestore';
-import { useStaffSession } from '@/hooks/use-staff-session';
-
-const MARGIN_PRESETS = [8, 10, 12, 15];
 
 function formatKes(amount: number): string {
   return amount.toLocaleString('en-KE', {
@@ -44,8 +40,6 @@ export function TotalsCard() {
   const {
     rooms,
     totals,
-    settings,
-    setSettings,
     costEstimationEnabled,
     setCostEstimationEnabled,
     pricingRates,
@@ -59,21 +53,12 @@ export function TotalsCard() {
   } = useCalculator();
 
   const { firestore } = useFirebase();
-  const isStaff = useStaffSession();
   const [isOrderModalOpen, setIsOrderModalOpen] = useState(false);
 
   const {
     totalArea,
     totalBlocks,
-    totalActualBeamLength,
     totalInvoiceBeamLength,
-    totalProfitBeamLength,
-    totalBeamProfitValue,
-    totalGrossExtraMetresValue,
-    totalExtraMetresVat,
-    totalNetExtraMetresProfit,
-    totalBlockCommission,
-    totalProjectProfit,
     totalCementBags,
     totalSandTonnes,
     totalBallastTonnes,
@@ -127,28 +112,11 @@ export function TotalsCard() {
   const blocksTonnage = totals.blocksTonnage ?? (totalBlocks * 12) / 1000;
   const totalTonnage = totals.totalTonnage ?? beamsTonnage + blocksTonnage;
 
-  // Staff-only profit figures
-  const grossBeamProfit = totalGrossExtraMetresValue ?? totalBeamProfitValue ?? 0;
-  const vatOnExtraMetres = totalExtraMetresVat ?? grossBeamProfit * 0.16;
-  const netBeamProfit = totalNetExtraMetresProfit ?? grossBeamProfit - vatOnExtraMetres;
-  const blockComm = totalBlockCommission ?? 0;
-  const grossTotalProfit = totalProjectProfit ?? grossBeamProfit + blockComm;
-  const netTakeHomeProfit = netBeamProfit + blockComm;
-  const currentMarginPct = settings.profitMarginPercentage ?? 15;
-
   const headerBadgeText = isHybrid
     ? 'Hybrid (T-Beam + Flat)'
     : effectiveSingleType === 'tbeam'
       ? 'T-Beam System'
       : 'Flat Beam';
-
-  const handleMarginChange = (nextMargin: number) => {
-    const safeVal = Number.isFinite(nextMargin) ? Math.max(0, Math.min(60, nextMargin)) : 0;
-    setSettings((prev) => ({
-      ...prev,
-      profitMarginPercentage: safeVal,
-    }));
-  };
 
   const handleWhatsAppShare = () => {
     if (!firestore) return;
@@ -757,177 +725,6 @@ export function TotalsCard() {
                 <span className="text-[10px] text-white/75 pt-1 block">
                   Subject to final drawing review &amp; site delivery distance
                 </span>
-              </div>
-            </>
-          )}
-
-          {/* STAFF-ONLY INTERNAL MARGIN, RATE OVERRIDE & LIVE PROFIT PANEL */}
-          {isStaff && (
-            <>
-              <Separator className="bg-[#E4E2DC]" />
-              <div className="p-4 bg-[#FAF9F7] border border-[#095388]/35 rounded-[6px] space-y-3.5">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-1.5">
-                    <Lock size={13} className="text-[#095388]" />
-                    <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#095388]">
-                      Internal Profit &amp; Margin (Staff Only)
-                    </span>
-                  </div>
-                  <span className="font-code text-[10px] font-semibold px-2 py-0.5 rounded-[3px] bg-[#095388] text-white">
-                    {currentMarginPct}% Margin
-                  </span>
-                </div>
-
-                {/* Margin % Quick Presets + Custom Input */}
-                <div className="space-y-1.5">
-                  <span className="text-[11px] font-medium text-[#4B5262] block">
-                    Profit Margin (%)
-                  </span>
-                  <div className="flex items-center gap-1.5">
-                    {MARGIN_PRESETS.map((preset) => (
-                      <button
-                        key={preset}
-                        type="button"
-                        onClick={() => handleMarginChange(preset)}
-                        className={`px-2.5 py-1 text-xs font-code font-semibold rounded-[4px] border transition-colors ${
-                          currentMarginPct === preset
-                            ? 'bg-[#141619] text-white border-[#141619]'
-                            : 'bg-white text-[#4B5262] border-[#D8D5CD] hover:border-[#141619]'
-                        }`}
-                      >
-                        {preset}%
-                      </button>
-                    ))}
-                    <div className="flex items-center ml-auto gap-1">
-                      <input
-                        type="number"
-                        min={0}
-                        max={60}
-                        step={0.5}
-                        value={currentMarginPct}
-                        onChange={(e) => handleMarginChange(parseFloat(e.target.value) || 0)}
-                        className="w-16 h-7 px-2 border border-[#D8D5CD] rounded-[4px] bg-white text-[#141619] font-code text-xs font-semibold text-right focus:outline-none focus:border-[#095388]"
-                        aria-label="Custom profit margin percentage"
-                      />
-                      <span className="text-xs text-[#6E7480]">%</span>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Quick Rate Overrides for Current Quote */}
-                <div className="grid grid-cols-2 gap-2 pt-1">
-                  <label className="flex flex-col gap-1 text-[10px] text-[#6E7480]">
-                    <span>T-Beam Rate (KES/m)</span>
-                    <input
-                      type="number"
-                      value={tbeamRate}
-                      onChange={(e) =>
-                        setPricingRates((prev) => ({
-                          ...prev,
-                          beamTbeamRate: parseFloat(e.target.value) || 0,
-                        }))
-                      }
-                      className="h-7 px-2 border border-[#D8D5CD] rounded-[4px] bg-white text-[#141619] font-code text-xs font-semibold focus:outline-none focus:border-[#095388]"
-                    />
-                  </label>
-                  <label className="flex flex-col gap-1 text-[10px] text-[#6E7480]">
-                    <span>Flat Beam Rate (KES/m)</span>
-                    <input
-                      type="number"
-                      value={flatBeamRate}
-                      onChange={(e) =>
-                        setPricingRates((prev) => ({
-                          ...prev,
-                          beamFlatRate: parseFloat(e.target.value) || 0,
-                        }))
-                      }
-                      className="h-7 px-2 border border-[#D8D5CD] rounded-[4px] bg-white text-[#141619] font-code text-xs font-semibold focus:outline-none focus:border-[#095388]"
-                    />
-                  </label>
-                  <label className="flex flex-col gap-1 text-[10px] text-[#6E7480]">
-                    <span>T-Block 150mm (KES)</span>
-                    <input
-                      type="number"
-                      value={tblockRate}
-                      onChange={(e) =>
-                        setPricingRates((prev) => ({
-                          ...prev,
-                          blockTbeamRate: parseFloat(e.target.value) || 0,
-                        }))
-                      }
-                      className="h-7 px-2 border border-[#D8D5CD] rounded-[4px] bg-white text-[#141619] font-code text-xs font-semibold focus:outline-none focus:border-[#095388]"
-                    />
-                  </label>
-                  <label className="flex flex-col gap-1 text-[10px] text-[#6E7480]">
-                    <span>Flat Block 120mm (KES)</span>
-                    <input
-                      type="number"
-                      value={flatBlockRate}
-                      onChange={(e) =>
-                        setPricingRates((prev) => ({
-                          ...prev,
-                          blockFlatRate: parseFloat(e.target.value) || 0,
-                        }))
-                      }
-                      className="h-7 px-2 border border-[#D8D5CD] rounded-[4px] bg-white text-[#141619] font-code text-xs font-semibold focus:outline-none focus:border-[#095388]"
-                    />
-                  </label>
-                </div>
-
-                {/* Live Profit Breakdown */}
-                <div className="bg-white border border-[#E4E2DC] rounded-[4px] p-3 space-y-1.5 text-xs">
-                  <div className="flex justify-between text-[#4B5262]">
-                    <span>Beams &amp; Blocks Quote</span>
-                    <strong className="font-code text-[#141619]">
-                      KES {formatKes(precastSubtotal)}
-                    </strong>
-                  </div>
-                  <div className="flex justify-between text-[#6E7480] text-[11px]">
-                    <span>Actual → Invoiced Beams</span>
-                    <span className="font-code">
-                      {totalActualBeamLength.toFixed(2)}m → {totalInvoiceBeamLength.toFixed(2)}m (+
-                      {totalProfitBeamLength.toFixed(2)}m)
-                    </span>
-                  </div>
-                  <Separator className="bg-[#E4E2DC] my-1" />
-                  <div className="flex justify-between text-[#4B5262]">
-                    <span>Gross Beam Profit ({currentMarginPct}%)</span>
-                    <span className="font-code font-medium text-[#141619]">
-                      KES {formatKes(grossBeamProfit)}
-                    </span>
-                  </div>
-                  <div className="flex justify-between text-[#6E7480] text-[11px]">
-                    <span>Less 16% VAT on Extra Metres</span>
-                    <span className="font-code text-[#B91C1C]">
-                      - KES {formatKes(vatOnExtraMetres)}
-                    </span>
-                  </div>
-                  <div className="flex justify-between text-[#4B5262]">
-                    <span>Net Beam Profit</span>
-                    <span className="font-code font-medium text-[#141619]">
-                      KES {formatKes(netBeamProfit)}
-                    </span>
-                  </div>
-                  <div className="flex justify-between text-[#4B5262]">
-                    <span>Block Commission (KES 5/pc)</span>
-                    <span className="font-code font-medium text-[#141619]">
-                      KES {formatKes(blockComm)}
-                    </span>
-                  </div>
-                  <Separator className="bg-[#E4E2DC] my-1" />
-                  <div className="flex justify-between items-center pt-0.5">
-                    <span className="font-semibold text-[#141619]">Total Gross Profit</span>
-                    <strong className="font-code text-sm font-semibold text-[#141619]">
-                      KES {formatKes(grossTotalProfit)}
-                    </strong>
-                  </div>
-                  <div className="flex justify-between items-center bg-[#EEF5FA] -mx-3 -mb-3 px-3 py-2 mt-1.5 rounded-b-[4px] border-t border-[#095388]/20">
-                    <span className="font-semibold text-[#095388]">Net Take-Home (After VAT)</span>
-                    <strong className="font-code text-sm font-semibold text-[#095388]">
-                      KES {formatKes(netTakeHomeProfit)}
-                    </strong>
-                  </div>
-                </div>
               </div>
             </>
           )}
