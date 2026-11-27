@@ -5,7 +5,7 @@ import { Phone, MessageCircle, Mail, MapPin, Clock, ArrowRight, Building } from 
 import { Button } from '@/components/ui/button';
 
 const phoneNumber = '254185218251';
-const whatsappUrl = `https://wa.me/${phoneNumber}?text=${encodeURIComponent('Hello SI-LATECH, I would like to make an inquiry about your Beam and Block Slab system.')}`;
+const whatsappUrl = `https://wa.me/${phoneNumber}?text=${encodeURIComponent('Hello SilaPrecast & EcoSlabs, I would like to make an inquiry about your Beam and Block Slab system.')}`;
 
 export function ContactSection() {
   return (
@@ -73,8 +73,8 @@ export function ContactSection() {
               <p className="text-xs text-slate-400">Send your architectural drawings for a detailed quote.</p>
             </div>
             <Button asChild variant="outline" className="w-full border-slate-600 text-slate-200 hover:bg-slate-700 rounded-xl">
-              <a href="mailto:info@si-latech.com" className="flex items-center justify-center gap-2">
-                info@si-latech.com
+              <a href="mailto:info@SilaPrecast & EcoSlabs.com" className="flex items-center justify-center gap-2">
+                info@SilaPrecast & EcoSlabs.com
               </a>
             </Button>
           </div>

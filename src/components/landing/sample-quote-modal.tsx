@@ -22,7 +22,7 @@ export function SampleQuoteModal({ open, onOpenChange }: SampleQuoteModalProps) 
               </div>
               <div>
                 <DialogTitle className="text-xl font-bold text-slate-900">Sample Material Estimate PDF</DialogTitle>
-                <DialogDescription className="text-xs text-slate-500">Official SI-LATECH Client Quote Preview</DialogDescription>
+                <DialogDescription className="text-xs text-slate-500">Official SilaPrecast & EcoSlabs Client Quote Preview</DialogDescription>
               </div>
             </div>
             <Button size="sm" variant="outline" onClick={() => window.print()} className="hidden sm:flex gap-1.5">
@@ -42,7 +42,7 @@ export function SampleQuoteModal({ open, onOpenChange }: SampleQuoteModalProps) 
                   <div className="w-8 h-8 rounded bg-slate-900 flex items-center justify-center text-amber-500 font-black text-xs">
                     SIL
                   </div>
-                  <span className="text-lg font-black text-slate-900 tracking-tight">SI-LATECH</span>
+                  <span className="text-lg font-black text-slate-900 tracking-tight">SilaPrecast & EcoSlabs</span>
                 </div>
                 <p className="text-[11px] text-slate-500 mt-1">Beam & Block Floor System Specialists</p>
                 <p className="text-[11px] text-slate-500">Ruiru, Kiambu | Tel: +254 185 218 251</p>

@@ -142,7 +142,7 @@ export function TechnicalGuide() {
         </div>
         <div className="p-4 border-t border-white/5 text-center">
             <p className="text-[10px] text-slate-500 font-medium italic">
-                @si-latech, a better simpler and cost effective way to build.
+                SilaPrecast & EcoSlabs — a better, simpler and cost effective way to build.
             </p>
         </div>
       </CardContent>

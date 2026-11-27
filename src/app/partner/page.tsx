@@ -196,7 +196,7 @@ export default function PartnerDashboard() {
         router.push('/partner/login');
     };
 
-    // Calculate Partner Project Totals with Hidden 1-beam SI-LATECH cut + Partner Margin %
+    // Calculate Partner Project Totals with Hidden 1-beam SilaPrecast & EcoSlabs cut + Partner Margin %
     const calculationSettings: CalculationDefaults = useMemo(() => ({
         ...DEFAULTS,
         beamType,
@@ -292,7 +292,7 @@ export default function PartnerDashboard() {
                                 </Badge>
                             </div>
                             <p className="text-xs text-slate-500 font-medium">
-                                Beam & Block Estimator &bull; Offline Ready
+                                Beam & Block Calculator &bull; Offline Ready
                             </p>
                         </div>
                     </div>
@@ -674,7 +674,7 @@ export default function PartnerDashboard() {
                             {/* Mandatory Uneditable Footer Notice */}
                             <div className="pt-2 text-center space-y-1">
                                 <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest block">
-                                    Powered by SI-LATECH
+                                    Powered by SilaPrecast & EcoSlabs
                                 </span>
                                 <span className="text-[10px] text-slate-500 font-medium block">
                                     All materials are to be paid to PROMAX KENYA LTD

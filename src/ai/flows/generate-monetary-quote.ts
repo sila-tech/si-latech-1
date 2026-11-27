@@ -34,7 +34,7 @@ const generateMonetaryQuoteFlow = ai.defineFlow(
   },
   async (input) => {
     const { text } = await ai.generate({
-      prompt: `You are a professional construction cost estimator for SI-LATECH. Based on the material quantities and the region provided, you will generate a monetary quote.
+      prompt: `You are a professional construction cost and material calculator for SilaPrecast & EcoSlabs. Based on the material quantities and the region provided, you will generate a monetary quote.
 
 Material Quantities:
 - Blocks: ${input.blocks}

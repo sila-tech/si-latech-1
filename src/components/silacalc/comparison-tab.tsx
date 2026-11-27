@@ -167,7 +167,7 @@ export function ComparisonTab() {
     const tradTotalCost = tradConcreteCost + tradSteelCost + tradTimberCost + tradLaborCost;
 
 
-    // ─── B. SI-LATECH SYSTEM CALCULATIONS ───
+    // ─── B. SilaPrecast SYSTEM CALCULATIONS ───
     let silaBeamsM = 0;
     let silaBlocksPcs = 0;
     let silaConcreteVol = 0;
@@ -221,7 +221,7 @@ export function ComparisonTab() {
                             (silaSandT * localRates.sandRate) + 
                             (silaBallastT * localRates.ballastRate);
     const silaBrcCost = silaBRCrolls * localRates.brcRate;
-    // Shuttering & props for SI-LATECH is prop rental/use rate (e.g. KSh 100/pc)
+    // Shuttering & props for SilaPrecast is prop rental/use rate (e.g. KSh 100/pc)
     const silaTimberCost = silaProps * localRates.propRentalRate; 
     const silaLaborCost = area * localRates.silatechLaborRate;
 
@@ -305,7 +305,7 @@ export function ComparisonTab() {
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(22);
     doc.setTextColor(primaryColor);
-    doc.text('SI-LATECH', 14, 20);
+    doc.text('SilaPrecast', 14, 20);
 
     doc.setFontSize(14);
     doc.setFont('helvetica', 'normal');
@@ -350,7 +350,7 @@ export function ComparisonTab() {
     doc.setTextColor(primaryColor);
     doc.text('1. Structural Material Quantities Comparison', 14, 95);
 
-    const quantHeaders = ['Material Item', 'Traditional Solid Slab', 'SI-LATECH Slab', 'Material Saved', '% Saved'];
+    const quantHeaders = ['Material Item', 'Traditional Solid Slab', 'SilaPrecast Slab', 'Material Saved', '% Saved'];
     const quantRows = [
       ['Wet Concrete Volume', `${comparisonData.traditional.concreteVol.toFixed(1)} m³`, `${comparisonData.silatech.concreteVol.toFixed(1)} m³`, `${comparisonData.savings.concreteVol.toFixed(1)} m³`, `${(comparisonData.savings.concreteVol / comparisonData.traditional.concreteVol * 100).toFixed(1)}%`],
       ['Cement (50kg bags)', `${comparisonData.traditional.cementBags} bags`, `${comparisonData.silatech.cementBags} bags`, `${comparisonData.savings.cementBags} bags`, `${(comparisonData.savings.cementBags / comparisonData.traditional.cementBags * 100).toFixed(1)}%`],
@@ -385,7 +385,7 @@ export function ComparisonTab() {
     doc.setTextColor(primaryColor);
     doc.text('2. Financial Cost Comparison (KSh)', 14, finalY + 12);
 
-    const costHeaders = ['Cost Component', 'Traditional Solid Slab', 'SI-LATECH Slab', 'Net Cost Variance'];
+    const costHeaders = ['Cost Component', 'Traditional Solid Slab', 'SilaPrecast Slab', 'Net Cost Variance'];
     const costRows = [
       ['Concrete Materials', `KSh ${comparisonData.traditional.concreteCost.toLocaleString('en-US', { maximumFractionDigits: 0 })}`, `KSh ${comparisonData.silatech.concreteCost.toLocaleString('en-US', { maximumFractionDigits: 0 })}`, `Saved KSh ${(comparisonData.traditional.concreteCost - comparisonData.silatech.concreteCost).toLocaleString('en-US', { maximumFractionDigits: 0 })}`],
       ['Structural Steel (Rebars/BRC)', `KSh ${comparisonData.traditional.steelCost.toLocaleString('en-US', { maximumFractionDigits: 0 })}`, `KSh ${comparisonData.silatech.brcCost.toLocaleString('en-US', { maximumFractionDigits: 0 })}`, `Saved KSh ${(comparisonData.traditional.steelCost - comparisonData.silatech.brcCost).toLocaleString('en-US', { maximumFractionDigits: 0 })}`],
@@ -420,9 +420,9 @@ export function ComparisonTab() {
     doc.setFontSize(8);
     doc.setTextColor(140);
     doc.text('Note: Material quantities and costs are estimates based on standard builder parameters and custom input unit rates.', 14, finalY + 12);
-    doc.text('SI-LATECH precast beam costs are calculated using retail billing counts which include standard waste markups and commissions.', 14, finalY + 16);
+    doc.text('SilaPrecast precast beam costs are calculated using retail billing counts which include standard waste markups and commissions.', 14, finalY + 16);
 
-    doc.save(`SI-LATECH-Savings-Report-${reportId}.pdf`);
+    doc.save(`SilaPrecast-Savings-Report-${reportId}.pdf`);
   };
 
   return (
@@ -433,7 +433,7 @@ export function ComparisonTab() {
         <div>
           <h2 className="text-xl font-bold tracking-tight text-slate-800 flex items-center gap-2">
             <TrendingUp className="text-[#095388] h-5 w-5" />
-            Traditional vs. SI-LATECH Slab Comparison
+            Traditional vs. SilaPrecast Slab Comparison
           </h2>
           <p className="text-slate-500 text-xs mt-1">
             Compare material quantities, time schedules, and financial costs side-by-side.
@@ -725,7 +725,7 @@ export function ComparisonTab() {
                   <strong className="text-slate-800 text-sm">{comparisonData.traditional.concreteVol.toFixed(1)} m³</strong>
                 </div>
                 <div className="flex justify-between items-center border-b border-slate-100 pb-2">
-                  <span>SI-LATECH Slab (50mm + ribs)</span>
+                  <span>SilaPrecast Slab (50mm + ribs)</span>
                   <strong className="text-slate-800 text-sm">{comparisonData.silatech.concreteVol.toFixed(1)} m³</strong>
                 </div>
                 
@@ -763,7 +763,7 @@ export function ComparisonTab() {
                   <strong className="text-slate-800 text-sm">{comparisonData.traditional.steelKg.toFixed(0)} kg</strong>
                 </div>
                 <div className="flex justify-between items-center border-b border-slate-100 pb-2">
-                  <span>SI-LATECH Slab (BRC A98 Mesh)</span>
+                  <span>SilaPrecast Slab (BRC A98 Mesh)</span>
                   <strong className="text-slate-800 text-sm">{comparisonData.silatech.BRCrolls > 0 ? `${comparisonData.silatech.BRCrolls} rolls (~165 kg)` : '0 kg'}</strong>
                 </div>
                 
@@ -775,7 +775,7 @@ export function ComparisonTab() {
                   <Separator className="bg-emerald-200/50" />
                   <p className="text-[11px] font-medium leading-relaxed">
                     **Saved {comparisonData.savings.steelKg.toFixed(0)} kg** of Y10 rebar reinforcement. 
-                    All structural reinforcing is built into SI-LATECH beams at the factory. 
+                    All structural reinforcing is built into SilaPrecast beams at the factory. 
                     No days spent binding or welding steel on site.
                   </p>
                 </div>
@@ -801,7 +801,7 @@ export function ComparisonTab() {
                   <strong className="text-slate-800 text-sm">{comparisonData.traditional.plywoodM2.toFixed(0)} m²</strong>
                 </div>
                 <div className="flex justify-between items-center border-b border-slate-100 pb-2">
-                  <span>SI-LATECH Slab Shuttering</span>
+                  <span>SilaPrecast Slab Shuttering</span>
                   <strong className="text-slate-800 text-sm">0 m² (Blocks act as deck)</strong>
                 </div>
                 
@@ -903,7 +903,7 @@ export function ComparisonTab() {
                     />
                   </div>
                   <div>
-                    <Label className="text-[10px] font-bold text-slate-500">SI-LATECH Labor (per m²)</Label>
+                    <Label className="text-[10px] font-bold text-slate-500">SilaPrecast Labor (per m²)</Label>
                     <Input 
                       type="number" 
                       value={localRates.silatechLaborRate} 
@@ -912,7 +912,7 @@ export function ComparisonTab() {
                     />
                   </div>
                   <div>
-                    <Label className="text-[10px] font-bold text-slate-500">SI-LATECH Prop Rental (per pc)</Label>
+                    <Label className="text-[10px] font-bold text-slate-500">SilaPrecast Prop Rental (per pc)</Label>
                     <Input 
                       type="number" 
                       value={localRates.propRentalRate} 
@@ -933,7 +933,7 @@ export function ComparisonTab() {
                   <tr className="bg-slate-50 text-slate-400 font-bold border-b border-slate-100 text-[10px] uppercase tracking-wider">
                     <th className="p-4 pl-6">Cost Component</th>
                     <th className="p-4 text-right">Traditional Solid Slab</th>
-                    <th className="p-4 text-right">SI-LATECH Slab</th>
+                    <th className="p-4 text-right">SilaPrecast Slab</th>
                     <th className="p-4 text-right pr-6">Cost Savings</th>
                   </tr>
                 </thead>
@@ -1004,7 +1004,7 @@ export function ComparisonTab() {
             <CardFooter className="bg-slate-50 border-t border-slate-100/60 p-4 flex gap-1.5 text-[10px] text-slate-400 font-medium">
               <AlertCircle size={12} className="text-slate-500 mt-0.5" />
               <span>
-                Note: All prices shown for the SI-LATECH system are calculated using invoice values which automatically include standard waste markups and commissions.
+                Note: All prices shown for the SilaPrecast system are calculated using invoice values which automatically include standard waste markups and commissions.
               </span>
             </CardFooter>
           </Card>

@@ -11,7 +11,7 @@ const HOTLINE_TEL = '+254185218251';
 const NAV_LINKS = [
   { label: 'Home', href: '/' },
   { label: 'Systems', href: '/products' },
-  { label: 'Estimator', href: '/#calculator' },
+  { label: 'Calculator', href: '/#calculator' },
   { label: 'Projects', href: '/portfolio' },
   { label: 'Contact', href: '/contact' },
 ];
@@ -25,19 +25,19 @@ export function Header() {
       <div className="max-w-7xl mx-auto h-full px-5 sm:px-8 flex items-center justify-between gap-6">
         {/* Left: Clean Brand Emblem + Wordmark */}
         <Link href="/" className="flex items-center gap-3 shrink-0">
-          <div className="h-9 w-9 overflow-hidden flex items-center justify-center bg-white shrink-0">
+          <div className="h-10 w-10 flex items-center justify-center shrink-0">
             <img
-              src="/logo.png"
-              alt="SI-LATECH"
-              className="h-full w-full object-contain origin-[50%_43%] scale-[2.15]"
+              src="/logo-mark.png"
+              alt="SilaPrecast & EcoSlabs"
+              className="h-full w-full object-contain"
             />
           </div>
           <div className="flex flex-col">
-            <span className="text-[17px] font-bold tracking-[-0.02em] text-[#141619] leading-none">
-              SI-LATECH
+            <span className="text-[16px] font-extrabold tracking-[-0.02em] text-[#141619] leading-none">
+              SILA PRECAST
             </span>
-            <span className="text-[10px] font-medium tracking-[0.12em] text-[#6E7480] uppercase mt-1 leading-none">
-              Precast Concrete
+            <span className="text-[10px] font-bold tracking-[0.14em] text-[#095388] uppercase mt-1 leading-none">
+              &amp; ECOSLABS
             </span>
           </div>
         </Link>

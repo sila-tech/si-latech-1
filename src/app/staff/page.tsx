@@ -259,7 +259,7 @@ export default function StaffDashboardPage() {
                 <div className="border-b border-slate-200 pb-4 mb-6">
                     <div className="flex justify-between items-start mb-6">
                         <div>
-                            <h1 className="text-3xl font-black text-slate-950 tracking-tight">SI-LATECH</h1>
+                            <h1 className="text-3xl font-black text-slate-950 tracking-tight">SilaPrecast & EcoSlabs</h1>
                             <p className="text-xs font-bold text-slate-600 uppercase tracking-wider">PRESTRESSED BEAMS &amp; CONCRETE BLOCKS</p>
                         </div>
                         <div className="text-right">
@@ -374,7 +374,7 @@ export default function StaffDashboardPage() {
                     </div>
                     
                     <div className="flex justify-between border-t pt-4 print:hidden">
-                        <p className="text-xs text-slate-400 italic">SI-LATECH Technical Document (No Financial Figures)</p>
+                        <p className="text-xs text-slate-400 italic">SilaPrecast & EcoSlabs Technical Document (No Financial Figures)</p>
                         <div className="flex gap-2">
                             <Button
                                 className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold h-11 px-6 rounded-xl gap-2 shadow-sm"

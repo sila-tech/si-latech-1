@@ -2,12 +2,13 @@ import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import 'jspdf-autotable';
 import { calculateProjectTotals, calcRoomBlocksAndBeams, calcBilledBlocks } from './calculator';
+import type { PromaxSettlementResult } from './promax-settlement';
 
 export const addLogoToPdf = (doc: jsPDF, color: string) => {
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(22);
+    doc.setFontSize(18);
     doc.setTextColor(color);
-    doc.text('SI-LATECH', 35, 18);
+    doc.text('SILAPRECAST & ECOSLABS', 35, 18);
     try {
         if (typeof window !== 'undefined') {
             const img = new window.Image();
@@ -254,7 +255,7 @@ export const generateQuotePdf = (data: {
         doc.setFont('helvetica', 'italic');
         doc.setFontSize(8);
         doc.setTextColor(100);
-        doc.text('Powered by SI-LATECH', 14, 24);
+        doc.text('Powered by SilaPrecast & EcoSlabs', 14, 24);
 
         doc.setFont('helvetica', 'normal');
         doc.setFontSize(9);
@@ -279,7 +280,7 @@ export const generateQuotePdf = (data: {
         doc.setFont('helvetica', 'italic');
         doc.setFontSize(8);
         doc.setTextColor(120);
-        doc.text('@si-latech, a better simpler and cost effective way to build.', 14, 33);
+        doc.text('SilaPrecast & EcoSlabs — a better, simpler and cost effective way to build.', 14, 33);
     }
 
     doc.setDrawColor(220, 220, 220);
@@ -445,7 +446,7 @@ export const generateQuotePdf = (data: {
         notesY += 2;
         doc.setFont('helvetica', 'bold');
         doc.setTextColor(primaryColor);
-        doc.text('Powered by SI-LATECH', 14, notesY + 2);
+        doc.text('Powered by SilaPrecast & EcoSlabs', 14, notesY + 2);
         notesY += 7;
     }
 
@@ -470,7 +471,7 @@ export const generateQuotePdf = (data: {
     const pdfFileName =
         isPartner && partnerCompanyInfo?.name
             ? `${partnerCompanyInfo.name.replace(/[^a-zA-Z0-9_-]/g, '_')}-Quote-${safeProjectSlug}.pdf`
-            : `SI-LATECH-Quote-${safeProjectSlug}.pdf`;
+            : `SilaPrecast-Quote-${safeProjectSlug}.pdf`;
 
     try {
         const blob = doc.output('blob');
@@ -950,7 +951,7 @@ export const generatePromaxPdf = (data: {
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(8.5);
     doc.setTextColor(60);
-    doc.text('• Manufactured with 50N/mm² high-strength concrete & high-tensile steel wire strands to SI-LATECH standards.', 14, finalY);
+    doc.text('• Manufactured with 50N/mm² high-strength concrete & high-tensile steel wire strands to SilaPrecast standards.', 14, finalY);
     finalY += 4.8;
     doc.text('• Verify clear spans and beam type (T-Beam vs Flat Beam) per zone before dispatch loading.', 14, finalY);
     finalY += 4.8;
@@ -1386,4 +1387,222 @@ export const exportLayoutSheetToPdf = async (elementId: string = 'printable-layo
         targetEl.style.width = prevWidth;
         return false;
     }
+};
+
+export const generatePromaxSettlementPdf = (data: {
+    projectInfo: {
+        projectName: string;
+        clientName: string;
+        projectLocation: string;
+    };
+    settlement: PromaxSettlementResult;
+}) => {
+    const { projectInfo, settlement } = data;
+    const doc = new jsPDF();
+    const primaryColor = '#095388';
+    const darkInk = '#141619';
+    const reportDate = new Date().toLocaleDateString('en-GB');
+    const stmtNo = `STMT-${String(Date.now()).slice(-6)}`;
+    const fmt = (n: number) =>
+        n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+    addLogoToPdf(doc, primaryColor);
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(13);
+    doc.setTextColor(primaryColor);
+    doc.text('PROMAX SETTLEMENT STATEMENT', 196, 15, { align: 'right' });
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8.5);
+    doc.setTextColor(100);
+    doc.text(`Ref: ${stmtNo}   |   Date: ${reportDate}`, 196, 21, { align: 'right' });
+    doc.text('Internal Reconciliation — SI-LATECH / Promax Kenya Ltd', 196, 26, { align: 'right' });
+
+    doc.setDrawColor(220, 220, 220);
+    doc.line(14, 31, 196, 31);
+
+    let y = 38;
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(9);
+    doc.setTextColor(primaryColor);
+    doc.text('PROJECT & AGREED RATES', 14, y);
+    y += 5.5;
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8.5);
+    doc.setTextColor(50);
+    doc.text(`Project: ${projectInfo.projectName || 'N/A'}`, 14, y);
+    doc.text(
+        `T-Beam Rates: Sold KES ${settlement.soldTbeamRate}/m  |  Promax Buy KES ${settlement.promaxTbeamBuyRate}/m`,
+        108,
+        y
+    );
+    y += 4.8;
+    doc.text(`Client: ${projectInfo.clientName || 'N/A'}`, 14, y);
+    doc.text(
+        `Flat Beam Rates: Sold KES ${settlement.soldFlatBeamRate}/m  |  Promax Buy KES ${settlement.promaxFlatBuyRate}/m`,
+        108,
+        y
+    );
+    y += 4.8;
+    doc.text(`Location: ${projectInfo.projectLocation || 'N/A'}`, 14, y);
+    doc.text(
+        `Margin: ${settlement.profitMarginPercentage}%  |  VAT Rule: ${
+            settlement.vatOnExtraTBeamsOnly ? '16% Extra T-Beams Only' : '16% All Extra Beams'
+        }`,
+        108,
+        y
+    );
+
+    const rows: any[] = [];
+    if (settlement.tbeamActualM > 0) {
+        rows.push([
+            `T-Beam Price Spread (${settlement.tbeamActualM.toFixed(2)}m x KES ${(
+                settlement.soldTbeamRate - settlement.promaxTbeamBuyRate
+            ).toFixed(0)})`,
+            fmt(settlement.tbeamSpread),
+            '0.00',
+            fmt(settlement.tbeamSpread),
+        ]);
+        rows.push([
+            `Extra T-Beams (${settlement.profitMarginPercentage}% = ${settlement.tbeamExtraM.toFixed(
+                2
+            )}m x KES ${settlement.soldTbeamRate})`,
+            fmt(settlement.tbeamExtraGross),
+            `- ${fmt(settlement.tbeamExtraVat)}`,
+            fmt(settlement.tbeamExtraNet),
+        ]);
+    }
+    if (settlement.flatActualM > 0) {
+        rows.push([
+            `Flat Beam Price Spread (${settlement.flatActualM.toFixed(2)}m x KES ${(
+                settlement.soldFlatBeamRate - settlement.promaxFlatBuyRate
+            ).toFixed(0)})`,
+            fmt(settlement.flatSpread),
+            '0.00',
+            fmt(settlement.flatSpread),
+        ]);
+        rows.push([
+            `Extra Flat Beams (${settlement.profitMarginPercentage}% = ${settlement.flatExtraM.toFixed(
+                2
+            )}m x KES ${settlement.soldFlatBeamRate})`,
+            fmt(settlement.flatExtraGross),
+            settlement.flatExtraVat > 0 ? `- ${fmt(settlement.flatExtraVat)}` : '0.00',
+            fmt(settlement.flatExtraNet),
+        ]);
+    }
+    rows.push([
+        `Block Commission (${settlement.totalBlocks.toLocaleString()} pcs x KES 5)`,
+        fmt(settlement.blockCommission),
+        '0.00',
+        fmt(settlement.blockCommission),
+    ]);
+    if (settlement.discountAmount > 0) {
+        rows.push([
+            'Client Bargain Discount Deducted',
+            `- ${fmt(settlement.discountAmount)}`,
+            '0.00',
+            `- ${fmt(settlement.discountAmount)}`,
+        ]);
+    }
+    rows.push([
+        { content: 'TOTAL SETTLEMENT DUE TO SI-LATECH', styles: { fontStyle: 'bold', fillColor: [238, 245, 250] } },
+        { content: `KES ${fmt(settlement.totalGrossDue)}`, styles: { fontStyle: 'bold', halign: 'right', fillColor: [238, 245, 250] } },
+        { content: `- KES ${fmt(settlement.totalVat)}`, styles: { fontStyle: 'bold', halign: 'right', fillColor: [238, 245, 250] } },
+        { content: `KES ${fmt(settlement.totalNetDue)}`, styles: { fontStyle: 'bold', halign: 'right', fillColor: [238, 245, 250] } },
+    ]);
+
+    autoTable(doc, {
+        head: [['SETTLEMENT COMPONENT', 'GROSS (KES)', '16% VAT (KES)', 'NET DUE (KES)']],
+        body: rows,
+        startY: y + 7,
+        theme: 'grid',
+        headStyles: { fillColor: [9, 83, 136], textColor: 255, fontStyle: 'bold' },
+        styles: { fontSize: 8.5, cellPadding: 3 },
+        columnStyles: {
+            0: { cellWidth: 94 },
+            1: { halign: 'right', cellWidth: 30 },
+            2: { halign: 'right', cellWidth: 28 },
+            3: { halign: 'right', cellWidth: 30 },
+        },
+    });
+
+    let curY = (doc as any).lastAutoTable.finalY + 7;
+
+    // Cash-Flow Reconciliation strip
+    doc.setFillColor(246, 245, 242);
+    doc.setDrawColor(216, 213, 205);
+    doc.roundedRect(14, curY, 182, 13, 2, 2, 'FD');
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8);
+    doc.setTextColor(darkInk);
+    doc.text(
+        `Client Sale Total: KES ${fmt(settlement.netClientSale)}   |   Promax Factory Cost: KES ${fmt(
+            settlement.totalPromaxFactoryCost
+        )}   |   Net Margin: ${settlement.netMarginPct.toFixed(2)}%`,
+        18,
+        curY + 8
+    );
+
+    curY += 20;
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(9.5);
+    doc.setTextColor(primaryColor);
+    doc.text('PAYMENTS RECEIVED FROM PROMAX', 14, curY);
+
+    const paymentRows =
+        settlement.payments.length > 0
+            ? settlement.payments.map((p, idx) => [
+                  String(idx + 1),
+                  p.date || 'N/A',
+                  p.reference || '—',
+                  p.note || 'Instalment payment',
+                  `KES ${fmt(Number(p.amount) || 0)}`,
+              ])
+            : [['—', '—', '—', 'No payments recorded yet', 'KES 0.00']];
+
+    autoTable(doc, {
+        head: [['#', 'DATE', 'REFERENCE', 'NOTE', 'AMOUNT PAID']],
+        body: paymentRows,
+        startY: curY + 4,
+        theme: 'grid',
+        headStyles: { fillColor: [30, 41, 59], textColor: 255, fontStyle: 'bold' },
+        styles: { fontSize: 8.5, cellPadding: 2.5 },
+        columnStyles: {
+            0: { halign: 'center', cellWidth: 10 },
+            1: { cellWidth: 28 },
+            2: { cellWidth: 38 },
+            4: { halign: 'right', cellWidth: 34, fontStyle: 'bold' },
+        },
+    });
+
+    curY = (doc as any).lastAutoTable.finalY + 9;
+
+    // Final Balance Banner
+    doc.setFillColor(246, 245, 242);
+    doc.setDrawColor(216, 213, 205);
+    doc.roundedRect(14, curY, 84, 18, 2, 2, 'FD');
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(7.5);
+    doc.setTextColor(100);
+    doc.text('TOTAL PAID BY PROMAX', 18, curY + 6);
+    doc.setFontSize(12);
+    doc.setTextColor(darkInk);
+    doc.text(`KES ${fmt(settlement.totalPaidByPromax)}`, 18, curY + 13.5);
+
+    doc.setFillColor(9, 83, 136);
+    doc.roundedRect(104, curY, 92, 18, 2, 2, 'F');
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(7.5);
+    doc.setTextColor(210, 230, 245);
+    doc.text('REMAINING BALANCE PROMAX OWES', 192, curY + 6, { align: 'right' });
+    doc.setFontSize(13);
+    doc.setTextColor(255, 255, 255);
+    doc.text(`KES ${fmt(settlement.remainingBalanceOwed)}`, 192, curY + 13.5, { align: 'right' });
+
+    const safeSlug = (projectInfo.projectName || stmtNo)
+        .replace(/[^a-zA-Z0-9_-]+/g, '-')
+        .replace(/^-+|-+$/g, '')
+        .slice(0, 40);
+    doc.save(`PROMAX-Settlement-${safeSlug}.pdf`);
+    return true;
 };

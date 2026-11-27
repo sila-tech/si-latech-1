@@ -268,7 +268,7 @@ const analyzePlanFlow = ai.defineFlow(
     
     const promptParts = [
       { media: { url: input.photoDataUri } },
-      { text: `You are SilaCalc AI — a specialist architectural plan reader built exclusively for the SI-LATECH beam-and-block slab estimation system in Kenya. Your task is to perform high-accuracy computer vision extraction of all room spaces, clear span dimensions, and bounding boxes from the blueprint.
+      { text: `You are SilaCalc AI — a specialist architectural plan reader built exclusively for the SilaPrecast & EcoSlabs beam-and-block slab estimation system in Kenya. Your task is to perform high-accuracy computer vision extraction of all room spaces, clear span dimensions, and bounding boxes from the blueprint.
 
 ${input.customNote ? `USER CONTEXT NOTE: "${input.customNote}"` : ''}
 
@@ -301,7 +301,7 @@ STAGE 2: BEAM-AND-BLOCK SLAB STRUCTURAL RULES
   - Populate trapezium:
     - startSpan: Span in metres at the wider parallel end where Beam 1 sits (e.g., 4.8).
     - endSpan: Span in metres at the narrower parallel end where the last beam sits (e.g., 1.0).
-    - runLength: The perpendicular distance in metres across which beams are laid at SI-LATECH's 550mm c/c spacing (e.g., 3.9).
+    - runLength: The perpendicular distance in metres across which beams are laid at SilaPrecast & EcoSlabs's 550mm c/c spacing (e.g., 3.9).
     - slantEdge: Length in metres of the angled exterior / railing edge if noted on plan (e.g., 5.1).
   - Set length to startSpan and width to runLength for standard compatibility.
 • SUNKEN SLABS:

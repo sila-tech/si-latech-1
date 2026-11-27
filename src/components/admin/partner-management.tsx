@@ -286,7 +286,7 @@ export function PartnerManagement() {
                 <div>
                     <h2 className="text-xl font-bold text-slate-900 flex items-center gap-2">
                         <Building2 className="text-primary" size={24} />
-                        SI-LATECH Partner Hub & Live Project Stream
+                        SilaPrecast & EcoSlabs Partner Hub & Live Project Stream
                     </h2>
                     <p className="text-sm text-slate-500">
                         View real-time partner projects, material requirements, and manage partner accounts & custom rates.
@@ -491,7 +491,7 @@ export function PartnerManagement() {
 
                                         <div className="p-2.5 bg-emerald-50 border border-emerald-100 rounded-xl text-[11px] text-emerald-800 font-medium flex items-center gap-1.5">
                                             <Shield size={14} className="text-emerald-600 shrink-0" />
-                                            <span>Real-time SI-LATECH cloud synchronization active</span>
+                                            <span>Real-time SilaPrecast & EcoSlabs cloud synchronization active</span>
                                         </div>
 
                                         <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">

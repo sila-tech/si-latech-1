@@ -79,7 +79,7 @@ export function TestimonialsSection() {
             What Building Professionals Say
           </h3>
           <p className="text-slate-600 text-sm sm:text-base leading-relaxed">
-            Here is how SI-LATECH is helping Kenyan builders save money and speed up project timelines.
+            Here is how SilaPrecast & EcoSlabs is helping Kenyan builders save money and speed up project timelines.
           </p>
         </div>
 

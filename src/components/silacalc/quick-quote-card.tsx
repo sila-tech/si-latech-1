@@ -121,7 +121,7 @@ export function QuickQuoteCard() {
     return concreteCost + steelCost + timberCost + laborCost;
   }, [area, pricingRates]);
 
-  // SI-LATECH Installed Cost (Materials + simple labor ~300/m² + prop rental ~100/prop)
+  // SilaPrecast & EcoSlabs Installed Cost (Materials + simple labor ~300/m² + prop rental ~100/prop)
   const silaLaborRate = 300;
   const silaPropRental = 100;
 
@@ -198,7 +198,7 @@ export function QuickQuoteCard() {
         <div className="flex items-center justify-between flex-wrap gap-2">
           <CardTitle className="font-headline text-2xl text-slate-900 flex items-center gap-2">
             <Calculator size={24} className="text-[#f59e0b]" />
-            Quick Quote & Modular Area Estimator
+            Quick Quote & Modular Area Calculator
           </CardTitle>
           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800">
             <ShieldCheck size={14} /> ≤ 4.0m Structural Subdividing

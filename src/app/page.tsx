@@ -12,7 +12,7 @@ import { InspectionLeadSection } from '@/components/landing/inspection-lead-sect
 import { Footer } from '@/components/footer';
 import { MobileQuoteBar } from '@/components/mobile-quote-bar';
 
-// SilaCalc Material Estimator
+// SilaCalc Material Calculator
 import { CalculatorShell } from '@/components/silacalc/calculator-shell';
 import { ConcreteCalculator } from '@/components/silacalc/concrete-calculator';
 import { ComparisonTab } from '@/components/silacalc/comparison-tab';
@@ -35,7 +35,7 @@ export default function Home() {
         {/* 4. Core Precast Systems — 2x2 Editorial Grid */}
         <VisualProductGrid />
 
-        {/* 5. Conventional In-Situ vs. SI-LATECH Precast Split */}
+        {/* 5. Conventional In-Situ vs. SilaPrecast Split */}
         <VisualSplitSection />
 
         {/* 6. Architectural Photo & Technical Specification Ledger */}
@@ -44,7 +44,7 @@ export default function Home() {
         {/* 7. Recent Kenyan Field Installations */}
         <SmartFeatureBanner />
 
-        {/* 8. Clean Material Estimator & Plan Upload (#calculator) */}
+        {/* 8. Clean Material Calculator & Plan Upload (#calculator) */}
         <section
           id="calculator"
           className="w-full bg-[#FAF9F7] py-20 sm:py-24 border-t border-[#E4E2DC] scroll-mt-[76px]"
@@ -52,7 +52,7 @@ export default function Home() {
           <div className="max-w-7xl mx-auto px-4 sm:px-8 space-y-10">
             <div className="max-w-2xl space-y-2.5">
               <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-[#095388]">
-                Material Estimator
+                Material Calculator
               </p>
               <h2 className="text-3xl sm:text-4xl font-semibold tracking-[-0.02em] text-[#141619]">
                 Slab Quantity &amp; Cost Calculator

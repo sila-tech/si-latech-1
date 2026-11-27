@@ -941,7 +941,7 @@ export function TotalsCard() {
               className="flex items-center justify-center gap-2 w-full py-3 bg-[#141619] hover:bg-[#095388] text-white text-xs font-medium rounded-[4px] transition-colors"
             >
               <ShoppingCart size={15} />
-              Order Materials from SI-LATECH
+              Order Materials from SilaPrecast & EcoSlabs
             </button>
           )}
 
@@ -959,7 +959,7 @@ export function TotalsCard() {
           {totalArea > 0 && (
             <a
               href={`https://wa.me/254185218251?text=${encodeURIComponent(
-                `Hello SI-LATECH, here is my project summary:\n\n` +
+                `Hello SilaPrecast & EcoSlabs, here is my project summary:\n\n` +
                   `Total Slab Area: ${totalArea.toFixed(2)} m²\n` +
                   `${whatsAppPrecastLines}\n` +
                   `Estimated Tonnage: ${totalTonnage.toFixed(2)} tonnes\n` +

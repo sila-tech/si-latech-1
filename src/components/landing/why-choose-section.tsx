@@ -59,7 +59,7 @@ export function WhyChooseSection() {
             Engineered Efficiency
           </h2>
           <h3 className="text-2xl sm:text-3xl md:text-4xl font-extrabold text-slate-900 tracking-tight">
-            Why Choose SI-LATECH Beam & Block Slabs?
+            Why Choose SilaPrecast & EcoSlabs Beam & Block Slabs?
           </h3>
           <p className="text-slate-600 text-sm sm:text-base leading-relaxed">
             Our precast system replaces traditional solid concrete slabs with engineered ribbed beams and hollow blocks for faster, smarter, and more economical building.

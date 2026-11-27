@@ -55,7 +55,7 @@ export function ProductsSection() {
   };
 
   const getWhatsAppOrderUrl = (productName: string, price: string) => {
-    const text = `Hello SI-LATECH, I want to purchase: ${productName} (${price}). Please provide delivery schedule and quotation details.`;
+    const text = `Hello SilaPrecast & EcoSlabs, I want to purchase: ${productName} (${price}). Please provide delivery schedule and quotation details.`;
     return `https://wa.me/254185218251?text=${encodeURIComponent(text)}`;
   };
 
@@ -89,7 +89,7 @@ export function ProductsSection() {
             <Button asChild className="bg-slate-950 hover:bg-slate-800 text-amber-400 font-bold rounded-xl text-xs h-10 shadow-sm">
               <a href="#calculator" className="flex items-center gap-1.5">
                 <Calculator className="h-3.5 w-3.5 text-amber-400" />
-                Open Estimator
+                Open Calculator
               </a>
             </Button>
           </div>

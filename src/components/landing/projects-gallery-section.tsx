@@ -66,7 +66,7 @@ export function ProjectsGallerySection() {
             <div className="lg:col-span-7 relative aspect-[4/3] rounded-2xl overflow-hidden border border-slate-700 bg-slate-950">
               <Image
                 src="/beam-block-real.jpg"
-                alt="SI-LATECH Annotated Beam & Block Installation"
+                alt="SilaPrecast & EcoSlabs Annotated Beam & Block Installation"
                 fill
                 className="object-cover brightness-95"
               />

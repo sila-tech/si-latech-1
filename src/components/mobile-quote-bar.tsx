@@ -63,7 +63,7 @@ export function MobileQuoteBar() {
   };
 
   const getWhatsAppLink = () => {
-    const message = `Hello SI-LATECH, here is my project summary:
+    const message = `Hello SilaPrecast & EcoSlabs, here is my project summary:
 
 📐 Total Slab Area: ${totalArea.toFixed(2)} m²
 🏗️ Beam System: ${settings.beamType === 'tbeam' ? 'T-Beam System' : 'Flat Beam System'}
@@ -234,7 +234,7 @@ Please send me an official quote and pricing. Thank you.`;
                 }}
                 className="w-full h-12 bg-[#f59e0b] hover:bg-[#d97706] text-white text-sm font-black rounded-xl flex items-center justify-center gap-2 shadow-md active:scale-[0.98] transition-all"
               >
-                <ShoppingCart size={18} /> Order Materials from SI-LATECH
+                <ShoppingCart size={18} /> Order Materials from SilaPrecast & EcoSlabs
               </button>
               
               <div className="grid grid-cols-2 gap-2.5">

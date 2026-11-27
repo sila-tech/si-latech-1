@@ -123,7 +123,7 @@ export function CalculatorShell({ initialProjectData }: { initialProjectData?: P
               !wizardMode ? 'bg-white text-[#095388] border border-[#E4E2DC]' : 'text-[#4B5262] hover:text-[#141619]'
             }`}
           >
-            Standard Estimator
+            Standard Calculator
           </button>
           <button
             onClick={() => setWizardMode(true)}

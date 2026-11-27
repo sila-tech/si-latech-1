@@ -124,7 +124,7 @@ export function HowItWorksSection() {
               <div className="relative aspect-video rounded-2xl overflow-hidden border border-slate-700/80 group">
                 <Image
                   src="/beam-block-system.png"
-                  alt="SI-LATECH Physical Installation Diagram"
+                  alt="SilaPrecast & EcoSlabs On-Site Precast Installation Flow"
                   fill
                   className="object-cover transition-transform duration-700 group-hover:scale-105"
                 />

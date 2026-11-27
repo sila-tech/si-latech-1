@@ -13,15 +13,15 @@ export function Footer() {
           {/* Brand Summary */}
           <div className="lg:col-span-4 space-y-4">
             <Link href="/" className="inline-flex items-center gap-3">
-              <div className="h-8 w-8 rounded-[4px] overflow-hidden bg-white flex items-center justify-center shrink-0">
+              <div className="h-9 w-9 flex items-center justify-center shrink-0">
                 <img
-                  src="/logo.png"
-                  alt="SI-LATECH"
-                  className="h-full w-full object-contain origin-[50%_43%] scale-[2.15]"
+                  src="/logo-mark.png"
+                  alt="SilaPrecast & EcoSlabs"
+                  className="h-full w-full object-contain"
                 />
               </div>
               <span className="text-base font-semibold tracking-[-0.02em] text-white">
-                SI-LATECH
+                SilaPrecast &amp; EcoSlabs
               </span>
             </Link>
             <p className="text-[13px] leading-relaxed text-[#9CA3AF] max-w-xs">
@@ -66,7 +66,7 @@ export function Footer() {
             <ul className="space-y-2.5 text-[13px] text-[#D1D5DB]">
               <li>
                 <Link href="/#calculator" className="hover:text-white transition-colors">
-                  Material Estimator
+                  Material Calculator
                 </Link>
               </li>
               <li>
@@ -111,7 +111,7 @@ export function Footer() {
 
         {/* Bottom Legal Row */}
         <div className="mt-14 pt-6 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#9CA3AF]">
-          <p>© {year} SI-LATECH Precast Ltd. All rights reserved.</p>
+          <p>© {year} SilaPrecast &amp; EcoSlabs Ltd. All rights reserved.</p>
           <div className="flex items-center gap-6">
             <Link
               href="/partner/login"

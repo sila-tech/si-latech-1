@@ -51,7 +51,7 @@ export default function ProductsPage() {
       : productsList.filter((p) => p.category === activeTab);
 
   const getWhatsAppOrderUrl = (productName: string, price: string) => {
-    const text = `Hello SI-LATECH, I am viewing your product catalog and would like to inquire about: ${productName} (${price}). Please share delivery timelines and a formal quotation.`;
+    const text = `Hello SilaPrecast & EcoSlabs, I am viewing your product catalog and would like to inquire about: ${productName} (${price}). Please share delivery timelines and a formal quotation.`;
     return `https://wa.me/254185218251?text=${encodeURIComponent(text)}`;
   };
 
@@ -201,8 +201,8 @@ export default function ProductsPage() {
               <div className="lg:col-span-6">
                 <div className="relative aspect-[4/3] rounded-[4px] overflow-hidden border border-[#E4E2DC] bg-[#ECEAE4]">
                   <Image
-                    src="/visuals/product-flat-beams.jpg"
-                    alt="SI-LATECH precast flat concrete beams laid across stone masonry walls"
+                    src="/visuals/real-flatbeam-spec.jpg"
+                    alt="SilaPrecast & EcoSlabs precast flat concrete beams engineering spec"
                     fill
                     sizes="(max-width: 1024px) 100vw, 50vw"
                     className="object-cover object-center"
@@ -218,8 +218,8 @@ export default function ProductsPage() {
               <div className="lg:col-span-6 order-2 lg:order-1">
                 <div className="relative aspect-[4/3] rounded-[4px] overflow-hidden border border-[#E4E2DC] bg-[#ECEAE4]">
                   <Image
-                    src="/visuals/product-tbeams.jpg"
-                    alt="SI-LATECH prestressed concrete inverted T-beams stacked in yard"
+                    src="/visuals/real-tbeam-system.jpg"
+                    alt="SilaPrecast & EcoSlabs prestressed concrete inverted T-beams on site"
                     fill
                     sizes="(max-width: 1024px) 100vw, 50vw"
                     className="object-cover object-center"
@@ -630,7 +630,7 @@ export default function ProductsPage() {
                     <span>0185 218 251</span>
                   </a>
                   <a
-                    href="https://wa.me/254185218251?text=Hello%20SI-LATECH,%20I%20would%20like%20to%20request%20a%20quote%20for%20precast%20beams%20and%20blocks."
+                    href="https://wa.me/254185218251?text=Hello%20SilaPrecast & EcoSlabs,%20I%20would%20like%20to%20request%20a%20quote%20for%20precast%20beams%20and%20blocks."
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-2 px-5 h-10 rounded-[4px] bg-[#095388] hover:bg-[#073F68] text-white text-xs font-medium transition-colors"

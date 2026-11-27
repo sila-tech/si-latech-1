@@ -43,7 +43,7 @@ export async function processWhatsAppMessage(from: string, text: string) {
       sessionStore.set(from, session);
       await sendWhatsAppMessage(from, "I'd love to generate a quote for you! First, what is your name?");
     } else {
-      await sendWhatsAppMessage(from, "Welcome to SI-LATECH! We provide an innovative beam and block floor system. Send me your room dimensions (e.g., '4m by 5m') and I will generate an instant material quote for you.");
+      await sendWhatsAppMessage(from, "Welcome to SilaPrecast & EcoSlabs! We provide an innovative beam and block floor system. Send me your room dimensions (e.g., '4m by 5m') and I will generate an instant material quote for you.");
     }
   } else if (session.state === 'AWAITING_NAME') {
     session.name = text.trim();

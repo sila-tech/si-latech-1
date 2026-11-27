@@ -47,12 +47,12 @@ export function VisualSplitSection() {
             </div>
           </div>
 
-          {/* Panel 2: SI-LATECH Precast Beam & Block */}
+          {/* Panel 2: SilaPrecast Precast Beam & Block */}
           <div className="space-y-4">
             <div className="relative aspect-[4/3] w-full overflow-hidden rounded-[4px] border border-[#E4E2DC] bg-[#ECEAE4]">
               <Image
                 src="/visuals/compare-precast.jpg"
-                alt="Open unobstructed interior space beneath a SI-LATECH precast beam and block slab"
+                alt="Open unobstructed interior space beneath a SilaPrecast precast beam and block slab"
                 fill
                 sizes="(max-width: 768px) 100vw, 50vw"
                 className="object-cover object-center"
@@ -61,7 +61,7 @@ export function VisualSplitSection() {
 
             <div className="space-y-1.5 pt-1">
               <p className="font-code text-[11px] uppercase tracking-[0.12em] text-[#095388]">
-                SI-LATECH Precast System
+                SilaPrecast Precast System
               </p>
               <h3 className="text-xl font-semibold tracking-[-0.015em] text-[#141619]">
                 Clear Span &amp; Immediate Working Deck

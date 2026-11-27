@@ -429,7 +429,7 @@ export function FinanceManagement({
     const downloadPDF = () => {
         const doc = new jsPDF();
         doc.setFontSize(18);
-        doc.text('SI-LATECH Bank Statement', 14, 22);
+        doc.text('SilaPrecast & EcoSlabs Bank Statement', 14, 22);
         doc.setFontSize(11);
         doc.text(`Generated on: ${format(new Date(), 'dd/MM/yyyy')}`, 14, 30);
         

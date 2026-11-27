@@ -51,7 +51,7 @@ export default function AdminLoginPage() {
                         </div>
                         <CardTitle className="text-2xl font-bold font-headline">Admin Access</CardTitle>
                         <CardDescription>
-                            Enter the administrative secret code to manage the SI-LATECH system.
+                            Enter the administrative secret code to manage the SilaPrecast & EcoSlabs system.
                         </CardDescription>
                     </CardHeader>
                     <CardContent className="space-y-4">

@@ -32,12 +32,12 @@ const addLogoToPdf = (doc: jsPDF, color: string) => {
         doc.setFont('helvetica', 'bold');
         doc.setFontSize(22);
         doc.setTextColor(color);
-        doc.text('SI-LATECH', 35, 18);
+        doc.text('SilaPrecast & EcoSlabs', 35, 18);
     } catch (e) {
         doc.setFont('helvetica', 'bold');
         doc.setFontSize(20);
         doc.setTextColor(color);
-        doc.text('SI-LATECH', 14, 22);
+        doc.text('SilaPrecast & EcoSlabs', 14, 22);
     }
 };
 
@@ -144,7 +144,7 @@ export function OrderModal({ open, onOpenChange }: OrderModalProps) {
     doc.setFont('helvetica', 'italic');
     doc.setFontSize(8);
     doc.setTextColor(120);
-    doc.text('@si-latech, a better simpler and cost effective way to build.', 14, 38);
+    doc.text('@SilaPrecast & EcoSlabs, a better simpler and cost effective way to build.', 14, 38);
 
     let currentY = 60;
     const invoiceToX = 14;
@@ -251,7 +251,7 @@ export function OrderModal({ open, onOpenChange }: OrderModalProps) {
 
     addPdfBackground(doc);
 
-    doc.save(`SI-LATECH-Quote-${invoiceNumber}.pdf`);
+    doc.save(`SilaPrecast & EcoSlabs-Quote-${invoiceNumber}.pdf`);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -315,7 +315,7 @@ export function OrderModal({ open, onOpenChange }: OrderModalProps) {
   };
 
   const getWhatsAppLink = () => {
-    const message = `Hello SI-LATECH, I have generated a Beam & Block quote for my slab project:
+    const message = `Hello SilaPrecast & EcoSlabs, I have generated a Beam & Block quote for my slab project:
 
 👤 Name: ${name}
 📞 Contact: ${phone}
@@ -340,7 +340,7 @@ I have downloaded the quote PDF and would like to discuss delivery scheduling. T
                 <Download className="text-[#095388] h-5 w-5" /> Download Slab Quote
               </DialogTitle>
               <DialogDescription className="text-xs text-slate-500">
-                Provide your details below to instantly generate and download your customized SI-LATECH Beam & Block slab quote.
+                Provide your details below to instantly generate and download your customized SilaPrecast & EcoSlabs Beam & Block slab quote.
               </DialogDescription>
             </DialogHeader>
 

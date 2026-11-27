@@ -318,11 +318,11 @@ export default function MarketingDashboardPage() {
         <div className="container mx-auto max-w-7xl px-4 sm:px-6 h-18 py-3 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <Link href="/" className="w-10 h-10 rounded-xl overflow-hidden shrink-0 flex items-center justify-center bg-white border border-slate-200 p-1 shadow-xs">
-              <img src="/logo.png" alt="SI-LATECH Logo" className="h-full w-full object-contain" />
+              <img src="/logo.png" alt="SilaPrecast & EcoSlabs Logo" className="h-full w-full object-contain" />
             </Link>
             <div>
               <div className="flex items-center gap-2">
-                <span className="font-black text-slate-950 text-lg tracking-tight leading-none">SI-LATECH</span>
+                <span className="font-black text-slate-950 text-lg tracking-tight leading-none">SilaPrecast & EcoSlabs</span>
                 <span className="text-[10px] font-bold uppercase tracking-wider text-[#095388] bg-sky-50 px-2 py-0.5 rounded-md border border-sky-200">
                   Marketing Portal
                 </span>

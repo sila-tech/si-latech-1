@@ -88,7 +88,7 @@ export default function PartnerLoginPage() {
                     router.push('/partner');
                     return;
                 } else {
-                    setError('Incorrect passcode. Please contact SI-LATECH office if you forgot your credentials.');
+                    setError('Incorrect passcode. Please contact SilaPrecast & EcoSlabs office if you forgot your credentials.');
                 }
             } else {
                 // Fallback check in staff/admin collection if a staff or admin attempts login
@@ -109,7 +109,7 @@ export default function PartnerLoginPage() {
                     }
                 }
 
-                setError('Account not found. Please contact SI-LATECH Admin to create your company account.');
+                setError('Account not found. Please contact SilaPrecast & EcoSlabs Admin to create your company account.');
             }
         } catch (err: any) {
             console.error('Login error:', err);
@@ -203,7 +203,7 @@ export default function PartnerLoginPage() {
                                 Offline-enabled PWA Dashboard
                             </div>
                             <p className="text-[11px] text-slate-400">
-                                Don't have partner credentials? Contact SI-LATECH management at{' '}
+                                Don't have partner credentials? Contact SilaPrecast & EcoSlabs management at{' '}
                                 <a href="tel:+254185218251" className="text-primary font-bold hover:underline">
                                     +254 185 218 251
                                 </a>

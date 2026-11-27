@@ -388,12 +388,12 @@ export function ConcreteCalculator() {
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(22);
       doc.setTextColor(primaryColor);
-      doc.text('SI-LATECH', 35, 20);
+      doc.text('SilaPrecast & EcoSlabs', 35, 20);
     } catch (e) {
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(20);
       doc.setTextColor(primaryColor);
-      doc.text('SI-LATECH', 14, 22);
+      doc.text('SilaPrecast & EcoSlabs', 14, 22);
     }
 
     // Contacts
@@ -407,7 +407,7 @@ export function ConcreteCalculator() {
     doc.setFont('helvetica', 'italic');
     doc.setFontSize(8);
     doc.setTextColor(120);
-    doc.text('@si-latech, a better simpler and cost effective way to build.', 14, 34);
+    doc.text('SilaPrecast & EcoSlabs — a better, simpler and cost effective way to build.', 14, 34);
 
     let currentY = 46;
 
@@ -570,7 +570,7 @@ export function ConcreteCalculator() {
     doc.setFont('helvetica', 'bold');
     doc.text('Call or WhatsApp us at +254 185 218 251 today!', 14, finalY);
 
-    doc.save(`SI-LATECH-Concrete-Estimate-${invoiceNumber}.pdf`);
+    doc.save(`SilaPrecast & EcoSlabs-Concrete-Estimate-${invoiceNumber}.pdf`);
     setIsDownloadOpen(false);
     toast({
       title: "PDF Downloaded",

@@ -28,7 +28,7 @@ export function SilaAssistant() {
     {
       id: 'welcome',
       role: 'model',
-      content: "Hello, and welcome! I'm Si-la, your personal assistant at SI-LATECH. I'm here to help you effortlessly calculate your beam and block requirements, generate accurate quotes, and answer any questions you may have. You're welcome to speak or type in English, Swahili, or Sheng — I understand it all. Shall we get started?",
+      content: "Hello, and welcome! I'm Si-la, your personal assistant at SilaPrecast & EcoSlabs. I'm here to help you effortlessly calculate your beam and block requirements, generate accurate quotes, and answer any questions you may have. You're welcome to speak or type in English, Swahili, or Sheng — I understand it all. Shall we get started?",
       timestamp: new Date(0)
     }
   ]);

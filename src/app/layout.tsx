@@ -17,21 +17,21 @@ export const viewport: Viewport = {
 
 export const metadata: Metadata = {
   metadataBase: new URL('https://si-latech.com'),
-  title: 'Precast & EcoSlabs Kenya | Beam & Block Slab Calculator | SI-LATECH',
-  description: 'Kenya\'s leading precast and EcoSlabs manufacturer & estimator. Get instant official material quotes for precast beams, EcoSlab hollow blocks, and turnkey floor systems across Kenya.',
-  keywords: ['SI-LATECH', 'Precast Kenya', 'EcoSlabs', 'EcoSlabs Kenya', 'SilaCalc', 'Construction Calculator', 'Beam and Block', 'Kenya Construction', 'Material Estimator', 'Precast Floor Slabs', 'Precast Beams Kenya'],
-  authors: [{ name: 'SI-LATECH' }],
+  title: 'SilaPrecast & EcoSlabs Kenya | Beam & Block Floor Slabs',
+  description: 'Kenya\'s leading precast concrete and EcoSlabs manufacturer. Get instant official material quotes for precast beams, EcoSlab hollow blocks, and turnkey floor systems across Kenya.',
+  keywords: ['SilaPrecast', 'EcoSlabs', 'SilaPrecast & EcoSlabs', 'Precast Kenya', 'EcoSlabs Kenya', 'SilaCalc', 'Construction Calculator', 'Beam and Block', 'Kenya Construction', 'Material Calculator', 'Precast Floor Slabs', 'Precast Beams Kenya'],
+  authors: [{ name: 'SilaPrecast & EcoSlabs' }],
   openGraph: {
-    title: 'SI-LATECH | Beam & Block Construction Calculator Kenya',
+    title: 'SilaPrecast & EcoSlabs | Beam & Block Construction Calculator Kenya',
     description: 'Get instant official material quotes for your beam & block slab project. Trusted by 500+ contractors across Kenya.',
     url: 'https://si-latech.com',
-    siteName: 'SI-LATECH',
+    siteName: 'SilaPrecast & EcoSlabs',
     images: [
       {
         url: '/logo.png',
         width: 800,
         height: 800,
-        alt: 'SI-LATECH Logo',
+        alt: 'SilaPrecast & EcoSlabs Logo',
       },
     ],
     locale: 'en_US',
@@ -39,7 +39,7 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'SI-LATECH | Beam & Block Construction Calculator Kenya',
+    title: 'SilaPrecast & EcoSlabs | Beam & Block Construction Calculator Kenya',
     description: 'Get instant official material quotes for your beam & block slab project.',
     images: ['/logo.png'],
   },
@@ -72,7 +72,7 @@ export default function RootLayout({
     '@graph': [
       {
         '@type': 'SoftwareApplication',
-        name: 'SilaCalc by SI-LATECH',
+        name: 'SilaCalc by SilaPrecast & EcoSlabs',
         operatingSystem: 'Web',
         applicationCategory: 'BusinessApplication',
         description: 'Precision beam and block construction material calculator for Kenya. Get instant quotes for beams, blocks, cement, sand, BRC and props.',
@@ -84,13 +84,13 @@ export default function RootLayout({
         url: 'https://si-latech.com',
         author: {
           '@type': 'Organization',
-          name: 'SI-LATECH',
+          name: 'SilaPrecast & EcoSlabs',
         },
       },
       {
         '@type': 'LocalBusiness',
-        name: 'SI-LATECH',
-        description: 'Beam and block specialists providing precast concrete beams and hollow concrete blocks for construction projects across Kenya.',
+        name: 'SilaPrecast & EcoSlabs',
+        description: 'Precast concrete manufacturer specializing in prestressed beams, EcoSlab hollow blocks, Cabros, and wall panels across Kenya.',
         url: 'https://si-latech.com',
         telephone: '+254185218251',
         address: {

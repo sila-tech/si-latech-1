@@ -76,7 +76,7 @@ export function StaffAiAssistant({ staffName, assignedProjects, onApplyFacilitat
                 Si-la Field AI Assistant <Sparkles size={16} className="text-amber-400 animate-pulse" />
               </CardTitle>
               <CardDescription className="text-slate-300 text-xs">
-                Site task guidelines & facilitation request estimator
+                Site task guidelines & facilitation request calculator
               </CardDescription>
             </div>
           </div>

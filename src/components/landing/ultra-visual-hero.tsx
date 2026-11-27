@@ -12,7 +12,7 @@ export function UltraVisualHero() {
       <div className="absolute inset-0 z-0">
         <Image
           src="/visuals/hero-architectural-slab.jpg"
-          alt="SI-LATECH precast concrete beam and block suspended floor slab installation"
+          alt="SilaPrecast concrete beam and block suspended floor slab installation"
           fill
           priority
           sizes="100vw"

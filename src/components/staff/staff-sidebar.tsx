@@ -56,10 +56,10 @@ export function StaffSidebar({
             <div className="px-5 py-5 border-b border-slate-100">
                 <div className="flex items-center gap-3">
                     <Link href="/" className="w-10 h-10 rounded-xl overflow-hidden shrink-0 flex items-center justify-center border border-slate-100 shadow-2xs">
-                        <img src="/logo.png" alt="SI-LATECH Logo" className="h-full w-full object-contain" />
+                        <img src="/logo.png" alt="SilaPrecast & EcoSlabs Logo" className="h-full w-full object-contain" />
                     </Link>
                     <div>
-                        <p className="text-base font-black text-slate-900 tracking-tight">SI-LATECH</p>
+                        <p className="text-base font-black text-slate-900 tracking-tight">SilaPrecast & EcoSlabs</p>
                         <p className="text-[10px] text-amber-600 font-bold uppercase tracking-widest">Field Staff Portal</p>
                     </div>
                 </div>
@@ -154,7 +154,7 @@ export function StaffSidebar({
                         {mobileOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
                     </Button>
                     <div className="flex items-center gap-2">
-                        <img src="/logo.png" alt="SI-LATECH" className="w-6 h-6 object-contain" />
+                        <img src="/logo.png" alt="SilaPrecast & EcoSlabs" className="w-6 h-6 object-contain" />
                         <span className="text-xs font-black tracking-tight text-slate-900 uppercase">
                             Staff <span className="text-amber-600">/ {activeItem?.label || 'Portal'}</span>
                         </span>

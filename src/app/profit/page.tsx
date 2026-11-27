@@ -17,7 +17,7 @@ const addLogoToPdf = (doc: jsPDF, color: string) => {
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(20);
     doc.setTextColor(color);
-    doc.text('SI-LATECH', 14, 22);
+    doc.text('SilaPrecast & EcoSlabs', 14, 22);
 };
 
 
@@ -134,7 +134,7 @@ function ProfitReportPage() {
         doc.text(`Date: ${invoiceDate}`, 145, 20);
         doc.text(`Invoice No: ${invoiceNumber}`, 145, 25);
         
-        doc.text(`From: SI-LATECH`, 14, 40);
+        doc.text(`From: SilaPrecast & EcoSlabs`, 14, 40);
         if (projectName) {
             doc.text(`Project: ${projectName}`, 14, 45);
         }

@@ -10,7 +10,7 @@ const testimonials = [
     name: 'Eng. Dennis Kamau',
     role: 'Managing Director',
     company: 'Apex Structures Ltd (Kiambu)',
-    text: 'SI-LATECH changed the game for our residential projects. We saved over 25% on formwork timber and completed our first floor slab installation in just 2 days. The precast beams are of excellent structural quality.',
+    text: 'SilaPrecast & EcoSlabs changed the game for our residential projects. We saved over 25% on formwork timber and completed our first floor slab installation in just 2 days. The precast beams are of excellent structural quality.',
     stars: 5,
   },
   {
@@ -24,7 +24,7 @@ const testimonials = [
     name: 'Site Mgr. Caleb Omondi',
     role: 'Project Supervisor',
     company: 'Juja Modern Builders',
-    text: 'Building near Juja can be difficult due to heavy soil profiles. Choosing SI-LATECH\'s light-weight precast hollow block system significantly reduced the dead load on our foundations while providing superior thermal insulation.',
+    text: 'Building near Juja can be difficult due to heavy soil profiles. Choosing SilaPrecast & EcoSlabs\'s light-weight precast hollow block system significantly reduced the dead load on our foundations while providing superior thermal insulation.',
     stars: 5,
   },
 ];

@@ -51,7 +51,7 @@ export function withProtection<P extends object>(
         <Card className="w-full max-w-sm mx-4">
           <CardHeader className="text-center">
             <div className="flex flex-col items-center justify-center mb-4">
-               <span className="text-2xl font-bold font-headline mt-2">SI-LATECH</span>
+               <span className="text-2xl font-bold font-headline mt-2">SilaPrecast & EcoSlabs</span>
             </div>
             <CardTitle className="flex items-center justify-center gap-2">
                 <ShieldAlert />

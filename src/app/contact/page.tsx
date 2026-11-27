@@ -9,7 +9,7 @@ import { useState } from 'react';
 export default function ContactPage() {
   const phoneNumber = '254185218251';
   const whatsappUrl = `https://wa.me/${phoneNumber}?text=${encodeURIComponent(
-    'Hello SI-LATECH, I would like to make an inquiry about your precast beam and block slab systems.'
+    'Hello SilaPrecast & EcoSlabs, I would like to make an inquiry about your precast beam and block slab systems.'
   )}`;
 
   const [form, setForm] = useState({ name: '', phone: '', message: '' });
@@ -17,7 +17,7 @@ export default function ContactPage() {
 
   const handleWhatsAppSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const msg = `Hello SI-LATECH, my name is ${form.name}. ${form.message} My phone: ${form.phone}`;
+    const msg = `Hello SilaPrecast & EcoSlabs, my name is ${form.name}. ${form.message} My phone: ${form.phone}`;
     window.open(`https://wa.me/${phoneNumber}?text=${encodeURIComponent(msg)}`, '_blank');
     setSubmitted(true);
   };

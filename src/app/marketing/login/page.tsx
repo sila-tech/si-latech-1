@@ -58,11 +58,11 @@ export default function MarketingLoginPage() {
         <div className="text-center space-y-3">
           <Link href="/" className="inline-flex items-center gap-3">
             <div className="w-14 h-14 rounded-2xl bg-white shadow-md border border-slate-200/80 p-2 flex items-center justify-center">
-              <img src="/logo.png" alt="SI-LATECH Logo" className="w-full h-full object-contain" />
+              <img src="/logo.png" alt="SilaPrecast & EcoSlabs Logo" className="w-full h-full object-contain" />
             </div>
             <div className="text-left">
               <span className="text-2xl font-black text-slate-950 tracking-tight block leading-none">
-                SI-LATECH
+                SilaPrecast & EcoSlabs
               </span>
               <span className="text-[10px] font-bold uppercase tracking-widest text-amber-600 block mt-1">
                 Precast &amp; EcoSlabs
@@ -160,7 +160,7 @@ export default function MarketingLoginPage() {
 
         {/* Footnote */}
         <p className="text-center text-[11px] text-slate-400 font-medium">
-          Protected portal &bull; Authorized SI-LATECH Marketing Team only
+          Protected portal &bull; Authorized SilaPrecast & EcoSlabs Marketing Team only
         </p>
       </div>
     </div>

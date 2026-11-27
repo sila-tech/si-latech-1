@@ -42,7 +42,9 @@ import { Input } from '@/components/ui/input';
 import { format, isToday, isYesterday, isThisWeek } from 'date-fns';
 import { useCalculator } from '@/context/calculator-context';
 import { generateQuotePdf, generatePromaxPdf, generateProfitRequestPdf, generateMaterialSchedulePdf, generateTechnicalLayoutPdf, exportLayoutSheetToPdf } from '@/lib/pdf-utils';
-import { calcRoomBlocksAndBeams, calculateProjectTotals, calcBilledBlocks } from '@/lib/calculator';
+import { calcRoomBlocksAndBeams, calculateProjectTotals, calcBilledBlocks, DEFAULTS } from '@/lib/calculator';
+import { calculatePromaxSettlement } from '@/lib/promax-settlement';
+import { PromaxSettlementPanel } from '@/components/admin/promax-settlement-panel';
 import { RoomLayoutVisualizer } from '@/components/silacalc/room-layout-visualizer';
 import { StaffManagement } from '@/components/admin/staff-management';
 import { FinanceManagement } from '@/components/admin/finance-management';
@@ -51,6 +53,7 @@ import { PortfolioManagement } from '@/components/admin/portfolio-management';
 import { ProductManagement } from '@/components/admin/product-management';
 import { PartnerManagement } from '@/components/admin/partner-management';
 import { MarketingAiManagement } from '@/components/admin/marketing-ai-management';
+import { GrowthMarketingPlan } from '@/components/admin/growth-marketing-plan';
 import { AdminSidebar, type AdminSection } from '@/components/admin/admin-sidebar';
 import { AdminProjectEditorModal } from '@/components/admin/admin-project-editor-modal';
 import { AdminOperationsAiModal } from '@/components/admin/admin-operations-ai-modal';
@@ -90,10 +93,12 @@ export default function AdminDashboardPage() {
     const { toast } = useToast();
 
     const [tempRates, setTempRates] = useState<any>({
-        beamFlatRate: 545,
+        beamFlatRate: 520,
         beamTbeamRate: 1200,
-        blockFlatRate: 90,
+        blockFlatRate: 85,
         blockTbeamRate: 100,
+        promaxTbeamBuyRate: 900,
+        promaxFlatBuyRate: 500,
         cementRate: 800,
         sandRate: 3000,
         ballastRate: 3200,
@@ -104,16 +109,25 @@ export default function AdminDashboardPage() {
 
     useEffect(() => {
         if (pricingRates) {
-            setTempRates({ ...pricingRates, profitMarginPercentage: pricingRates.profitMarginPercentage ?? 15 });
+            setTempRates({
+                ...pricingRates,
+                beamFlatRate: pricingRates.beamFlatRate ?? 520,
+                blockFlatRate: pricingRates.blockFlatRate ?? 85,
+                promaxTbeamBuyRate: pricingRates.promaxTbeamBuyRate ?? 900,
+                promaxFlatBuyRate: pricingRates.promaxFlatBuyRate ?? 500,
+                profitMarginPercentage: pricingRates.profitMarginPercentage ?? 15,
+            });
         }
     }, [pricingRates]);
 
     const handleSaveRates = async () => {
         await updatePricingRates({
-            beamFlatRate: Number(tempRates.beamFlatRate) || 545,
+            beamFlatRate: Number(tempRates.beamFlatRate) || 520,
             beamTbeamRate: Number(tempRates.beamTbeamRate) || 1200,
-            blockFlatRate: Number(tempRates.blockFlatRate) || 90,
+            blockFlatRate: Number(tempRates.blockFlatRate) || 85,
             blockTbeamRate: Number(tempRates.blockTbeamRate) || 100,
+            promaxTbeamBuyRate: Number(tempRates.promaxTbeamBuyRate) || 900,
+            promaxFlatBuyRate: Number(tempRates.promaxFlatBuyRate) || 500,
             cementRate: Number(tempRates.cementRate) || 800,
             sandRate: Number(tempRates.sandRate) || 3000,
             ballastRate: Number(tempRates.ballastRate) || 3200,
@@ -209,31 +223,23 @@ export default function AdminDashboardPage() {
             discountValue: inv.discountValue || 0,
             paymentMethods: inv.paymentMethods || [],
             customPaymentNotes: inv.customPaymentNotes || '',
-            clientChangeRequestNotes: inv.clientChangeRequestNotes || ''
+            clientChangeRequestNotes: inv.clientChangeRequestNotes || '',
+            beamsAndBlocksOnly: true,
+            pricingRates: inv.pricingRates || pricingRates,
         });
     };
 
     const handleDownloadPromax = (proj: any) => {
-        const BEAM_PRICE_PER_METER = proj.settings?.beamType === 'tbeam' ? (pricingRates?.beamTbeamRate || 1200) : (pricingRates?.beamFlatRate || 545);
-        const settings = {
-            ...(proj.settings || { beamSpacing: 0.55, blockWidth: 0.2, wastagePercentage: 10, propSpacing: 1.2, concreteThickness: 0.05 }),
-            blockCommissionRate: 5
-        };
-        const reCalculatedRooms = proj.rooms?.map((r: any) => {
-            const roomCalcs = calcRoomBlocksAndBeams(r.length, r.width, settings, BEAM_PRICE_PER_METER, r.name);
-            return { ...r, roomCalcs };
-        }) || [];
-        const baseBlocks = reCalculatedRooms.reduce((acc: number, r: any) => acc + (r.roomCalcs?.totalBlocks || 0), 0);
-        const totalBlocks = calcBilledBlocks(baseBlocks);
+        const settlement = calculatePromaxSettlement(proj, pricingRates);
         generatePromaxPdf({
-            clientInfo: { 
-                projectName: getProjectName(proj), 
+            clientInfo: {
+                projectName: getProjectName(proj),
                 projectLocation: getProjectLocation(proj),
                 clientName: proj.clientName || 'Valued Client',
-                beamType: proj.settings?.beamType || 'flat'
+                beamType: settlement.beamType,
             },
-            totals: { totalBlocks },
-            perRoomCalculations: reCalculatedRooms
+            totals: settlement.calculatedTotals,
+            perRoomCalculations: settlement.calculatedTotals.perRoomCalculations || [],
         });
     };
 
@@ -314,8 +320,34 @@ export default function AdminDashboardPage() {
         const invList = invoices || [];
         const totalQuotesValue = invList.reduce((sum: number, inv: any) => sum + (inv.grandTotal || 0), 0);
         const avgProjectValue = invList.length > 0 ? totalQuotesValue / invList.length : 0;
-        return { running, expected, pending, finished, totalRevenue, avgProjectValue, totalProjects: all.length };
-    }, [projects, invoices]);
+
+        // Track Promax settlement balances across projects with settlements or running/expected/finished status
+        const promaxReceivables = all
+            .filter((p: any) => p.promaxSettlement || p.status === 'running' || p.status === 'expected')
+            .map((p: any) => {
+                const s = calculatePromaxSettlement(p, pricingRates);
+                return { project: p, settlement: s };
+            })
+            .filter((item) => item.settlement.remainingBalanceOwed > 1 || item.settlement.totalPaidByPromax > 0)
+            .sort((a, b) => b.settlement.remainingBalanceOwed - a.settlement.remainingBalanceOwed);
+
+        const totalPromaxOwed = promaxReceivables.reduce(
+            (sum, item) => sum + Math.max(0, item.settlement.remainingBalanceOwed),
+            0
+        );
+
+        return {
+            running,
+            expected,
+            pending,
+            finished,
+            totalRevenue,
+            avgProjectValue,
+            totalProjects: all.length,
+            promaxReceivables,
+            totalPromaxOwed,
+        };
+    }, [projects, invoices, pricingRates]);
 
     if (projectsLoading || invoicesLoading) {
         return (
@@ -332,7 +364,7 @@ export default function AdminDashboardPage() {
         <div className="space-y-8">
             <div>
                 <h1 className="text-3xl font-black text-slate-900 tracking-tight font-headline">Operations Overview</h1>
-                <p className="text-slate-500 text-sm mt-1">SI-LATECH operations, project statistics, and financial health.</p>
+                <p className="text-slate-500 text-sm mt-1">SilaPrecast & EcoSlabs operations, project statistics, and financial health.</p>
             </div>
 
             {/* Stat Cards with Solid Colored Backgrounds */}
@@ -401,6 +433,57 @@ export default function AdminDashboardPage() {
                     </CardContent>
                 </Card>
             </div>
+
+            {/* Promax Settlement Receivables Panel */}
+            <Card className="bg-white border border-slate-200/80 rounded-2xl p-4 sm:p-5 shadow-xs space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div>
+                        <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
+                            <DollarSign size={18} className="text-[#095388]" /> Promax Settlement Tracker
+                        </h2>
+                        <p className="text-xs text-slate-500">
+                            Automatic profit calculation (unit price spreads + extra metres less 16% VAT + block commissions) minus payouts received.
+                        </p>
+                    </div>
+                    <div className="px-4 py-2 rounded-xl bg-[#095388] text-white text-right shrink-0">
+                        <span className="text-[10px] uppercase tracking-wider font-bold text-white/80 block">Total Owed by Promax</span>
+                        <span className="font-mono text-lg font-black">
+                            KES {analytics.totalPromaxOwed.toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                        </span>
+                    </div>
+                </div>
+                {analytics.promaxReceivables.length > 0 ? (
+                    <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden">
+                        {analytics.promaxReceivables.slice(0, 6).map(({ project, settlement }) => (
+                            <div key={project.id} className="p-3 bg-white hover:bg-slate-50 flex flex-wrap items-center justify-between gap-3 text-xs">
+                                <div className="min-w-0">
+                                    <p className="font-bold text-slate-900 truncate">{getProjectName(project)}</p>
+                                    <p className="text-[11px] text-slate-500">
+                                        {project.clientName || 'Client'} &middot; Sale: KES {settlement.netClientSale.toLocaleString('en-KE', { maximumFractionDigits: 0 })} &middot; Paid: KES {settlement.totalPaidByPromax.toLocaleString('en-KE', { maximumFractionDigits: 0 })}
+                                    </p>
+                                </div>
+                                <div className="flex items-center gap-3 shrink-0">
+                                    <div className="text-right">
+                                        <span className="text-[10px] uppercase font-bold text-slate-400 block">Balance Owed</span>
+                                        <span className="font-mono font-black text-sm text-[#095388]">
+                                            KES {settlement.remainingBalanceOwed.toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                        </span>
+                                    </div>
+                                    <Button
+                                        size="sm"
+                                        onClick={() => setSelectedProject(project)}
+                                        className="h-8 text-xs font-bold bg-[#095388] hover:bg-[#073F68] text-white rounded-lg"
+                                    >
+                                        Settle / Bargain
+                                    </Button>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                ) : (
+                    <p className="text-xs text-slate-500 italic">Open any project under Projects to configure negotiated rates or record Promax payments.</p>
+                )}
+            </Card>
 
             {/* Quick Actions Panel */}
             <Card className="bg-white border border-slate-200/80 rounded-2xl p-4 sm:p-5 shadow-xs">
@@ -787,6 +870,7 @@ export default function AdminDashboardPage() {
             case 'investments': return <InvestorManagement />;
             case 'portfolio': return <PortfolioManagement />;
             case 'marketing_ai': return <MarketingAiManagement />;
+            case 'growth_plan': return <GrowthMarketingPlan />;
             case 'products': return <ProductManagement />;
             case 'partners': return <PartnerManagement />;
             case 'team': return isSuperAdmin ? <StaffManagement /> : null;
@@ -801,7 +885,7 @@ export default function AdminDashboardPage() {
                 <div className="border-b border-slate-200 pb-4 mb-6">
                     <div className="flex justify-between items-start mb-6">
                         <div>
-                            <h1 className="text-3xl font-black text-slate-950 tracking-tight">SI-LATECH</h1>
+                            <h1 className="text-3xl font-black text-slate-950 tracking-tight">SilaPrecast & EcoSlabs</h1>
                             <p className="text-xs font-bold text-slate-600 uppercase tracking-wider">PRESTRESSED BEAMS &amp; CONCRETE BLOCKS</p>
                         </div>
                         <div className="text-right">
@@ -934,10 +1018,10 @@ export default function AdminDashboardPage() {
                             </h4>
                             <div className="grid grid-cols-2 gap-4">
                                 {[
-                                    { key: 'beamTbeamRate', label: 'T-Beam Rate (KSh / meter)', placeholder: '1200' },
-                                    { key: 'beamFlatRate', label: 'Flat Beam Rate (KSh / meter)', placeholder: '545' },
+                                    { key: 'beamTbeamRate', label: 'T-Beam Sell Rate (KSh / meter)', placeholder: '1200' },
+                                    { key: 'beamFlatRate', label: 'Flat Beam Sell Rate (KSh / meter)', placeholder: '520' },
                                     { key: 'blockTbeamRate', label: 'T-Beam Block Rate (KSh / pcs)', placeholder: '100' },
-                                    { key: 'blockFlatRate', label: 'Flat Block Rate (KSh / pcs)', placeholder: '90' },
+                                    { key: 'blockFlatRate', label: 'Flat Block Rate (KSh / pcs)', placeholder: '85' },
                                 ].map(field => (
                                     <div key={field.key} className="space-y-1.5 bg-slate-50 p-3 rounded-lg border">
                                         <label className="font-semibold text-slate-700 block">{field.label}</label>
@@ -946,6 +1030,29 @@ export default function AdminDashboardPage() {
                                             value={tempRates[field.key]}
                                             onChange={e => setTempRates((prev: any) => ({ ...prev, [field.key]: e.target.value }))}
                                             placeholder={field.placeholder}
+                                        />
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+
+                        <div className="space-y-3">
+                            <h4 className="font-bold text-slate-900 uppercase text-[11px] tracking-wider flex items-center gap-1.5 border-b pb-1">
+                                <DollarSign size={14} className="text-emerald-600" /> Promax Factory Supply (Buy) Rates
+                            </h4>
+                            <div className="grid grid-cols-2 gap-4">
+                                {[
+                                    { key: 'promaxTbeamBuyRate', label: 'Promax T-Beam Buy Rate (KSh / meter)', placeholder: '900' },
+                                    { key: 'promaxFlatBuyRate', label: 'Promax Flat Beam Buy Rate (KSh / meter)', placeholder: '500' },
+                                ].map(field => (
+                                    <div key={field.key} className="space-y-1.5 bg-emerald-50/60 p-3 rounded-lg border border-emerald-200">
+                                        <label className="font-semibold text-emerald-900 block">{field.label}</label>
+                                        <Input
+                                            type="number"
+                                            value={tempRates[field.key]}
+                                            onChange={e => setTempRates((prev: any) => ({ ...prev, [field.key]: e.target.value }))}
+                                            placeholder={field.placeholder}
+                                            className="bg-white"
                                         />
                                     </div>
                                 ))}
@@ -998,58 +1105,54 @@ export default function AdminDashboardPage() {
                 <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto print:hidden">
                     {(() => {
                         if (!selectedProject) return null;
-                        const BEAM_PRICE_PER_METER = selectedProject.settings?.beamType === 'tbeam' ? (pricingRates?.beamTbeamRate || 1200) : (pricingRates?.beamFlatRate || 545);
-                        const settings = {
-                            ...(selectedProject.settings || { beamSpacing: 0.55, blockWidth: 0.2, wastagePercentage: 10, propSpacing: 1.2, concreteThickness: 0.05 }),
-                            blockCommissionRate: 5
-                        };
-                        const calculatedRooms = selectedProject.rooms?.map((r: any) => {
-                            const roomCalcs = calcRoomBlocksAndBeams(r.length, r.width, settings, BEAM_PRICE_PER_METER, r.name);
-                            return { ...r, roomCalcs };
-                        }) || [];
-                        const totals = {
-                            area: calculatedRooms.reduce((acc: number, r: any) => acc + (r.length * r.width), 0),
-                            actualBeams: calculatedRooms.reduce((acc: number, r: any) => acc + (r.roomCalcs?.actualBeamCount || 0), 0),
-                            invoiceBlocks: calcBilledBlocks(calculatedRooms.reduce((acc: number, r: any) => acc + (r.roomCalcs?.totalBlocks || 0), 0)),
-                            beamProfit: calculatedRooms.reduce((acc: number, r: any) => acc + (r.roomCalcs?.beamProfitValue || 0), 0),
-                            blockCommission: calculatedRooms.reduce((acc: number, r: any) => acc + (r.roomCalcs?.blockCommission || 0), 0),
-                            totalProfit: calculatedRooms.reduce((acc: number, r: any) => acc + (r.roomCalcs?.totalRoomProfit || 0), 0),
-                        };
+                        const liveSettlement = calculatePromaxSettlement(selectedProject, pricingRates);
+                        const calculatedRooms = (liveSettlement.calculatedTotals.perRoomCalculations || []).map((p: any) => ({
+                            ...p.room,
+                            roomBeamType: p.roomBeamType,
+                            roomCalcs: p.roomCalcs,
+                        }));
                         return (
                             <>
                                 <DialogHeader>
                                     <DialogTitle className="text-2xl font-black text-primary">{getProjectName(selectedProject)}</DialogTitle>
                                     <p className="text-sm text-slate-500">{selectedProject?.clientName || 'No Client'} — {getProjectLocation(selectedProject)}</p>
                                 </DialogHeader>
-                                <div className="space-y-8 py-4">
-                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                        <Card className="bg-slate-50 border-none">
-                                            <CardHeader className="pb-2"><CardTitle className="text-sm font-bold uppercase tracking-wider text-slate-500">Technical Breakdown</CardTitle></CardHeader>
-                                            <CardContent className="space-y-2">
-                                                {[
-                                                    ['Total Area', `${totals.area.toFixed(2)} m²`],
-                                                    ['Actual Beams Required', `${totals.actualBeams} pcs`],
-                                                    ['Standard Blocks (Invoice)', `${totals.invoiceBlocks.toLocaleString()} pcs`],
-                                                ].map(([label, val]) => (
-                                                    <div key={label} className="flex justify-between items-center text-sm">
-                                                        <span className="text-slate-600">{label}:</span>
-                                                        <span className="font-bold">{val}</span>
-                                                    </div>
-                                                ))}
-                                            </CardContent>
-                                        </Card>
-                                        <Card className="bg-slate-900 text-white border-none">
-                                            <CardHeader className="pb-2"><CardTitle className="text-sm font-bold uppercase tracking-wider text-slate-400">Profit Overview</CardTitle></CardHeader>
-                                            <CardContent className="space-y-2">
-                                                <div className="flex justify-between items-center text-sm"><span className="text-slate-400">Beam Profit:</span><span className="font-bold text-sky-400">KSh {totals.beamProfit.toLocaleString()}</span></div>
-                                                <div className="flex justify-between items-center text-sm"><span className="text-slate-400">Block Commission:</span><span className="font-bold text-sky-400">KSh {totals.blockCommission.toLocaleString()}</span></div>
-                                                <div className="border-t border-slate-700 pt-2 mt-2 flex justify-between items-center">
-                                                    <span className="font-bold">Est. Project Profit:</span>
-                                                    <span className="text-xl font-black text-white">KSh {totals.totalProfit.toLocaleString()}</span>
-                                                </div>
-                                            </CardContent>
-                                        </Card>
-                                    </div>
+                                <div className="space-y-6 py-4">
+                                    {/* Compact Technical Summary Strip */}
+                                    <Card className="bg-slate-50 border border-slate-200/80 shadow-none">
+                                        <CardHeader className="pb-2"><CardTitle className="text-xs font-bold uppercase tracking-wider text-slate-500">Technical Summary</CardTitle></CardHeader>
+                                        <CardContent className="grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs">
+                                            <div>
+                                                <span className="text-slate-500 block">Total Area</span>
+                                                <span className="font-mono font-bold text-slate-900">{liveSettlement.totalArea.toFixed(2)} m²</span>
+                                            </div>
+                                            <div>
+                                                <span className="text-slate-500 block">Actual Beams</span>
+                                                <span className="font-mono font-bold text-slate-900">{(liveSettlement.tbeamActualM + liveSettlement.flatActualM).toFixed(2)} m</span>
+                                            </div>
+                                            <div>
+                                                <span className="text-slate-500 block">Invoiced Beams</span>
+                                                <span className="font-mono font-bold text-slate-900">{(liveSettlement.tbeamInvoicedM + liveSettlement.flatInvoicedM).toFixed(2)} m</span>
+                                            </div>
+                                            <div>
+                                                <span className="text-slate-500 block">Billed Blocks</span>
+                                                <span className="font-mono font-bold text-slate-900">{liveSettlement.totalBlocks.toLocaleString()} pcs</span>
+                                            </div>
+                                            <div>
+                                                <span className="text-slate-500 block">Est. Tonnage</span>
+                                                <span className="font-mono font-bold text-[#095388]">{liveSettlement.totalTonnage.toFixed(2)} t</span>
+                                            </div>
+                                        </CardContent>
+                                    </Card>
+
+                                    {/* Interactive Bargain Rates, Quote Re-Download & Automatic Promax Settlement */}
+                                    <PromaxSettlementPanel
+                                        project={selectedProject}
+                                        pricingRates={pricingRates}
+                                        onSaved={(patch) =>
+                                            setSelectedProject((prev: any) => (prev ? { ...prev, ...patch } : prev))
+                                        }
+                                    />
 
                                     {selectedProject.planData?.imageUri && (
                                         <div className="space-y-2 border border-slate-700 rounded-xl p-4 bg-slate-900 text-white shadow-lg">
@@ -1108,13 +1211,13 @@ export default function AdminDashboardPage() {
                                         <Button className="bg-slate-900 hover:bg-slate-800 text-white font-bold h-11" onClick={() => handleDownloadPromax(selectedProject)}>
                                             <Download className="mr-2 h-4 w-4" /> Manufacturing Order
                                         </Button>
-                                        <Button variant="outline" className="border-primary text-primary hover:bg-primary/5 font-bold h-11" onClick={() => generateMaterialSchedulePdf({ clientInfo: { projectName: getProjectName(selectedProject), projectLocation: getProjectLocation(selectedProject), clientName: selectedProject.clientName || 'N/A' }, rooms: selectedProject.rooms || [], settings: selectedProject.settings || { beamSpacing: 0.55, blockWidth: 0.2, wastagePercentage: 10 } })}>
+                                        <Button variant="outline" className="border-primary text-primary hover:bg-primary/5 font-bold h-11" onClick={() => generateMaterialSchedulePdf({ clientInfo: { projectName: getProjectName(selectedProject), projectLocation: getProjectLocation(selectedProject), clientName: selectedProject.clientName || 'N/A' }, rooms: selectedProject.rooms || [], settings: liveSettlement.effectiveSettings })}>
                                             <Download className="mr-2 h-4 w-4" /> Material Breakdown
                                         </Button>
                                         <Button variant="outline" className="border-primary text-primary hover:bg-primary/5 font-bold h-11" onClick={() => setIsLayoutViewOpen(true)}>
                                             <ImageIcon className="mr-2 h-4 w-4" /> View Layout Diagrams
                                         </Button>
-                                        <Button variant="outline" className="border-slate-200 text-slate-600 hover:bg-slate-50 font-bold h-11" onClick={() => generateProfitRequestPdf({ clientInfo: { projectName: getProjectName(selectedProject), projectLocation: getProjectLocation(selectedProject), clientName: selectedProject.clientName || 'N/A' }, totals: { beamProfit: totals.beamProfit, blockCommission: totals.blockCommission, totalProfit: totals.totalProfit, totalBeams: calculatedRooms.reduce((acc: number, r: any) => acc + (r.roomCalcs?.invoiceTotalBeamLength || 0), 0), totalBlocks: totals.invoiceBlocks } })}>
+                                        <Button variant="outline" className="border-slate-200 text-slate-600 hover:bg-slate-50 font-bold h-11" onClick={() => generateProfitRequestPdf({ clientInfo: { projectName: getProjectName(selectedProject), projectLocation: getProjectLocation(selectedProject), clientName: selectedProject.clientName || 'N/A' }, totals: { beamProfit: liveSettlement.totalNetDue - liveSettlement.blockCommission, blockCommission: liveSettlement.blockCommission, totalProfit: liveSettlement.totalNetDue, totalBeams: liveSettlement.tbeamInvoicedM + liveSettlement.flatInvoicedM, totalBlocks: liveSettlement.totalBlocks } })}>
                                             <FileText className="mr-2 h-4 w-4" /> Profit Request
                                         </Button>
                                     </div>
@@ -1136,7 +1239,7 @@ export default function AdminDashboardPage() {
                     </DialogHeader>
                     <div className="hidden print:block border-b-2 border-slate-955 pb-4 mb-6">
                         <div className="flex justify-between items-start">
-                            <div><h1 className="text-2xl font-black text-slate-950 tracking-tight">SI-LATECH</h1><p className="text-xs font-bold text-slate-500 uppercase tracking-widest">Prestressed Beams &amp; Concrete Blocks</p></div>
+                            <div><h1 className="text-2xl font-black text-slate-950 tracking-tight">SilaPrecast & EcoSlabs</h1><p className="text-xs font-bold text-slate-500 uppercase tracking-widest">Prestressed Beams &amp; Concrete Blocks</p></div>
                             <div className="text-right"><p className="text-xs font-bold text-slate-900">TECHNICAL LAYOUT SHEET</p><p className="text-xs text-slate-500">{new Date().toLocaleDateString('en-GB')}</p></div>
                         </div>
                     </div>
@@ -1150,7 +1253,7 @@ export default function AdminDashboardPage() {
                         </div>
                     </div>
                     <CardFooter className="flex justify-between border-t pt-4 print:hidden">
-                        <p className="text-xs text-slate-400 italic">SI-LATECH Technical Document (No Financial Figures)</p>
+                        <p className="text-xs text-slate-400 italic">SilaPrecast & EcoSlabs Technical Document (No Financial Figures)</p>
                         <div className="flex gap-2">
                             <Button
                                 className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold h-11 px-6 rounded-xl gap-2 shadow-sm"

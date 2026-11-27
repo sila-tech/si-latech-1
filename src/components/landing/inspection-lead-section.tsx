@@ -71,12 +71,12 @@ export function InspectionLeadSection() {
               </div>
 
               <a
-                href="mailto:info@si-latech.com"
+                href="mailto:info@silaprecast.com"
                 className="flex items-start gap-3.5 text-[13.5px] text-[#141619] hover:text-[#095388] transition-colors"
               >
                 <Mail className="h-4 w-4 text-[#095388] shrink-0 mt-0.5" strokeWidth={1.75} />
                 <div>
-                  <span className="block font-semibold">info@si-latech.com</span>
+                  <span className="block font-semibold">info@silaprecast.com</span>
                   <span className="text-xs text-[#6E7480]">Send architectural PDFs &amp; BOQs</span>
                 </div>
               </a>

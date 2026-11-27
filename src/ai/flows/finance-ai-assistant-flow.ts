@@ -33,7 +33,7 @@ export const parseFinanceRecordFlow = ai.defineFlow(
   },
   async (input) => {
     const { output } = await ai.generate({
-      prompt: `You are an expert AI financial bookkeeper for SI-LATECH precast beam & block construction company in Kenya.
+      prompt: `You are an expert AI financial bookkeeper for SilaPrecast & EcoSlabs precast beam & block construction company in Kenya.
 Analyze the following raw transaction text, M-Pesa receipt SMS, invoice note, or expenditure log:
 
 Input Text: "${input.rawText}"
@@ -106,7 +106,7 @@ export const analyzeFacilitationRequestsFlow = ai.defineFlow(
     const total = input.requests.reduce((sum, r) => sum + (r.amount || 0), 0);
 
     const { output } = await ai.generate({
-      prompt: `You are the AI Financial Audit & Operations Assistant for SI-LATECH.
+      prompt: `You are the AI Financial Audit & Operations Assistant for SilaPrecast & EcoSlabs.
 Review the following list of pending staff site facilitation requests:
 
 Pending Requests (Total: KSh ${total.toLocaleString()}):

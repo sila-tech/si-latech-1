@@ -28,7 +28,7 @@ export const extractWhatsAppMeasurements = ai.defineFlow(
     const { output } = await ai.generate({
       model: 'gemini-1.5-flash',
       prompt: `
-        You are an assistant for SI-LATECH, a company that sells a precast beam and block floor system.
+        You are an assistant for SilaPrecast & EcoSlabs, a company that sells a precast beam and block floor system.
         Analyze the following incoming WhatsApp message from a customer.
         
         Rules:

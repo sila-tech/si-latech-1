@@ -132,7 +132,7 @@ export default function PortfolioPage() {
               <ImageIcon className="mx-auto h-10 w-10 text-[#9CA3AF] mb-3" strokeWidth={1.5} />
               <h2 className="text-base font-semibold text-[#141619]">No Projects Listed Yet</h2>
               <p className="text-[#6E7480] text-xs mt-1.5">
-                New installations are being documented. Use our estimator or contact us for references near your site.
+                New installations are being documented. Use our calculator or contact us for references near your site.
               </p>
             </div>
           ) : (
@@ -228,7 +228,7 @@ export default function PortfolioPage() {
                 href="/#calculator"
                 className="inline-flex items-center justify-center px-5 h-11 rounded-[4px] bg-[#095388] hover:bg-[#073F68] text-white text-xs font-medium transition-colors"
               >
-                Open Material Estimator
+                Open Material Calculator
               </Link>
               <Link
                 href="/contact"

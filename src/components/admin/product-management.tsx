@@ -324,7 +324,7 @@ export function ProductManagement() {
       }
       toast({
         title: 'Catalog Initialized',
-        description: `Successfully loaded ${DEFAULT_PRODUCTS.length} standard SI-LATECH factory products.`,
+        description: `Successfully loaded ${DEFAULT_PRODUCTS.length} standard SilaPrecast & EcoSlabs factory products.`,
       });
     } catch (err: any) {
       console.error('Seed error:', err);

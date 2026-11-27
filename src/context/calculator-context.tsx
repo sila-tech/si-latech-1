@@ -174,6 +174,8 @@ interface CalculatorContextType {
     beamTbeamRate: number;
     blockFlatRate: number;
     blockTbeamRate: number;
+    promaxTbeamBuyRate: number;
+    promaxFlatBuyRate: number;
     cementRate: number;
     sandRate: number;
     ballastRate: number;
@@ -186,6 +188,8 @@ interface CalculatorContextType {
     beamTbeamRate: number;
     blockFlatRate: number;
     blockTbeamRate: number;
+    promaxTbeamBuyRate: number;
+    promaxFlatBuyRate: number;
     cementRate: number;
     sandRate: number;
     ballastRate: number;
@@ -198,6 +202,8 @@ interface CalculatorContextType {
     beamTbeamRate: number;
     blockFlatRate: number;
     blockTbeamRate: number;
+    promaxTbeamBuyRate: number;
+    promaxFlatBuyRate: number;
     cementRate: number;
     sandRate: number;
     ballastRate: number;
@@ -216,6 +222,8 @@ export type PricingRates = {
   beamTbeamRate: number;
   blockFlatRate: number;
   blockTbeamRate: number;
+  promaxTbeamBuyRate: number;
+  promaxFlatBuyRate: number;
   cementRate: number;
   sandRate: number;
   ballastRate: number;
@@ -230,6 +238,8 @@ const DEFAULT_PRICING_RATES: PricingRates = {
   beamTbeamRate: 1200,
   blockFlatRate: 85,
   blockTbeamRate: 100,
+  promaxTbeamBuyRate: 900,
+  promaxFlatBuyRate: 500,
   cementRate: 800,
   sandRate: 3000,
   ballastRate: 3200,

@@ -59,12 +59,13 @@ import {
   requestContentGeneration,
   requestAdCreative,
 } from '@/lib/marketing-ai-service';
+import { GrowthMarketingPlan } from './growth-marketing-plan';
 
 export function MarketingAiManagement() {
   const { toast } = useToast();
 
-  // Active main tab: 'competitor' | 'content' | 'ads'
-  const [activeTab, setActiveTab] = useState<'competitor' | 'content' | 'ads'>('content');
+  // Active main tab: 'competitor' | 'content' | 'ads' | 'plan'
+  const [activeTab, setActiveTab] = useState<'competitor' | 'content' | 'ads' | 'plan'>('content');
 
   // Brand Profile State
   const [showBrandConfig, setShowBrandConfig] = useState(false);
@@ -91,7 +92,7 @@ export function MarketingAiManagement() {
   // -------------------------------------------------------------
   // TASK 3: Ad Creative State
   // -------------------------------------------------------------
-  const [productName, setProductName] = useState('SI-LATECH Prestressed T-Beam & Hollow Block Slab System');
+  const [productName, setProductName] = useState('SilaPrecast & EcoSlabs Prestressed T-Beam & Hollow Block Slab System');
   const [campaignGoal, setCampaignGoal] = useState('Instant WhatsApp Slab Quotation & Site Measurement Booking');
   const [specialOffer, setSpecialOffer] = useState('Instant WhatsApp Quote + Free Technical Layout & 10% Material Discount on First 200m²');
   const [isGeneratingAds, setIsGeneratingAds] = useState(false);
@@ -253,7 +254,7 @@ export function MarketingAiManagement() {
                 onClick={() => setBrandProfile({ ...DEFAULT_BRAND_PROFILE })}
                 className="text-[11px] text-sky-200 hover:text-white hover:bg-white/10 h-7 px-2"
               >
-                Reset to SI-LATECH Defaults
+                Reset to SilaPrecast & EcoSlabs Defaults
               </Button>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
@@ -304,7 +305,7 @@ export function MarketingAiManagement() {
 
       {/* Main Tabs Navigation */}
       <Tabs value={activeTab} onValueChange={(val: any) => setActiveTab(val)} className="space-y-6">
-        <TabsList className="grid grid-cols-1 sm:grid-cols-3 bg-slate-100 p-1.5 rounded-2xl border border-slate-200 h-auto gap-1">
+        <TabsList className="grid grid-cols-2 sm:grid-cols-4 bg-slate-100 p-1.5 rounded-2xl border border-slate-200 h-auto gap-1">
           <TabsTrigger
             value="competitor"
             className="flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-xs font-bold transition-all data-[state=active]:bg-white data-[state=active]:text-slate-900 data-[state=active]:shadow-sm"
@@ -325,6 +326,13 @@ export function MarketingAiManagement() {
           >
             <Zap className="h-4 w-4 text-amber-500" />
             <span>3. Ads &amp; A/B Variants</span>
+          </TabsTrigger>
+          <TabsTrigger
+            value="plan"
+            className="flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-xs font-bold transition-all data-[state=active]:bg-white data-[state=active]:text-slate-900 data-[state=active]:shadow-sm"
+          >
+            <Target className="h-4 w-4 text-emerald-600" />
+            <span>4. Growth &amp; Sales Plan</span>
           </TabsTrigger>
         </TabsList>
 
@@ -597,7 +605,7 @@ export function MarketingAiManagement() {
                             <strong className="text-slate-900">Hook Premise:</strong> {ang.hook_premise}
                           </p>
                           <p className="text-xs text-emerald-800 font-medium bg-emerald-50/80 p-2 rounded-lg border border-emerald-200/60">
-                            <strong>How SI-LATECH Wins:</strong> {ang.recommended_action}
+                            <strong>How SilaPrecast & EcoSlabs Wins:</strong> {ang.recommended_action}
                           </p>
                         </div>
                       ))}
@@ -1039,7 +1047,7 @@ export function MarketingAiManagement() {
                 <div>
                   <label className="text-xs font-bold text-slate-700 block mb-1.5">Product / Service</label>
                   <Input
-                    placeholder="e.g. SI-LATECH Prestressed Precast Slab System"
+                    placeholder="e.g. SilaPrecast & EcoSlabs Prestressed Precast Slab System"
                     value={productName}
                     onChange={(e) => setProductName(e.target.value)}
                     className="text-xs"
@@ -1388,6 +1396,13 @@ export function MarketingAiManagement() {
               )}
             </div>
           </div>
+        </TabsContent>
+
+        {/* =========================================================================
+            TAB 4: GROWTH, MARKETING & SALES SCALE PLAN
+            ========================================================================= */}
+        <TabsContent value="plan" className="mt-0">
+          <GrowthMarketingPlan />
         </TabsContent>
       </Tabs>
     </div>

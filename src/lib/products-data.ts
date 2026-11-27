@@ -1,5 +1,5 @@
 /**
- * @fileoverview Shared product models, defaults, and helper functions for SI-LATECH.
+ * @fileoverview Shared product models, defaults, and helper functions for SilaPrecast & EcoSlabs.
  */
 
 export interface ProductSpec {
@@ -34,7 +34,7 @@ export const DEFAULT_PRODUCTS: ProductItem[] = [
     badgeColor: 'bg-amber-500 text-slate-950 font-bold',
     price: 'KES 1,200',
     unit: 'per linear meter (KES 2,800 – 3,500 / m² slab)',
-    image: '/visuals/product-tbeams.jpg',
+    image: '/visuals/real-tbeam-system.jpg',
     description: 'High-strength inverted T-section precast beams engineered with high-tensile prestressed steel tendons. Completely self-supporting with NO formwork or timber shuttering needed.',
     highlight: 'NO formwork needed • Spans up to 6.5m+ with zero deflection',
     beamType: 'tbeam',
@@ -55,17 +55,17 @@ export const DEFAULT_PRODUCTS: ProductItem[] = [
     badgeColor: 'bg-blue-600 text-white font-bold',
     price: 'KES 545',
     unit: 'per linear meter',
-    image: '/visuals/product-flat-beams.jpg',
+    image: '/visuals/real-flatbeam-spec.jpg',
     description: 'Ultra cost-effective, compact precast flat beams tailored for residential homes, bungalows, and multi-unit developments with spans up to 4.0 meters. Lightweight for easy manual handling.',
     highlight: 'Lightweight & crane-free manual installation on site',
     beamType: 'flat',
     order: 2,
     specs: [
-      { label: 'Profile', value: 'Ribbed Flat Beam (120mm depth)' },
-      { label: 'Concrete Grade', value: 'C45/50 High Strength' },
-      { label: 'Reinforcement', value: 'Prestressed High-Tensile Wire' },
-      { label: 'Recommended Spans', value: 'Safe for Spans ≤ 4.0m' },
-      { label: 'Compatible Blocks', value: 'Flat Beam Hollow Blocks (KES 90)' },
+      { label: 'Profile', value: 'Prestressed Flat Beam (150mm width)' },
+      { label: 'Reinforcement', value: '6 No. High-Tensile Prestressed Tendons' },
+      { label: 'Slab Thickness', value: '170mm Completed Slab (120mm Block + Topping)' },
+      { label: 'Maximum Span', value: 'Up to 6.5m Maximum Span' },
+      { label: 'Compatible Blocks', value: 'Flat Beam Hollow Blocks (400×200×120mm)' },
     ],
   },
   {
@@ -76,8 +76,8 @@ export const DEFAULT_PRODUCTS: ProductItem[] = [
     badgeColor: 'bg-emerald-600 text-white font-bold',
     price: 'KES 100',
     unit: 'per piece',
-    image: '/visuals/product-hollow-blocks.jpg',
-    description: 'Lightweight hollow concrete blocks specifically rebated to fit securely onto the lower flanges of SI-LATECH T-Beams, delivering exceptional acoustic and thermal insulation.',
+    image: '/visuals/real-hollow-blocks.jpg',
+    description: 'Lightweight hollow concrete blocks specifically rebated to fit securely onto the lower flanges of SilaPrecast T-Beams, delivering exceptional acoustic and thermal insulation.',
     highlight: 'Reduces overall slab dead load by over 45% compared to solid concrete',
     beamType: 'tbeam',
     order: 3,
@@ -97,7 +97,7 @@ export const DEFAULT_PRODUCTS: ProductItem[] = [
     badgeColor: 'bg-amber-600 text-white font-bold',
     price: 'KES 90',
     unit: 'per piece',
-    image: '/visuals/product-hollow-blocks.jpg',
+    image: '/visuals/real-hollow-blocks.jpg',
     description: 'Specially engineered infill blocks with shallow seating shoulders designed to nest alongside our 545/m Flat Beams, producing a level, flush soffit ceiling ready for direct plaster.',
     highlight: 'Lowest cost per m² for residential building slabs in Kenya',
     beamType: 'flat',
@@ -118,7 +118,7 @@ export const DEFAULT_PRODUCTS: ProductItem[] = [
     badgeColor: 'bg-purple-600 text-white font-bold',
     price: 'Custom Quote',
     unit: 'turnkey delivered to site',
-    image: '/visuals/product-completed-slab.jpg',
+    image: '/visuals/real-turnkey-slab.jpg',
     description: 'Complete EcoSlab material package bundled and delivered together: Prestressed Precast Beams cut to architectural spans, Hollow Infill Blocks, BRC Mesh A142, Cement bags, Sand & Ballast aggregate.',
     highlight: 'EcoSlab innovation saves up to 30% overall compared to conventional cast-in-situ slabs',
     order: 5,

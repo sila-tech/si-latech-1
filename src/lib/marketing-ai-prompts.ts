@@ -28,7 +28,7 @@ export interface BrandProfile {
 }
 
 export const DEFAULT_BRAND_PROFILE: BrandProfile = {
-  company_name: 'SI-LATECH PRECAST LTD',
+  company_name: 'SilaPrecast & EcoSlabs PRECAST LTD',
   industry: 'Precast Concrete, Hollow-Pot Slabs, Ribbed Beams & Modern Construction',
   product_description: 'Engineered prestressed precast concrete T-beams and lightweight hollow-core concrete blocks for fast, cost-effective suspended floor slabs and roofs without full timber shuttering.',
   unique_value_prop: 'Cuts suspended slab construction costs by up to 30%, slashes installation time by 50%, eliminates costly timber shuttering waste, with superior thermal and acoustic performance.',
@@ -184,7 +184,7 @@ export function buildContentGeneratorPrompt(input: ContentGeneratorInput): strin
   };
 
   const platform = input.platform || 'tiktok';
-  const topic = input.topic || 'Why Builders Are Switching From Timber Formwork to SI-LATECH Precast T-Beams';
+  const topic = input.topic || 'Why Builders Are Switching From Timber Formwork to SilaPrecast T-Beams';
   const objective = input.objective || 'Lead Gen';
   const customInstructions = input.custom_instructions || 'Focus on real construction cost savings, timeline acceleration, and structural strength for Kenyan builders.';
 
@@ -281,7 +281,7 @@ export interface AdCreativeOutput {
 
 export function buildAdCreativePrompt(input: AdCreativeInput): string {
   const company = input.company_name || DEFAULT_BRAND_PROFILE.company_name;
-  const product = input.product_name || 'SI-LATECH Precast Beam & Block Slab System';
+  const product = input.product_name || 'SilaPrecast Beam & Block Slab System';
   const uvp = input.unique_value_prop || DEFAULT_BRAND_PROFILE.unique_value_prop;
   const audience = input.target_audience || DEFAULT_BRAND_PROFILE.target_audience;
   const goal = input.campaign_goal || 'Instant Slab Quotation & WhatsApp Consultation';

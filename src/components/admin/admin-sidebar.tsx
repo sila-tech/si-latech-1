@@ -40,6 +40,7 @@ export type AdminSection =
     | 'investments'
     | 'portfolio'
     | 'marketing_ai'
+    | 'growth_plan'
     | 'products'
     | 'partners'
     | 'team';
@@ -62,6 +63,7 @@ const NAV_ITEMS: NavItem[] = [
     { id: 'investments',  label: 'Investments',  icon: TrendingUp,      activeBg: 'bg-amber-500',   activeText: 'text-slate-950 font-bold',   iconColor: 'text-slate-950' },
     { id: 'portfolio',    label: 'Portfolio',    icon: ImageIcon,       activeBg: 'bg-pink-600',    activeText: 'text-white font-bold',    iconColor: 'text-white' },
     { id: 'marketing_ai', label: 'Marketing AI', icon: Megaphone,       activeBg: 'bg-rose-600',    activeText: 'text-white font-bold',    iconColor: 'text-white' },
+    { id: 'growth_plan',  label: 'Growth Plan',  icon: Target,          activeBg: 'bg-emerald-600', activeText: 'text-white font-bold',   iconColor: 'text-white' },
     { id: 'products',     label: 'Products',     icon: Package,         activeBg: 'bg-amber-600',   activeText: 'text-white font-bold',    iconColor: 'text-white' },
     { id: 'partners',     label: 'Partners',     icon: Building2,       activeBg: 'bg-teal-600',    activeText: 'text-white font-bold',    iconColor: 'text-white' },
     { id: 'team',         label: 'Team',         icon: Users,           activeBg: 'bg-indigo-600',  activeText: 'text-white font-bold',  iconColor: 'text-white', superAdminOnly: true },
@@ -118,10 +120,10 @@ export function AdminSidebar({
             <div className="px-5 py-5 border-b border-white/10">
                 <div className="flex items-center gap-3">
                     <Link href="/" className="w-10 h-10 rounded-xl overflow-hidden shrink-0 flex items-center justify-center bg-white/10 border border-white/20 p-1 shadow-sm">
-                        <img src="/logo.png" alt="SI-LATECH Logo" className="h-full w-full object-contain" />
+                        <img src="/logo.png" alt="SilaPrecast & EcoSlabs Logo" className="h-full w-full object-contain" />
                     </Link>
                     <div>
-                        <p className="text-base font-black text-white tracking-tight">SI-LATECH</p>
+                        <p className="text-base font-black text-white tracking-tight">SilaPrecast & EcoSlabs</p>
                         <p className="text-[10px] text-sky-300 font-bold uppercase tracking-widest">Admin Control</p>
                     </div>
                 </div>
@@ -282,7 +284,7 @@ export function AdminSidebar({
                         {mobileOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
                     </Button>
                     <div className="flex items-center gap-2">
-                        <img src="/logo.png" alt="SI-LATECH" className="w-6 h-6 object-contain" />
+                        <img src="/logo.png" alt="SilaPrecast & EcoSlabs" className="w-6 h-6 object-contain" />
                         <span className="text-xs font-black tracking-tight text-white uppercase">
                             Admin <span className="text-sky-300">/ {activeItem?.label || 'Dashboard'}</span>
                         </span>

@@ -298,7 +298,7 @@ export function RoomCard({ room, calculations, updateRoom, deleteRoom }: RoomCar
             <div className="p-3 bg-amber-50/70 border border-amber-200/80 rounded-xl text-xs text-amber-900 flex items-center justify-between">
               <div>
                 <p className="font-bold">Trapezium Balcony / Tapering Slab</p>
-                <p className="text-[11px] text-amber-700">Beams reduce in span across the run at SI-LATECH standard 550mm c/c spacing.</p>
+                <p className="text-[11px] text-amber-700">Beams reduce in span across the run at SilaPrecast & EcoSlabs standard 550mm c/c spacing.</p>
               </div>
             </div>
 

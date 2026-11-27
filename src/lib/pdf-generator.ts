@@ -50,7 +50,7 @@ export async function generateQuotePdfDetails(clientInfo: any, rooms: any[]): Pr
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(20);
   doc.setTextColor(primaryColor);
-  doc.text('SI-LATECH SOLUTIONS', 14, 22);
+  doc.text('SILAPRECAST & ECOSLABS', 14, 22);
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(10);
@@ -195,7 +195,7 @@ export async function generateQuotePdfDetails(clientInfo: any, rooms: any[]): Pr
   doc.rect(0, 287, 210, 10, 'F');
   doc.setFontSize(8);
   doc.setTextColor(255);
-  doc.text('SI-LATECH SOLUTIONS | Fast, Cost-Effective & Modern Precast Slab Solutions', 50, 293);
+  doc.text('SILAPRECAST & ECOSLABS | Fast, Cost-Effective & Modern Precast Slab Solutions', 50, 293);
 
   const arrayBuffer = doc.output('arraybuffer');
   const buffer = Buffer.from(arrayBuffer);

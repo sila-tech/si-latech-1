@@ -95,7 +95,7 @@ export const operationsAiAssistantFlow = ai.defineFlow(
       return `[ID: ${p.id}] "${p.name}" | Client: ${p.clientName || 'N/A'} | Status: ${p.status || 'pending'} | System: ${p.beamType || 'flat'}${p.singleBeamsOnly ? ' (Single Beams Enforced)' : ''} | Rooms: [${roomsInfo || `${p.roomsCount || 0} rooms`}]`;
     }).join('\n');
 
-    const prompt = `You are SILA-OPS AI, the backend operational and financial automation assistant for SI-LATECH (Precast Beam & Block construction).
+    const prompt = `You are SILA-OPS AI, the backend operational and financial automation assistant for SilaPrecast & EcoSlabs (Precast Beam & Block construction).
 
 CURRENT PROJECTS IN DATABASE:
 ${projectsFormatted || 'No active projects provided.'}
@@ -125,7 +125,7 @@ CAPABILITIES YOU MUST FULFILL:
 4. FINANCE AUDIT & ASSISTANCE:
    - If the user asks for finance/facilitation guidance, summarize recommendations and set action type "AUDIT_FINANCES".
 5. GENERAL QUERIES:
-   - Provide concise, practical construction engineering guidance for SI-LATECH precast systems.
+   - Provide concise, practical construction engineering guidance for SilaPrecast & EcoSlabs precast systems.
 
 Return structured output according to the schema. Always match the target project accurately using fuzzy string matching on project name or client name.`;
 

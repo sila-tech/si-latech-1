@@ -10,7 +10,7 @@ export function WhatsAppButton() {
   const { totals } = useCalculator();
   const hasMobileBar = (totals?.totalArea || 0) > 0;
   const phoneNumber = '254185218251';
-  const message = 'Hello SI-LATECH, I would like to make an inquiry about your precast beam and block slab systems.';
+  const message = 'Hello SilaPrecast & EcoSlabs, I would like to make an inquiry about your precast beam and block slab systems.';
   const whatsappUrl = `https://wa.me/${phoneNumber}?text=${encodeURIComponent(message)}`;
 
   if (
@@ -34,8 +34,8 @@ export function WhatsAppButton() {
         target="_blank"
         rel="noopener noreferrer"
         className="flex h-12 w-12 items-center justify-center rounded-full bg-[#1C8A4B] text-white shadow-md transition-colors duration-200 hover:bg-[#16733E]"
-        aria-label="Chat with SI-LATECH on WhatsApp"
-        title="WhatsApp SI-LATECH"
+        aria-label="Chat with SilaPrecast & EcoSlabs on WhatsApp"
+        title="WhatsApp SilaPrecast & EcoSlabs"
       >
         <svg
           xmlns="http://www.w3.org/2000/svg"

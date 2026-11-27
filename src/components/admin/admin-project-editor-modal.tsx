@@ -39,7 +39,8 @@ import {
 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { useFirebase } from '@/firebase';
-import { doc, setDoc, addDoc, updateDoc, collection, serverTimestamp } from 'firebase/firestore';
+import { doc, setDoc, addDoc, updateDoc, collection, query, where, getDocs, serverTimestamp } from 'firebase/firestore';
+import { calculatePromaxSettlement } from '@/lib/promax-settlement';
 import { analyzePlan } from '@/ai/flows/analyze-plan-flow';
 import { analyzePlanLocally } from '@/lib/local-plan-analyzer';
 import type { Room, CalculationDefaults } from '@/lib/calculator';
@@ -129,33 +130,44 @@ export function AdminProjectEditorModal({
   const [customPaymentNotes, setCustomPaymentNotes] = useState('');
   const [clientChangeRequestNotes, setClientChangeRequestNotes] = useState('');
 
-  // Unit Rates Override State
-  const [customBeamRate, setCustomBeamRate] = useState<number | ''>('');
-  const [customBlockRate, setCustomBlockRate] = useState<number | ''>('');
+  // Negotiated Sold & Promax Buy Rates State (Supports Hybrid & Single-System Bargains)
+  const [soldTbeamRate, setSoldTbeamRate] = useState<number>(pricingRates?.beamTbeamRate || 1200);
+  const [soldFlatBeamRate, setSoldFlatBeamRate] = useState<number>(pricingRates?.beamFlatRate || 520);
+  const [soldTblockRate, setSoldTblockRate] = useState<number>(pricingRates?.blockTbeamRate || 100);
+  const [soldFlatBlockRate, setSoldFlatBlockRate] = useState<number>(pricingRates?.blockFlatRate || 85);
+  const [promaxTbeamBuyRate, setPromaxTbeamBuyRate] = useState<number>(pricingRates?.promaxTbeamBuyRate || 900);
+  const [promaxFlatBuyRate, setPromaxFlatBuyRate] = useState<number>(pricingRates?.promaxFlatBuyRate || 500);
+  const [profitMarginPct, setProfitMarginPct] = useState<number>(pricingRates?.profitMarginPercentage ?? 15);
 
   const [isSaving, setIsSaving] = useState(false);
 
-  // Populate state on project load
+  // Populate state on project or quote load
   useEffect(() => {
     if (project) {
-      setName(project.name || '');
+      const initialSettlement = calculatePromaxSettlement(project, pricingRates);
+      setName(project.name || (project as any).projectName || '');
       setClientName(project.clientName || '');
       setClientContact(project.clientContact || '');
-      setProjectLocation(project.projectLocation || '');
+      setProjectLocation(project.projectLocation || (project as any).location || '');
       setContactPerson(project.contactPerson || '');
       setStatus(project.status || 'pending');
       setAssignedTo(project.assignedTo || 'unassigned');
       setRooms(project.rooms && project.rooms.length > 0 ? project.rooms : [{ id: '1', name: 'Room 1', length: 4.0, width: 3.5 }]);
-      setBeamType(project.settings?.beamType || 'tbeam');
-      
-      setCustomBeamRate(project.totals?.beamPrice ?? '');
-      setCustomBlockRate(project.totals?.blockPrice ?? '');
+      setBeamType(project.settings?.beamType || (project.totals?.beamType === 'tbeam' ? 'tbeam' : 'flat'));
+
+      setSoldTbeamRate(initialSettlement.soldTbeamRate);
+      setSoldFlatBeamRate(initialSettlement.soldFlatBeamRate);
+      setSoldTblockRate(initialSettlement.soldTblockRate);
+      setSoldFlatBlockRate(initialSettlement.soldFlatBlockRate);
+      setPromaxTbeamBuyRate(initialSettlement.promaxTbeamBuyRate);
+      setPromaxFlatBuyRate(initialSettlement.promaxFlatBuyRate);
+      setProfitMarginPct(initialSettlement.profitMarginPercentage);
 
       setBlueprintUri(project.planData?.imageUri || null);
       setParsedRooms(project.planData?.parsedRooms || []);
 
-      setDiscountType(project.discountType || 'none');
-      setDiscountValue(project.discountValue || 0);
+      setDiscountType(project.discountType || (project as any).promaxSettlement?.discountType || 'none');
+      setDiscountValue(Number(project.discountValue ?? (project as any).promaxSettlement?.discountValue ?? 0));
       setPaymentMethods(project.paymentMethods || ['mpesa', 'bank']);
       setCustomPaymentNotes(project.customPaymentNotes || '');
       setClientChangeRequestNotes(project.clientChangeRequestNotes || '');
@@ -169,8 +181,13 @@ export function AdminProjectEditorModal({
       setAssignedTo('unassigned');
       setRooms([{ id: '1', name: 'Room 1', length: 4.0, width: 3.5 }]);
       setBeamType('tbeam');
-      setCustomBeamRate('');
-      setCustomBlockRate('');
+      setSoldTbeamRate(pricingRates?.beamTbeamRate || 1200);
+      setSoldFlatBeamRate(pricingRates?.beamFlatRate || 520);
+      setSoldTblockRate(pricingRates?.blockTbeamRate || 100);
+      setSoldFlatBlockRate(pricingRates?.blockFlatRate || 85);
+      setPromaxTbeamBuyRate(pricingRates?.promaxTbeamBuyRate || 900);
+      setPromaxFlatBuyRate(pricingRates?.promaxFlatBuyRate || 500);
+      setProfitMarginPct(pricingRates?.profitMarginPercentage ?? 15);
       setBlueprintUri(null);
       setParsedRooms([]);
       setDiscountType('none');
@@ -179,48 +196,62 @@ export function AdminProjectEditorModal({
       setCustomPaymentNotes('');
       setClientChangeRequestNotes('');
     }
-  }, [project, open]);
+  }, [project, open, pricingRates]);
 
-  // Recalculate Totals
+  // Recalculate Totals & Automatic Promax Settlement (Hybrid-aware, optimizeExcess = true)
   const activeSettings: CalculationDefaults = useMemo(() => {
-    if (project) {
-      return {
-        ...DEFAULTS,
-        ...(project.settings || {}),
-        beamType,
-      };
-    }
+    const base = project ? { ...DEFAULTS, ...(project.settings || {}) } : { ...NEW_PROJECT_DEFAULTS };
+    const rawSpacing = base.beamSpacing;
     return {
-      ...NEW_PROJECT_DEFAULTS,
+      ...base,
+      beamSpacing: rawSpacing && rawSpacing >= 0.3 && rawSpacing <= 0.45 ? rawSpacing : DEFAULTS.beamSpacing,
       beamType,
+      beamTbeamRate: soldTbeamRate,
+      beamFlatRate: soldFlatBeamRate,
+      blockTbeamRate: soldTblockRate,
+      blockFlatRate: soldFlatBlockRate,
+      profitMarginPercentage: profitMarginPct,
     };
-  }, [beamType, project]);
+  }, [beamType, project, soldTbeamRate, soldFlatBeamRate, soldTblockRate, soldFlatBlockRate, profitMarginPct]);
 
-  const calculatedTotals = useMemo(() => {
-    return calculateProjectTotals(rooms, activeSettings, 0, false);
-  }, [rooms, activeSettings]);
+  const liveSettlement = useMemo(() => {
+    return calculatePromaxSettlement(
+      { ...(project || {}), rooms, settings: activeSettings },
+      pricingRates,
+      {
+        soldTbeamRate,
+        soldFlatBeamRate,
+        soldTblockRate,
+        soldFlatBlockRate,
+        promaxTbeamBuyRate,
+        promaxFlatBuyRate,
+        profitMarginPercentage: profitMarginPct,
+        discountType,
+        discountValue,
+      }
+    );
+  }, [
+    project,
+    rooms,
+    activeSettings,
+    pricingRates,
+    soldTbeamRate,
+    soldFlatBeamRate,
+    soldTblockRate,
+    soldFlatBlockRate,
+    promaxTbeamBuyRate,
+    promaxFlatBuyRate,
+    profitMarginPct,
+    discountType,
+    discountValue,
+  ]);
 
-  const defaultBeamPrice = beamType === 'tbeam' ? (pricingRates?.beamTbeamRate || 1200) : (pricingRates?.beamFlatRate || 545);
-  const defaultBlockPrice = beamType === 'tbeam' ? (pricingRates?.blockTbeamRate || 100) : (pricingRates?.blockFlatRate || 90);
-
-  const beamPrice = typeof customBeamRate === 'number' && customBeamRate > 0 ? customBeamRate : defaultBeamPrice;
-  const blockPrice = typeof customBlockRate === 'number' && customBlockRate > 0 ? customBlockRate : defaultBlockPrice;
-
-  const beamsCost = (calculatedTotals.totalInvoiceBeamLength || 0) * beamPrice;
-  const blocksCost = (calculatedTotals.totalBlocks || 0) * blockPrice;
-  const grossTotal = beamsCost + blocksCost;
-
-  const discountAmount = useMemo(() => {
-    if (discountType === 'percent' && discountValue > 0) {
-      return (grossTotal * discountValue) / 100;
-    }
-    if (discountType === 'amount' && discountValue > 0) {
-      return discountValue;
-    }
-    return 0;
-  }, [discountType, discountValue, grossTotal]);
-
-  const netGrandTotal = Math.max(0, grossTotal - discountAmount);
+  const calculatedTotals = liveSettlement.calculatedTotals;
+  const beamPrice = liveSettlement.beamType === 'tbeam' ? soldTbeamRate : soldFlatBeamRate;
+  const blockPrice = liveSettlement.beamType === 'tbeam' ? soldTblockRate : soldFlatBlockRate;
+  const grossTotal = liveSettlement.grossClientSale;
+  const discountAmount = liveSettlement.discountAmount;
+  const netGrandTotal = liveSettlement.netClientSale;
 
   // Room Editing Handlers
   const handleAddRoom = () => {
@@ -305,8 +336,8 @@ export function AdminProjectEditorModal({
     }
   };
 
-  // Save Project & Quote Handler
-  const handleSave = async () => {
+  // Save Project & Quote Handler (handles editing from both Projects AND Quotes tabs!)
+  const handleSave = async (alsoDownloadQuote = false) => {
     if (!firestore) return;
     if (!name.trim()) {
       toast({ title: 'Validation Error', description: 'Project Name is required.', variant: 'destructive' });
@@ -319,7 +350,62 @@ export function AdminProjectEditorModal({
         parsedRooms: parsedRooms.length > 0 ? parsedRooms : undefined
       };
 
-      const projectPayload: Partial<ProjectData> = {
+      const isEditingQuoteDoc = Boolean((project as any)?.invoiceNumber);
+      const linkedProjectId: string | undefined = isEditingQuoteDoc
+        ? (project as any)?.projectId
+        : project?.id;
+
+      const existingPayments = (project as any)?.promaxSettlement?.payments || [];
+      const settlementPayload = {
+        soldTbeamRate,
+        soldFlatBeamRate,
+        soldTblockRate,
+        soldFlatBlockRate,
+        promaxTbeamBuyRate,
+        promaxFlatBuyRate,
+        profitMarginPercentage: profitMarginPct,
+        vatOnExtraTBeamsOnly: Boolean((project as any)?.promaxSettlement?.vatOnExtraTBeamsOnly),
+        discountType,
+        discountValue,
+        payments: existingPayments,
+        totalGrossDue: Number(liveSettlement.totalGrossDue.toFixed(2)),
+        totalVat: Number(liveSettlement.totalVat.toFixed(2)),
+        totalNetDue: Number(liveSettlement.totalNetDue.toFixed(2)),
+        totalPaidByPromax: Number(liveSettlement.totalPaidByPromax.toFixed(2)),
+        remainingBalanceOwed: Number(liveSettlement.remainingBalanceOwed.toFixed(2)),
+        netClientSale: Number(netGrandTotal.toFixed(2)),
+      };
+
+      const savedPricingRates = {
+        beamTbeamRate: soldTbeamRate,
+        beamFlatRate: soldFlatBeamRate,
+        blockTbeamRate: soldTblockRate,
+        blockFlatRate: soldFlatBlockRate,
+      };
+
+      const cleanTotalsForDb = JSON.parse(
+        JSON.stringify({
+          totalArea: calculatedTotals.totalArea || 0,
+          totalBlocks: calculatedTotals.totalBlocks || 0,
+          totalInvoiceBeamLength: calculatedTotals.totalInvoiceBeamLength || 0,
+          totalActualBeamLength: calculatedTotals.totalActualBeamLength || 0,
+          beamsTonnage: calculatedTotals.beamsTonnage || 0,
+          blocksTonnage: calculatedTotals.blocksTonnage || 0,
+          totalTonnage: calculatedTotals.totalTonnage || 0,
+          isHybrid: Boolean(calculatedTotals.isHybrid),
+          beamType: liveSettlement.beamType,
+          hybridBreakdown: calculatedTotals.hybridBreakdown || null,
+          brc: calculatedTotals.brc || { rollsNeeded: 0 },
+          beamPrice,
+          blockPrice,
+          totalProjectCost: Number(netGrandTotal.toFixed(2)),
+        })
+      );
+      const cleanRoomsForDb = JSON.parse(JSON.stringify(rooms));
+      const cleanSettingsForDb = JSON.parse(JSON.stringify(activeSettings));
+      const cleanPlanDataForDb = JSON.parse(JSON.stringify(planDataPayload));
+
+      const projectPayload: any = {
         name: name.trim(),
         clientName: clientName.trim(),
         clientContact: clientContact.trim(),
@@ -327,15 +413,23 @@ export function AdminProjectEditorModal({
         contactPerson: contactPerson.trim(),
         status: status as any,
         assignedTo: assignedTo === 'unassigned' ? '' : assignedTo,
-        rooms,
-        settings: activeSettings,
+        rooms: cleanRoomsForDb,
+        settings: cleanSettingsForDb,
         lintelLength: 0,
-        planData: planDataPayload,
+        planData: cleanPlanDataForDb,
         discountType,
         discountValue,
         paymentMethods,
         customPaymentNotes,
         clientChangeRequestNotes,
+        profit: Number(liveSettlement.totalNetDue.toFixed(2)),
+        promaxSettlement: settlementPayload,
+        totals: cleanTotalsForDb,
+        calculatedTotals: {
+          ...cleanTotalsForDb,
+          precastGrandTotal: Number(netGrandTotal.toFixed(2)),
+          totalProjectProfit: Number(liveSettlement.totalNetDue.toFixed(2)),
+        },
         updatedAt: serverTimestamp()
       };
 
@@ -346,11 +440,11 @@ export function AdminProjectEditorModal({
         });
       }
 
-      let currentProjId = project?.id;
+      let currentProjId = linkedProjectId;
 
       if (currentProjId) {
-        await updateDoc(doc(firestore, 'projects', currentProjId), projectPayload as any);
-      } else {
+        await updateDoc(doc(firestore, 'projects', currentProjId), projectPayload);
+      } else if (!isEditingQuoteDoc) {
         const newDocRef = await addDoc(collection(firestore, 'projects'), {
           ...projectPayload,
           createdAt: serverTimestamp()
@@ -358,36 +452,88 @@ export function AdminProjectEditorModal({
         currentProjId = newDocRef.id;
       }
 
-      const quoteNumber = `ADMIN-${currentProjId.slice(0, 6).toUpperCase()}-${Date.now().toString().slice(-4)}`;
-      await addDoc(collection(firestore, 'quotes'), {
+      const quoteNumber =
+        (project as any)?.invoiceNumber ||
+        `ADMIN-${(currentProjId || 'QUOTE').slice(0, 6).toUpperCase()}-${Date.now().toString().slice(-4)}`;
+
+      const quotePayload: any = {
         invoiceNumber: quoteNumber,
-        projectId: currentProjId,
+        projectId: currentProjId || '',
         clientName: clientName || 'N/A',
         projectName: name || 'N/A',
         projectLocation: projectLocation || 'N/A',
         clientContact: clientContact || 'N/A',
         contactPerson: contactPerson || 'N/A',
-        grandTotal: netGrandTotal,
-        grossTotal,
-        discountAmount,
+        grandTotal: Number(netGrandTotal.toFixed(2)),
+        grossTotal: Number(grossTotal.toFixed(2)),
+        discountAmount: Number(discountAmount.toFixed(2)),
         discountType,
         discountValue,
         paymentMethods,
         customPaymentNotes,
         clientChangeRequestNotes,
-        totals: {
-          ...calculatedTotals,
-          beamType,
-          beamPrice,
-          blockPrice
-        },
-        rooms,
-        createdAt: serverTimestamp()
-      });
+        pricingRates: savedPricingRates,
+        totals: cleanTotalsForDb,
+        rooms: cleanRoomsForDb,
+        updatedAt: serverTimestamp()
+      };
 
-      toast({ title: 'Success!', description: 'Project & Quote updated and saved successfully.' });
+      if (isEditingQuoteDoc && project?.id) {
+        await updateDoc(doc(firestore, 'quotes', project.id), quotePayload);
+      } else if (currentProjId) {
+        const existingQuoteSnap = await getDocs(
+          query(collection(firestore, 'quotes'), where('projectId', '==', currentProjId))
+        );
+        if (!existingQuoteSnap.empty) {
+          await updateDoc(doc(firestore, 'quotes', existingQuoteSnap.docs[0].id), quotePayload);
+        } else {
+          await addDoc(collection(firestore, 'quotes'), {
+            ...quotePayload,
+            createdAt: serverTimestamp()
+          });
+        }
+      } else {
+        await addDoc(collection(firestore, 'quotes'), {
+          ...quotePayload,
+          createdAt: serverTimestamp()
+        });
+      }
+
+      if (alsoDownloadQuote) {
+        generateQuotePdf({
+          invoiceNumber: quoteNumber,
+          clientInfo: {
+            clientName: clientName || 'Client',
+            projectName: name || 'Project',
+            projectLocation: projectLocation || 'N/A',
+            clientContact: clientContact || 'N/A',
+            contactPerson: contactPerson || 'N/A'
+          },
+          totals: {
+            ...calculatedTotals,
+            beamType: liveSettlement.beamType,
+            beamPrice,
+            blockPrice
+          },
+          perRoomCalculations: calculatedTotals.perRoomCalculations || rooms,
+          discountType,
+          discountValue,
+          paymentMethods,
+          customPaymentNotes,
+          clientChangeRequestNotes,
+          beamsAndBlocksOnly: true,
+          pricingRates: savedPricingRates,
+        });
+      }
+
+      toast({
+        title: alsoDownloadQuote ? 'Revised Quote Saved & Downloaded' : 'Success!',
+        description: alsoDownloadQuote
+          ? 'Bargained rates saved to Firestore and updated Client Quote PDF downloaded.'
+          : 'Project & Quote updated and saved with the new rates.',
+      });
       if (onSaveSuccess) onSaveSuccess();
-      onOpenChange(false);
+      if (!alsoDownloadQuote) onOpenChange(false);
     } catch (err: any) {
       console.error('Error saving project:', err);
       toast({ title: 'Error', description: 'Failed to save project changes.', variant: 'destructive' });
@@ -398,7 +544,7 @@ export function AdminProjectEditorModal({
 
   const handleDownloadQuote = () => {
     generateQuotePdf({
-      invoiceNumber: `QUOTE-${(project?.id || 'NEW').slice(0, 6).toUpperCase()}`,
+      invoiceNumber: (project as any)?.invoiceNumber || `QUOTE-${(project?.id || 'NEW').slice(0, 6).toUpperCase()}`,
       clientInfo: {
         clientName: clientName || 'Client',
         projectName: name || 'Project',
@@ -408,16 +554,23 @@ export function AdminProjectEditorModal({
       },
       totals: {
         ...calculatedTotals,
-        beamType,
+        beamType: liveSettlement.beamType,
         beamPrice,
         blockPrice
       },
-      perRoomCalculations: rooms,
+      perRoomCalculations: calculatedTotals.perRoomCalculations || rooms,
       discountType,
       discountValue,
       paymentMethods,
       customPaymentNotes,
-      clientChangeRequestNotes
+      clientChangeRequestNotes,
+      beamsAndBlocksOnly: true,
+      pricingRates: {
+        beamTbeamRate: soldTbeamRate,
+        beamFlatRate: soldFlatBeamRate,
+        blockTbeamRate: soldTblockRate,
+        blockFlatRate: soldFlatBlockRate,
+      }
     });
   };
 
@@ -427,15 +580,10 @@ export function AdminProjectEditorModal({
         projectName: name || 'Project',
         projectLocation: projectLocation || 'N/A',
         clientName: clientName || 'Valued Client',
-        beamType: activeSettings?.beamType || 'flat'
+        beamType: liveSettlement.beamType
       },
-      totals: {
-        totalBlocks: calculatedTotals.totalBlocks
-      },
-      perRoomCalculations: rooms.map(r => {
-        const roomCalcs = calcRoomBlocksAndBeams(r.length, r.width, activeSettings, beamPrice, r.name);
-        return { room: r, roomCalcs };
-      })
+      totals: calculatedTotals,
+      perRoomCalculations: calculatedTotals.perRoomCalculations || []
     });
   };
 
@@ -632,10 +780,10 @@ export function AdminProjectEditorModal({
                         onClick={() => setBeamType('flat')}
                         className={beamType === 'flat' ? 'bg-[#095388] text-white font-bold text-xs h-7 px-3 shadow-2xs' : 'border-slate-200 text-slate-600 text-xs h-7 px-3'}
                       >
-                        Flat Beam (KSh {pricingRates?.beamFlatRate || 545}/m)
+                        Flat Beam (KSh {soldFlatBeamRate}/m)
                       </Button>
                       <span className="px-2 py-0.5 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-800 font-bold text-[11px]">
-                        {`${activeSettings.profitMarginPercentage ?? 15}% Margin`}
+                        {`${profitMarginPct}% Margin`}
                       </span>
                     </div>
                   </div>
@@ -655,28 +803,81 @@ export function AdminProjectEditorModal({
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="p-4 space-y-4 text-xs">
-                  {/* Unit Rate Overrides */}
-                  <div className="bg-amber-50/50 p-3.5 rounded-xl border border-amber-200/80 space-y-2">
-                    <p className="font-bold text-amber-900 text-xs">Edit Unit Rates (Negotiated Price per Meter / Block)</p>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {/* Negotiated Sold Rates & Promax Buy Rates (Supports Hybrid & Single-System Bargains) */}
+                  <div className="bg-amber-50/50 p-3.5 rounded-xl border border-amber-200/80 space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="font-bold text-amber-900 text-xs">
+                        Negotiated Client Selling Rates (Editable When Customer Bargains)
+                      </p>
+                      <span className="font-mono text-[11px] font-bold text-[#095388]">
+                        {liveSettlement.isHybrid ? 'Hybrid Slab' : liveSettlement.beamType === 'tbeam' ? 'T-Beam' : 'Flat Beam'}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                       <div className="space-y-1">
-                        <Label className="text-slate-700 font-medium text-[11px]">Beam Rate (KSh / meter)</Label>
-                        <Input 
-                          type="number" 
-                          value={customBeamRate} 
-                          onChange={e => setCustomBeamRate(e.target.value === '' ? '' : Number(e.target.value))} 
-                          placeholder={`Default: KSh ${defaultBeamPrice}`}
-                          className="h-8 text-xs bg-white border-slate-200 text-slate-900 font-bold"
+                        <Label className="text-slate-700 font-medium text-[11px]">Sold T-Beam (KES/m)</Label>
+                        <Input
+                          type="number"
+                          value={soldTbeamRate}
+                          onChange={e => setSoldTbeamRate(parseFloat(e.target.value) || 0)}
+                          className="h-8 text-xs bg-white border-slate-300 text-slate-900 font-mono font-bold"
                         />
                       </div>
                       <div className="space-y-1">
-                        <Label className="text-slate-700 font-medium text-[11px]">Infill Block Rate (KSh / pcs)</Label>
-                        <Input 
-                          type="number" 
-                          value={customBlockRate} 
-                          onChange={e => setCustomBlockRate(e.target.value === '' ? '' : Number(e.target.value))} 
-                          placeholder={`Default: KSh ${defaultBlockPrice}`}
-                          className="h-8 text-xs bg-white border-slate-200 text-slate-900 font-bold"
+                        <Label className="text-slate-700 font-medium text-[11px]">Sold Flat Beam (KES/m)</Label>
+                        <Input
+                          type="number"
+                          value={soldFlatBeamRate}
+                          onChange={e => setSoldFlatBeamRate(parseFloat(e.target.value) || 0)}
+                          className="h-8 text-xs bg-white border-slate-300 text-slate-900 font-mono font-bold"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="text-slate-700 font-medium text-[11px]">150mm Block (KES)</Label>
+                        <Input
+                          type="number"
+                          value={soldTblockRate}
+                          onChange={e => setSoldTblockRate(parseFloat(e.target.value) || 0)}
+                          className="h-8 text-xs bg-white border-slate-300 text-slate-900 font-mono font-bold"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="text-slate-700 font-medium text-[11px]">120mm Block (KES)</Label>
+                        <Input
+                          type="number"
+                          value={soldFlatBlockRate}
+                          onChange={e => setSoldFlatBlockRate(parseFloat(e.target.value) || 0)}
+                          className="h-8 text-xs bg-white border-slate-300 text-slate-900 font-mono font-bold"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2 border-t border-amber-200/70">
+                      <div className="space-y-1">
+                        <Label className="text-emerald-800 font-semibold text-[11px]">Promax T-Beam Buy (KES/m)</Label>
+                        <Input
+                          type="number"
+                          value={promaxTbeamBuyRate}
+                          onChange={e => setPromaxTbeamBuyRate(parseFloat(e.target.value) || 0)}
+                          className="h-8 text-xs bg-emerald-50/70 border-emerald-300 text-emerald-950 font-mono font-bold"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="text-emerald-800 font-semibold text-[11px]">Promax Flat Buy (KES/m)</Label>
+                        <Input
+                          type="number"
+                          value={promaxFlatBuyRate}
+                          onChange={e => setPromaxFlatBuyRate(parseFloat(e.target.value) || 0)}
+                          className="h-8 text-xs bg-emerald-50/70 border-emerald-300 text-emerald-950 font-mono font-bold"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="text-slate-700 font-semibold text-[11px]">Extra Metres Margin (%)</Label>
+                        <Input
+                          type="number"
+                          value={profitMarginPct}
+                          onChange={e => setProfitMarginPct(Math.max(0, parseFloat(e.target.value) || 0))}
+                          className="h-8 text-xs bg-white border-slate-300 text-slate-900 font-mono font-bold"
                         />
                       </div>
                     </div>
@@ -775,7 +976,7 @@ export function AdminProjectEditorModal({
                     <Input 
                       value={customPaymentNotes} 
                       onChange={e => setCustomPaymentNotes(e.target.value)} 
-                      placeholder="e.g. Account Number: SI-LATECH / Customer Name" 
+                      placeholder="e.g. Account Number: SilaPrecast & EcoSlabs / Customer Name" 
                       className="h-9 bg-slate-50 border-slate-200 text-slate-900 text-xs"
                     />
                   </div>
@@ -896,8 +1097,8 @@ export function AdminProjectEditorModal({
               <span className="font-extrabold text-[#095388] text-sm">{calculatedTotals.totalBlocks || 0} pcs</span>
             </div>
             <div>
-              <span className="text-slate-500 block text-[10px] uppercase font-bold">Estimated Profit</span>
-              <span className="font-extrabold text-emerald-600 text-sm">KSh {(calculatedTotals.totalProjectProfit || 0).toLocaleString()}</span>
+              <span className="text-slate-500 block text-[10px] uppercase font-bold">Net Profit Due (Promax)</span>
+              <span className="font-extrabold text-emerald-600 text-sm">KSh {liveSettlement.totalNetDue.toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
             </div>
           </div>
 
@@ -905,7 +1106,7 @@ export function AdminProjectEditorModal({
 
         {/* Modal Footer */}
         <DialogFooter className="p-4 border-t border-slate-100 bg-slate-50/80 sticky bottom-0 z-20 flex flex-col sm:flex-row items-center justify-between gap-3">
-          <div className="flex items-center gap-2 w-full sm:w-auto">
+          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
             <Button 
               type="button" 
               variant="outline" 
@@ -913,7 +1114,7 @@ export function AdminProjectEditorModal({
               onClick={handleDownloadQuote} 
               className="border-slate-200 bg-white hover:bg-slate-100 text-slate-800 font-bold text-xs h-9"
             >
-              <Download className="h-3.5 w-3.5 mr-1 text-[#095388]" /> Download Quote PDF
+              <Download className="h-3.5 w-3.5 mr-1 text-[#095388]" /> Preview PDF
             </Button>
             <Button 
               type="button" 
@@ -926,7 +1127,7 @@ export function AdminProjectEditorModal({
             </Button>
           </div>
 
-          <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
+          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto justify-end">
             <Button 
               type="button" 
               variant="ghost" 
@@ -938,13 +1139,24 @@ export function AdminProjectEditorModal({
             </Button>
             <Button 
               type="button" 
+              variant="outline"
               size="sm" 
-              onClick={handleSave} 
+              onClick={() => handleSave(false)} 
               disabled={isSaving} 
-              className="bg-[#095388] hover:bg-[#07426c] text-white font-bold text-xs h-9 px-5 shadow-sm"
+              className="border-[#095388] text-[#095388] hover:bg-[#EEF5FA] font-bold text-xs h-9 px-4"
             >
               {isSaving ? <Loader2 className="h-4 w-4 animate-spin mr-1.5" /> : <Check className="h-4 w-4 mr-1.5" />}
-              Save & Sync Changes
+              Save Changes
+            </Button>
+            <Button 
+              type="button" 
+              size="sm" 
+              onClick={() => handleSave(true)} 
+              disabled={isSaving} 
+              className="bg-[#095388] hover:bg-[#07426c] text-white font-bold text-xs h-9 px-4 shadow-sm"
+            >
+              {isSaving ? <Loader2 className="h-4 w-4 animate-spin mr-1.5" /> : <Download className="h-4 w-4 mr-1.5" />}
+              Save &amp; Download Revised Quote
             </Button>
           </div>
         </DialogFooter>
