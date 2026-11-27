@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button';
 import { useCalculator } from '@/context/calculator-context';
 import { QuickQuoteCard } from './quick-quote-card';
 import { PlanReaderCard } from './plan-reader-card';
+import { BulkRoomPaste } from './bulk-room-paste';
 
 import type { ProjectData } from '@/context/calculator-context';
 import Image from 'next/image';
@@ -26,19 +27,19 @@ function QuickEntryToggle() {
     <div className="mb-6 flex items-center gap-2 p-1 bg-slate-100 rounded-xl border border-slate-200 w-fit">
       <button
         onClick={() => setMode('rooms')}
-        className={`px-4 py-2 rounded-lg text-xs font-bold transition-all ${
-          mode === 'rooms' ? 'bg-white text-primary shadow-sm' : 'text-slate-500 hover:text-slate-800'
+        className={`px-4 py-2 rounded-lg text-xs font-medium transition-colors ${
+          mode === 'rooms' ? 'bg-white text-[#095388] shadow-xs' : 'text-[#4B5262] hover:text-[#141619]'
         }`}
       >
-        📐 Enter by Room
+        Enter by Room
       </button>
       <button
         onClick={() => setMode('quick')}
-        className={`px-4 py-2 rounded-lg text-xs font-bold transition-all ${
-          mode === 'quick' ? 'bg-white text-[#f59e0b] shadow-sm' : 'text-slate-500 hover:text-slate-800'
+        className={`px-4 py-2 rounded-lg text-xs font-medium transition-colors ${
+          mode === 'quick' ? 'bg-white text-[#095388] shadow-xs' : 'text-[#4B5262] hover:text-[#141619]'
         }`}
       >
-        ⚡ I Know My Total Area
+        Enter Total Area
       </button>
     </div>
   );
@@ -62,7 +63,7 @@ function RoomsEmptyState({ onAdd }: { onAdd: () => void }) {
 }
 
 export function CalculatorShell({ initialProjectData }: { initialProjectData?: ProjectData | null }) {
-  const { rooms, perRoomCalculations, addRoom, updateRoom, deleteRoom, loadProjectData, settings, setSettings, displayUnit, setDisplayUnit, buildingBlocks, totals, pricingRates } = useCalculator();
+  const { rooms, setRooms, perRoomCalculations, addRoom, updateRoom, deleteRoom, loadProjectData, settings, setSettings, displayUnit, setDisplayUnit, buildingBlocks, totals, pricingRates } = useCalculator();
   // Toggle between "enter by room" and "quick total area" mode
   const [entryMode, setEntryMode] = useState<'rooms' | 'quick'>('rooms');
   // Toggle shared walls panel
@@ -70,6 +71,35 @@ export function CalculatorShell({ initialProjectData }: { initialProjectData?: P
   // Wizard Mode states
   const [wizardMode, setWizardMode] = useState(false);
   const [wizardStep, setWizardStep] = useState(1);
+
+  const handleGlobalBeamSwitch = (nextType: 'flat' | 'tbeam') => {
+    setSettings((prev) => ({ ...prev, beamType: nextType }));
+    // Clear per-room overrides so switching globally updates all rooms cleanly
+    setRooms(rooms.map((r) => ({ ...r, beamType: undefined })));
+  };
+
+  const handleAssignBalconiesToTBeam = () => {
+    const balconyPattern = /\b(balcony|balconies|bal\.?|bl\.?|verandah|veranda|baraza)\b|inc\.?\s*bl/i;
+    setRooms(
+      rooms.map((r) =>
+        balconyPattern.test(r.name)
+          ? { ...r, beamType: 'tbeam' }
+          : { ...r, beamType: r.beamType || settings.beamType || 'flat' }
+      )
+    );
+  };
+
+  const handleBulkPasteImport = (newRooms: any[], replaceExisting: boolean) => {
+    if (replaceExisting) {
+      setRooms(newRooms);
+    } else {
+      setRooms([...rooms, ...newRooms]);
+    }
+  };
+
+  const hasBalconyRooms = rooms.some((r) =>
+    /\b(balcony|balconies|bal\.?|bl\.?|verandah|veranda|baraza)\b|inc\.?\s*bl/i.test(r.name)
+  );
 
   // Load initial data when the component mounts or when initialProjectData changes
   useEffect(() => {
@@ -81,27 +111,27 @@ export function CalculatorShell({ initialProjectData }: { initialProjectData?: P
     <div id="calculator-builder" className="container mx-auto max-w-7xl px-2 sm:px-4">
 
       {/* Mode Toggle Control Bar */}
-      <div className="flex flex-col sm:flex-row items-center justify-between gap-4 p-4 bg-white border border-slate-200 rounded-2xl shadow-xs mb-6">
+      <div className="flex flex-col sm:flex-row items-center justify-between gap-4 p-4 bg-white border border-[#E4E2DC] rounded-[6px] mb-6">
         <div className="flex flex-col">
-          <span className="text-sm font-black text-slate-800">Calculator Mode</span>
-          <span className="text-xs text-slate-400">Choose between a guided step-by-step wizard or the advanced dashboard</span>
+          <span className="text-sm font-semibold text-[#141619]">Calculator Mode</span>
+          <span className="text-xs text-[#6E7480]">Switch between the full engineering table and the step-by-step form</span>
         </div>
-        <div className="flex bg-slate-100 p-1 rounded-xl border border-slate-200 w-fit self-end sm:self-auto">
+        <div className="flex bg-[#F6F5F2] p-1 rounded-[4px] border border-[#E4E2DC] w-fit self-end sm:self-auto">
           <button
             onClick={() => setWizardMode(false)}
-            className={`px-4 py-2 rounded-lg text-xs font-bold transition-all duration-300 ${
-              !wizardMode ? 'bg-white text-primary shadow-xs' : 'text-slate-500 hover:text-slate-800'
+            className={`px-4 py-1.5 rounded-[3px] text-xs font-medium transition-colors ${
+              !wizardMode ? 'bg-white text-[#095388] border border-[#E4E2DC]' : 'text-[#4B5262] hover:text-[#141619]'
             }`}
           >
-            ⚡ Advanced Dashboard
+            Standard Estimator
           </button>
           <button
             onClick={() => setWizardMode(true)}
-            className={`px-4 py-2 rounded-lg text-xs font-bold transition-all duration-300 ${
-              wizardMode ? 'bg-white text-primary shadow-xs' : 'text-slate-500 hover:text-slate-800'
+            className={`px-4 py-1.5 rounded-[3px] text-xs font-medium transition-colors ${
+              wizardMode ? 'bg-white text-[#095388] border border-[#E4E2DC]' : 'text-[#4B5262] hover:text-[#141619]'
             }`}
           >
-            🧙‍♂️ Guided Wizard
+            Step-by-Step Guide
           </button>
         </div>
       </div>
@@ -364,89 +394,130 @@ export function CalculatorShell({ initialProjectData }: { initialProjectData?: P
           <div className="space-y-8 lg:col-span-2">
             
             {/* Beam Type Selector Card */}
-            <Card className="border border-slate-200/90 bg-white shadow-sm overflow-hidden mb-6 rounded-2xl">
-              <CardHeader className="bg-gradient-to-r from-slate-900 to-slate-800 text-white p-5 border-b border-slate-700">
-                <div className="flex items-center justify-between">
+            <Card className="border border-[#E4E2DC] bg-white shadow-none overflow-hidden mb-6 rounded-[6px]">
+              <CardHeader className="bg-[#FAF9F7] p-5 border-b border-[#E4E2DC]">
+                <div className="flex items-center justify-between flex-wrap gap-2">
                   <div>
-                    <CardTitle className="text-lg font-black text-white font-headline">Select Concrete Beam System</CardTitle>
-                    <CardDescription className="text-xs text-slate-300">Choose your structural system before computing materials</CardDescription>
+                    <CardTitle className="text-base font-semibold text-[#141619] font-headline">Select Concrete Beam System</CardTitle>
+                    <CardDescription className="text-xs text-[#6E7480] mt-0.5">Choose a global system below, or mix Flat &amp; T-Beam per room for hybrid slabs</CardDescription>
                   </div>
-                  <span className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
-                    Save up to 40% vs solid slab
-                  </span>
+                  {totals.isHybrid ? (
+                    <span className="inline-flex items-center px-2.5 py-1 rounded-[4px] text-[11px] font-medium bg-[#095388] text-white">
+                      Hybrid Mode Active ({totals.hybridBreakdown?.tbeam?.roomCount || 0} T-Beam &middot; {totals.hybridBreakdown?.flat?.roomCount || 0} Flat)
+                    </span>
+                  ) : (
+                    <span className="hidden sm:inline-flex items-center px-2.5 py-1 rounded-[4px] text-[11px] font-medium bg-[#EEF5FA] text-[#095388]">
+                      Up to 40% savings vs. solid slab
+                    </span>
+                  )}
                 </div>
               </CardHeader>
-              <CardContent className="p-5">
+              <CardContent className="p-5 space-y-4">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   {/* Flat Beam Option */}
                   <div 
-                    onClick={() => setSettings(prev => ({ ...prev, beamType: 'flat' }))}
-                    className={`cursor-pointer rounded-2xl p-5 border-2 transition-all duration-300 relative select-none ${
-                      settings.beamType !== 'tbeam' 
-                        ? 'border-emerald-600 bg-gradient-to-br from-emerald-50/60 to-white shadow-md ring-2 ring-emerald-500/20 scale-[1.01]' 
-                        : 'border-slate-200 bg-white hover:border-slate-300 hover:shadow-xs'
+                    onClick={() => handleGlobalBeamSwitch('flat')}
+                    className={`cursor-pointer rounded-[4px] p-5 border transition-colors relative select-none ${
+                      !totals.isHybrid && settings.beamType !== 'tbeam' 
+                        ? 'border-[#095388] bg-[#EEF5FA]/50' 
+                        : 'border-[#E4E2DC] bg-white hover:border-[#9CA3AF]'
                     }`}
                   >
-                    <div className="flex justify-between items-start mb-2.5">
+                    <div className="flex justify-between items-start mb-2">
                       <div>
-                        <span className="inline-block px-2 py-0.5 rounded text-[10px] font-extrabold uppercase tracking-wider bg-emerald-100 text-emerald-800 mb-1">
-                          Most Economical • Spans ≤ 4.0m
+                        <span className="font-code text-[10px] uppercase tracking-[0.08em] text-[#6E7480] block mb-1">
+                          Spans ≤ 4.0m &middot; Economical
                         </span>
-                        <h3 className="font-black text-slate-950 text-lg">Flat Beam System</h3>
-                        <p className="text-xs text-slate-500 font-bold mt-0.5">KES {(pricingRates?.beamFlatRate || 545).toLocaleString()} / m • KES {(pricingRates?.blockFlatRate || 90).toLocaleString()} Blocks</p>
+                        <h3 className="font-semibold text-[#141619] text-base">Flat Beam System</h3>
+                        <p className="text-xs text-[#095388] font-medium mt-1">KES {(pricingRates?.beamFlatRate || 520).toLocaleString()}/m &middot; KES {(pricingRates?.blockFlatRate || 85).toLocaleString()} Blocks</p>
                       </div>
-                      {settings.beamType !== 'tbeam' && (
-                        <span className="bg-emerald-600 text-white text-[9px] font-black px-2.5 py-0.5 rounded-full tracking-wider shadow-xs">ACTIVE</span>
+                      {!totals.isHybrid && settings.beamType !== 'tbeam' && (
+                        <span className="bg-[#095388] text-white text-[10px] font-medium px-2 py-0.5 rounded-[3px]">Selected</span>
                       )}
                     </div>
-                    <p className="text-xs text-slate-600 leading-relaxed">Best for residential homes and bungalows. Lightweight crane-free installation.</p>
+                    <p className="text-xs text-[#4B5262] leading-relaxed">Ideal for residential homes and bungalows with manual, crane-free placement.</p>
                   </div>
 
                   {/* T-Beam Option */}
                   <div 
-                    onClick={() => setSettings(prev => ({ ...prev, beamType: 'tbeam' }))}
-                    className={`cursor-pointer rounded-2xl p-5 border-2 transition-all duration-300 relative select-none ${
-                      settings.beamType === 'tbeam' 
-                        ? 'border-amber-500 bg-gradient-to-br from-amber-50/60 to-white shadow-md ring-2 ring-amber-500/20 scale-[1.01]' 
-                        : 'border-slate-200 bg-white hover:border-slate-300 hover:shadow-xs'
+                    onClick={() => handleGlobalBeamSwitch('tbeam')}
+                    className={`cursor-pointer rounded-[4px] p-5 border transition-colors relative select-none ${
+                      !totals.isHybrid && settings.beamType === 'tbeam' 
+                        ? 'border-[#095388] bg-[#EEF5FA]/50' 
+                        : 'border-[#E4E2DC] bg-white hover:border-[#9CA3AF]'
                     }`}
                   >
-                    <div className="flex justify-between items-start mb-2.5">
+                    <div className="flex justify-between items-start mb-2">
                       <div>
-                        <span className="inline-block px-2 py-0.5 rounded text-[10px] font-extrabold uppercase tracking-wider bg-amber-100 text-amber-900 mb-1">
-                          Zero Formwork • Spans up to 6.5m+
+                        <span className="font-code text-[10px] uppercase tracking-[0.08em] text-[#6E7480] block mb-1">
+                          Spans up to 6.5m &middot; Zero Formwork
                         </span>
-                        <h3 className="font-black text-slate-950 text-lg">T-Beam System</h3>
-                        <p className="text-xs text-amber-700 font-bold mt-0.5">KES {(pricingRates?.beamTbeamRate || 1200).toLocaleString()} / m • KES {(pricingRates?.blockTbeamRate || 100).toLocaleString()} Blocks</p>
+                        <h3 className="font-semibold text-[#141619] text-base">T-Beam System</h3>
+                        <p className="text-xs text-[#095388] font-medium mt-1">KES {(pricingRates?.beamTbeamRate || 1200).toLocaleString()}/m &middot; KES {(pricingRates?.blockTbeamRate || 100).toLocaleString()} Blocks</p>
                       </div>
-                      {settings.beamType === 'tbeam' && (
-                        <span className="bg-amber-500 text-slate-950 text-[9px] font-black px-2.5 py-0.5 rounded-full tracking-wider shadow-xs">ACTIVE</span>
+                      {!totals.isHybrid && settings.beamType === 'tbeam' && (
+                        <span className="bg-[#095388] text-white text-[10px] font-medium px-2 py-0.5 rounded-[3px]">Selected</span>
                       )}
                     </div>
-                    <p className="text-xs text-slate-600 leading-relaxed">Inverted T profile. Self-supporting with NO timber shuttering required.</p>
+                    <p className="text-xs text-[#4B5262] leading-relaxed">Prestressed inverted-T profile. Self-supporting with zero timber deck propping.</p>
                   </div>
+                </div>
+
+                {/* Structural Beam Options Bar */}
+                <div className="pt-3 border-t border-[#E4E2DC] flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex flex-wrap items-center gap-4">
+                    <label className="inline-flex items-center gap-2 text-xs font-medium text-[#141619] cursor-pointer select-none">
+                      <input
+                        type="checkbox"
+                        checked={settings.noDoubleOnBalconies !== false}
+                        onChange={(e) => setSettings((prev) => ({ ...prev, noDoubleOnBalconies: e.target.checked }))}
+                        className="rounded border-[#D8D5CD] text-[#095388] focus:ring-[#095388]"
+                      />
+                      <span>No Doubling on Balconies</span>
+                    </label>
+
+                    <label className="inline-flex items-center gap-2 text-xs font-medium text-[#141619] cursor-pointer select-none">
+                      <input
+                        type="checkbox"
+                        checked={!!settings.singleBeamsOnly}
+                        onChange={(e) => setSettings((prev) => ({ ...prev, singleBeamsOnly: e.target.checked, forceSingleBeams: e.target.checked }))}
+                        className="rounded border-[#D8D5CD] text-[#095388] focus:ring-[#095388]"
+                      />
+                      <span>Force Single Beams on All Spans (&gt;4.2m)</span>
+                    </label>
+                  </div>
+
+                  {hasBalconyRooms && (
+                    <button
+                      type="button"
+                      onClick={handleAssignBalconiesToTBeam}
+                      className="text-xs font-medium text-[#095388] hover:text-[#073F68] underline underline-offset-4"
+                    >
+                      Set All Balconies &rarr; T-Beam
+                    </button>
+                  )}
                 </div>
               </CardContent>
             </Card>
 
             {/* Entry Mode Toggle */}
             <div className="mb-2">
-              <div className="flex items-center gap-2 p-1 bg-slate-100 rounded-xl border border-slate-200 w-fit mb-6">
+              <div className="flex items-center gap-1 p-1 bg-[#F6F5F2] rounded-[4px] border border-[#E4E2DC] w-fit mb-6">
                 <button
                   onClick={() => setEntryMode('rooms')}
-                  className={`px-4 py-2 rounded-lg text-xs font-bold transition-all ${
-                    entryMode === 'rooms' ? 'bg-white text-primary shadow-sm' : 'text-slate-500 hover:text-slate-800'
+                  className={`px-4 py-1.5 rounded-[3px] text-xs font-medium transition-colors ${
+                    entryMode === 'rooms' ? 'bg-white text-[#095388] border border-[#E4E2DC]' : 'text-[#4B5262] hover:text-[#141619]'
                   }`}
                 >
-                  📐 Enter by Room
+                  Enter by Room
                 </button>
                 <button
                   onClick={() => setEntryMode('quick')}
-                  className={`px-4 py-2 rounded-lg text-xs font-bold transition-all ${
-                    entryMode === 'quick' ? 'bg-white text-[#f59e0b] shadow-sm' : 'text-slate-500 hover:text-slate-800'
+                  className={`px-4 py-1.5 rounded-[3px] text-xs font-medium transition-colors ${
+                    entryMode === 'quick' ? 'bg-white text-[#095388] border border-[#E4E2DC]' : 'text-[#4B5262] hover:text-[#141619]'
                   }`}
                 >
-                  ⚡ I Know My Total Area
+                  Enter Total Area (m²)
                 </button>
               </div>
 
@@ -470,32 +541,40 @@ export function CalculatorShell({ initialProjectData }: { initialProjectData?: P
             {/* Rooms section — always visible */}
             <div className="space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                <h2 className="text-2xl font-bold tracking-tight font-headline">Rooms</h2>
-                <div className="flex bg-slate-100 p-1 rounded-xl border border-slate-200 self-start sm:self-auto">
-                  <button
-                    type="button"
-                    onClick={() => setDisplayUnit('m')}
-                    className={`px-4 py-1.5 text-xs font-bold rounded-lg transition-all duration-300 ${
-                      displayUnit === 'm'
-                        ? 'bg-white text-primary shadow-xs'
-                        : 'text-slate-500 hover:text-slate-800 bg-transparent'
-                    }`}
-                  >
-                    Meters (m)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setDisplayUnit('ft')}
-                    className={`px-4 py-1.5 text-xs font-bold rounded-lg transition-all duration-300 ${
-                      displayUnit === 'ft'
-                        ? 'bg-white text-primary shadow-xs'
-                        : 'text-slate-500 hover:text-slate-800 bg-transparent'
-                    }`}
-                  >
-                    Feet (ft)
-                  </button>
+                <h2 className="text-xl font-semibold tracking-tight text-[#141619] font-headline">Rooms &amp; Balconies</h2>
+                <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+                  <div className="flex bg-[#F6F5F2] p-0.5 rounded-[4px] border border-[#E4E2DC]">
+                    <button
+                      type="button"
+                      onClick={() => setDisplayUnit('m')}
+                      className={`px-3 py-1.5 text-xs font-medium rounded-[3px] transition-colors ${
+                        displayUnit === 'm'
+                          ? 'bg-white text-[#095388] border border-[#E4E2DC]'
+                          : 'text-[#6E7480] hover:text-[#141619] bg-transparent'
+                      }`}
+                    >
+                      Meters (m)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDisplayUnit('ft')}
+                      className={`px-3 py-1.5 text-xs font-medium rounded-[3px] transition-colors ${
+                        displayUnit === 'ft'
+                          ? 'bg-white text-[#095388] border border-[#E4E2DC]'
+                          : 'text-[#6E7480] hover:text-[#141619] bg-transparent'
+                      }`}
+                    >
+                      Feet (ft)
+                    </button>
+                  </div>
                 </div>
               </div>
+
+              {/* Quick Paste Room Dimensions Bar */}
+              <BulkRoomPaste
+                defaultBeamType={settings.beamType === 'tbeam' ? 'tbeam' : 'flat'}
+                onImportRooms={handleBulkPasteImport}
+              />
               {rooms.length === 0 ? (
                 <RoomsEmptyState onAdd={addRoom} />
               ) : (
@@ -541,8 +620,8 @@ export function CalculatorShell({ initialProjectData }: { initialProjectData?: P
             )}
 
             <div className="flex flex-col sm:flex-row gap-4 mb-12">
-              <Button onClick={addRoom} variant="outline" className="flex-1 border-primary text-primary hover:bg-primary/10 hover:text-primary h-12 font-bold rounded-xl">
-                <PlusCircle className="mr-2" /> Add Room
+              <Button onClick={addRoom} variant="outline" className="flex-1 border-[#095388] text-[#095388] hover:bg-[#EEF5FA] hover:text-[#095388] h-11 font-medium rounded-[4px]">
+                <PlusCircle className="mr-2 h-4 w-4" /> Add Room
               </Button>
               
               <Button 
@@ -550,9 +629,9 @@ export function CalculatorShell({ initialProjectData }: { initialProjectData?: P
                       const realBtn = document.getElementById('real-invoice-btn');
                       if (realBtn) realBtn.click();
                   }} 
-                  className="flex-1 bg-[#f59e0b] hover:bg-[#d97706] text-white font-black shadow-md h-12 rounded-xl"
+                  className="flex-1 bg-[#095388] hover:bg-[#073F68] text-white font-medium shadow-none h-11 rounded-[4px]"
               >
-                  <Download className="mr-2 h-5 w-5" /> Download Quote
+                  <Download className="mr-2 h-4 w-4" /> Download Quote PDF
               </Button>
             </div>
 

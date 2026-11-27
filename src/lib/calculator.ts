@@ -38,6 +38,9 @@ export interface Room {
   // Optional: links room to a block/apartment grouping for shared-wall deduction
   blockId?: string;
   apartmentId?: string;
+  // Optional: per-room hybrid overrides (when omitted, inherits project settings)
+  beamType?: 'flat' | 'tbeam';
+  singleBeamOnly?: boolean;
 }
 
 /**
@@ -98,11 +101,14 @@ export interface CalculationDefaults {
   beamType?: 'flat' | 'tbeam';
   beamFlatRate?: number;
   beamTbeamRate?: number;
+  blockFlatRate?: number;
+  blockTbeamRate?: number;
   isPartnerMode?: boolean;
   partnerProfitPercentage?: number;
   partnerCompanyId?: string;
   singleBeamsOnly?: boolean;
   forceSingleBeams?: boolean;
+  noDoubleOnBalconies?: boolean;
   profitMode?: 'legacy' | 'percentage';
   profitMarginPercentage?: number;
 }
@@ -161,6 +167,8 @@ export interface RoomCalculation {
   beamSchedule?: BeamScheduleItem[];
   bayBreakdown?: BayBlockItem[];
   area?: number;
+  beamType?: 'flat' | 'tbeam';
+  beamMultiplier?: number;
 }
 
 export interface ConcreteCalculation {
@@ -285,10 +293,13 @@ export const DEFAULTS: CalculationDefaults = {
   steel_wastage_pct: 5,
   standard_bar_length: 12.0,
   beamType: 'flat',
-  beamFlatRate: 545,
+  beamFlatRate: 520,
   beamTbeamRate: 1200,
+  blockFlatRate: 85,
+  blockTbeamRate: 100,
   singleBeamsOnly: false,
   forceSingleBeams: false,
+  noDoubleOnBalconies: true,
   profitMode: 'percentage',
   profitMarginPercentage: 15,
 };
@@ -506,6 +517,8 @@ export function calcRoomBlocksAndBeams(
       excessBlockCount: 0,
       physicalEndGap: 0,
       remainingVoidSpaceMm: 0,
+      beamType: C.beamType === 'tbeam' ? 'tbeam' : 'flat',
+      beamMultiplier: 1,
     };
   }
 
@@ -526,7 +539,7 @@ export function calcRoomBlocksAndBeams(
   const isAreaMode = roomName.toLowerCase().includes('project area');
 
   if (C.beamType === 'tbeam' && !isAreaMode) {
-    if (C.singleBeamsOnly || C.forceSingleBeams) {
+    if (C.singleBeamsOnly || C.forceSingleBeams || (isBalcony && C.noDoubleOnBalconies !== false)) {
       beamMultiplier = 1;
     } else if (spanLengthForBeams <= 4.2) {
       beamMultiplier = 1;
@@ -723,7 +736,9 @@ export function calcRoomBlocksAndBeams(
     excessBlockCount,
     physicalEndGap,
     remainingVoidSpaceMm,
-    structuralWarning
+    structuralWarning,
+    beamType: C.beamType === 'tbeam' ? 'tbeam' : 'flat',
+    beamMultiplier
   };
 }
 
@@ -958,13 +973,26 @@ export function calculateProjectTotals(
     }
   };
 
-  const projectBeamPrice = settings.beamType === 'tbeam' ? (settings.beamTbeamRate || 1200) : (settings.beamFlatRate || 545);
+  const flatRate = settings.beamFlatRate || 520;
+  const tbeamRate = settings.beamTbeamRate || 1200;
+  const flatBlockRate = settings.blockFlatRate || 85;
+  const tbeamBlockRate = settings.blockTbeamRate || 100;
+
   const perRoomCalculations = rooms.map((r) => {
-    const roomCalcs = calcRoomBlocksAndBeams(r.length, r.width, settings, projectBeamPrice, r.name, optimizeExcess, r.trapezium);
-    const concreteCalcs = calcConcrete(roomCalcs, settings);
-    const brcCalcs = calcBRC(concreteCalcs.area, settings);
-    const timberCalcs = calcTimberAndProps(r, settings);
-    return { room: r, roomCalcs, concreteCalcs, brcCalcs, timberCalcs };
+    const roomBeamType: 'flat' | 'tbeam' = r.beamType || settings.beamType || 'flat';
+    const roomSettings: CalculationDefaults = {
+      ...DEFAULTS,
+      ...settings,
+      beamType: roomBeamType,
+      singleBeamsOnly: !!(r.singleBeamOnly || settings.singleBeamsOnly || settings.forceSingleBeams),
+      noDoubleOnBalconies: settings.noDoubleOnBalconies !== false,
+    };
+    const roomBeamPrice = roomBeamType === 'tbeam' ? tbeamRate : flatRate;
+    const roomCalcs = calcRoomBlocksAndBeams(r.length, r.width, roomSettings, roomBeamPrice, r.name, optimizeExcess, r.trapezium);
+    const concreteCalcs = calcConcrete(roomCalcs, roomSettings);
+    const brcCalcs = calcBRC(concreteCalcs.area, roomSettings);
+    const timberCalcs = calcTimberAndProps(r, roomSettings);
+    return { room: r, roomBeamType, roomCalcs, concreteCalcs, brcCalcs, timberCalcs };
   });
 
   const rawLintelLength = lintelLength > 0 ? lintelLength : rooms.reduce((sum, room) => {
@@ -979,6 +1007,35 @@ export function calculateProjectTotals(
     ? calcSharedWallDeduction(rooms, buildingBlocks)
     : 0;
   const totalLintelLength = Math.max(0, rawLintelLength - sharedWallDeduction);
+
+  const tbeamBucket = {
+    roomCount: 0,
+    area: 0,
+    actualBeamLength: 0,
+    invoiceBeamLength: 0,
+    baseBlocksRaw: 0,
+    billedBlocks: 0,
+    beamProfitGross: 0,
+    beamProfitNet: 0,
+    blockCommission: 0,
+    beamsCost: 0,
+    blocksCost: 0,
+    tonnage: 0,
+  };
+  const flatBucket = {
+    roomCount: 0,
+    area: 0,
+    actualBeamLength: 0,
+    invoiceBeamLength: 0,
+    baseBlocksRaw: 0,
+    billedBlocks: 0,
+    beamProfitGross: 0,
+    beamProfitNet: 0,
+    blockCommission: 0,
+    beamsCost: 0,
+    blocksCost: 0,
+    tonnage: 0,
+  };
 
   const aggregated = perRoomCalculations.reduce((acc, p) => {
     acc.totalArea += p.concreteCalcs.area;
@@ -998,6 +1055,15 @@ export function calculateProjectTotals(
     acc.totalBlockCommission += p.roomCalcs.blockCommission;
     acc.totalProjectProfit += p.roomCalcs.totalRoomProfit;
 
+    const bucket = p.roomBeamType === 'tbeam' ? tbeamBucket : flatBucket;
+    bucket.roomCount += 1;
+    bucket.area += p.concreteCalcs.area;
+    bucket.actualBeamLength += p.roomCalcs.actualTotalBeamLength;
+    bucket.invoiceBeamLength += p.roomCalcs.invoiceTotalBeamLength;
+    bucket.baseBlocksRaw += p.roomCalcs.totalBlocks;
+    bucket.beamProfitGross += p.roomCalcs.grossExtraMetresValue;
+    bucket.beamProfitNet += p.roomCalcs.netExtraMetresProfit;
+
     if (p.roomCalcs.isPartnerMode) {
       acc.totalPartnerBaseBeamLength += (p.roomCalcs.partnerBaseBeamLength || 0);
       acc.totalPartnerProfitMetres += (p.roomCalcs.partnerProfitMetres || 0);
@@ -1015,9 +1081,23 @@ export function calculateProjectTotals(
     return acc;
   }, initialTotals);
 
+  const isHybrid = tbeamBucket.roomCount > 0 && flatBucket.roomCount > 0;
+
+  tbeamBucket.billedBlocks = tbeamBucket.baseBlocksRaw > 0 ? calcBilledBlocks(tbeamBucket.baseBlocksRaw) : 0;
+  flatBucket.billedBlocks = flatBucket.baseBlocksRaw > 0 ? calcBilledBlocks(flatBucket.baseBlocksRaw) : 0;
+  tbeamBucket.blockCommission = tbeamBucket.billedBlocks * (settings.blockCommissionRate ?? 5);
+  flatBucket.blockCommission = flatBucket.billedBlocks * (settings.blockCommissionRate ?? 5);
+  tbeamBucket.beamsCost = tbeamBucket.invoiceBeamLength * tbeamRate;
+  tbeamBucket.blocksCost = tbeamBucket.billedBlocks * tbeamBlockRate;
+  flatBucket.beamsCost = flatBucket.invoiceBeamLength * flatRate;
+  flatBucket.blocksCost = flatBucket.billedBlocks * flatBlockRate;
+  tbeamBucket.tonnage = (tbeamBucket.invoiceBeamLength * 18 + tbeamBucket.billedBlocks * 12) / 1000;
+  flatBucket.tonnage = (flatBucket.invoiceBeamLength * 18 + flatBucket.billedBlocks * 12) / 1000;
+
   aggregated.totalProfitBeamLength = aggregated.totalInvoiceBeamLength - aggregated.totalActualBeamLength;
 
-  if (settings.beamType === 'tbeam') {
+  // Support props only apply to flat-beam rooms (timber3x2m is already 0 for tbeam rooms)
+  if (aggregated.timber.total3x2m <= 0) {
     aggregated.timber.totalProps = 0;
   } else if (settings.propSpacing > 0) {
     aggregated.timber.totalProps = Math.ceil(aggregated.timber.total3x2m / settings.propSpacing);
@@ -1027,10 +1107,43 @@ export function calculateProjectTotals(
   const lintel = calcLintelConcrete(totalLintelLength, settings);
   const lintelSteel = calcLintelSteel(totalLintelLength, settings);
   aggregated.totalCementBags = Math.ceil(aggregated.totalCementBags);
-  aggregated.totalBlocks = calcBilledBlocks(aggregated.totalBlocks);
+  aggregated.totalBlocks = isHybrid
+    ? (tbeamBucket.billedBlocks + flatBucket.billedBlocks)
+    : calcBilledBlocks(aggregated.totalBlocks);
+
+  // Align block commission and total project profit with billed blocks
+  const blockCommRate = settings.blockCommissionRate ?? 5;
+  aggregated.totalBlockCommission = aggregated.totalBlocks * blockCommRate;
+  if (!settings.isPartnerMode) {
+    aggregated.totalProjectProfit = aggregated.totalBeamProfitValue + aggregated.totalBlockCommission;
+  }
+
+  const beamsTonnage = (aggregated.totalInvoiceBeamLength * 18) / 1000;
+  const blocksTonnage = (aggregated.totalBlocks * 12) / 1000;
+  const totalTonnage = beamsTonnage + blocksTonnage;
+  const effectiveBeamType = isHybrid
+    ? 'hybrid'
+    : tbeamBucket.roomCount > 0
+      ? 'tbeam'
+      : (settings.beamType || 'flat');
 
   return {
     ...aggregated,
+    beamType: effectiveBeamType,
+    isHybrid,
+    beamsTonnage,
+    blocksTonnage,
+    totalTonnage,
+    hybridBreakdown: {
+      isHybrid,
+      tbeam: tbeamBucket,
+      flat: flatBucket,
+      beamsTonnage,
+      blocksTonnage,
+      totalTonnage,
+      precastGrandTotal: tbeamBucket.beamsCost + tbeamBucket.blocksCost + flatBucket.beamsCost + flatBucket.blocksCost,
+    },
+    perRoomCalculations,
     brc,
     rawLintelLength,
     sharedWallDeduction,

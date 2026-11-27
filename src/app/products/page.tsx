@@ -3,30 +3,20 @@
 import React, { useState, useMemo } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { 
-  Box, 
-  ArrowLeft, 
-  ArrowRight, 
-  CheckCircle2, 
-  Phone, 
-  MessageCircle, 
-  Calculator, 
-  ShieldCheck, 
-  Truck, 
-  Scale, 
-  Clock, 
-  Layers, 
-  ExternalLink,
-  Sparkles,
-  Zap,
-  HelpCircle,
-  FileText
+import {
+  Box,
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  Phone,
+  MessageCircle,
+  Calculator,
+  ShieldCheck,
+  Truck,
+  FileText,
 } from 'lucide-react';
 import { Header } from '@/components/header';
 import { Footer } from '@/components/footer';
-import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { collection, query, orderBy } from 'firebase/firestore';
 import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { useCalculator } from '@/context/calculator-context';
@@ -48,444 +38,390 @@ export default function ProductsPage() {
   );
   const { data: dbProducts } = useCollection<ProductItem>(productsQuery);
 
-  const rawProducts: ProductItem[] = (dbProducts && dbProducts.length > 0)
-    ? dbProducts
-    : DEFAULT_PRODUCTS;
+  const rawProducts: ProductItem[] =
+    dbProducts && dbProducts.length > 0 ? dbProducts : DEFAULT_PRODUCTS;
 
-  // Dynamically map live pricing rates from admin into the product catalog
   const productsList: ProductItem[] = useMemo(() => {
     return applyLivePricingToProducts(rawProducts, pricingRates);
   }, [rawProducts, pricingRates]);
 
-  const filteredProducts = activeTab === 'all'
-    ? productsList
-    : productsList.filter(p => p.category === activeTab);
+  const filteredProducts =
+    activeTab === 'all'
+      ? productsList
+      : productsList.filter((p) => p.category === activeTab);
 
   const getWhatsAppOrderUrl = (productName: string, price: string) => {
-    const text = `Hello SI-LATECH, I am viewing your product catalog and would like to order: ${productName} (${price}). Please provide delivery timeline and a formal quotation.`;
+    const text = `Hello SI-LATECH, I am viewing your product catalog and would like to inquire about: ${productName} (${price}). Please share delivery timelines and a formal quotation.`;
     return `https://wa.me/254185218251?text=${encodeURIComponent(text)}`;
   };
 
   return (
-    <div className="flex min-h-screen w-full flex-col bg-slate-50">
+    <div className="flex min-h-screen w-full flex-col bg-white text-[#141619]">
       <Header />
 
-      <main className="flex-1">
-        {/* Page Hero */}
-        <section className="bg-slate-900 text-white py-16 md:py-20 px-4 relative overflow-hidden">
-          <div className="absolute top-0 right-0 w-96 h-96 bg-amber-500/10 rounded-full blur-3xl pointer-events-none" />
-          
-          <div className="container mx-auto max-w-7xl relative z-10 space-y-6">
-            <Link 
-              href="/" 
-              className="inline-flex items-center gap-2 text-slate-400 hover:text-white text-xs sm:text-sm font-semibold transition-colors"
+      <main className="flex-1 pt-[76px]">
+        {/* Editorial Page Header */}
+        <section className="bg-[#F6F5F2] border-b border-[#E4E2DC] py-16 sm:py-20">
+          <div className="max-w-7xl mx-auto px-5 sm:px-8 space-y-10">
+            <Link
+              href="/"
+              className="inline-flex items-center gap-2 text-xs font-medium text-[#6E7480] hover:text-[#141619] transition-colors"
             >
-              <ArrowLeft size={16} /> Back to Home &amp; Calculator
+              <ArrowLeft size={14} strokeWidth={1.75} /> Back to Home
             </Link>
 
-            <div className="max-w-3xl space-y-4">
-              <div className="inline-flex items-center gap-2 rounded-full bg-amber-500/15 border border-amber-500/30 px-3.5 py-1 text-xs font-bold text-amber-400">
-                <Box className="h-4 w-4 text-amber-400" />
-                <span>Ruiru Factory Direct Storefront</span>
-              </div>
-              <h1 className="text-3xl sm:text-4xl md:text-5xl font-black tracking-tight text-white leading-tight">
-                SI-LATECH Precast &amp; EcoSlabs Systems
+            <div className="max-w-3xl space-y-3">
+              <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-[#095388]">
+                Ruiru Factory Direct Catalog
+              </p>
+              <h1 className="text-3xl sm:text-5xl font-semibold tracking-[-0.025em] text-[#141619] leading-tight">
+                Precast Beam &amp; Block Systems
               </h1>
-              <p className="text-slate-300 text-sm sm:text-base md:text-lg leading-relaxed font-normal">
-                Explore Kenya's most comprehensive catalog of precision precast concrete beams, EcoSlabs, hollow infill blocks, and turnkey slab construction materials. High structural strength, factory-controlled quality, and transparent factory-direct pricing.
+              <p className="text-[15px] text-[#4B5262] leading-relaxed">
+                Factory-cast prestressed concrete beams, hollow infill blocks, and turnkey suspended floor slab packages manufactured in Ruiru and supplied nationwide.
               </p>
             </div>
 
-            {/* Quick stats pills */}
-            <div className="pt-4 grid grid-cols-2 sm:grid-cols-4 gap-3">
-              <div className="bg-slate-800/80 border border-slate-700 p-3.5 rounded-2xl">
-                <span className="text-xs text-slate-400 block font-medium">Flat Beam Rate</span>
-                <span className="text-xl sm:text-2xl font-black text-amber-400">KES {flatBeamRate.toLocaleString()} <span className="text-xs font-normal text-slate-400">/ m</span></span>
+            {/* Clean Architectural Rate Strip */}
+            <div className="grid grid-cols-2 lg:grid-cols-4 bg-white border border-[#E4E2DC] rounded-[4px] divide-y sm:divide-y-0 lg:divide-x divide-[#E4E2DC]">
+              <div className="p-5">
+                <span className="text-[11px] uppercase tracking-[0.12em] text-[#6E7480] block">Flat Beam Rate</span>
+                <span className="font-code text-xl sm:text-2xl font-medium text-[#141619] mt-1 block">
+                  KES {flatBeamRate.toLocaleString()} <span className="text-xs text-[#6E7480]">/ m</span>
+                </span>
               </div>
-              <div className="bg-slate-800/80 border border-slate-700 p-3.5 rounded-2xl">
-                <span className="text-xs text-slate-400 block font-medium">T-Beam Rate</span>
-                <span className="text-xl sm:text-2xl font-black text-amber-400">KES {tBeamRate.toLocaleString()} <span className="text-xs font-normal text-slate-400">/ m</span></span>
+              <div className="p-5">
+                <span className="text-[11px] uppercase tracking-[0.12em] text-[#6E7480] block">T-Beam Rate</span>
+                <span className="font-code text-xl sm:text-2xl font-medium text-[#095388] mt-1 block">
+                  KES {tBeamRate.toLocaleString()} <span className="text-xs text-[#6E7480]">/ m</span>
+                </span>
               </div>
-              <div className="bg-slate-800/80 border border-slate-700 p-3.5 rounded-2xl">
-                <span className="text-xs text-slate-400 block font-medium">Hollow Blocks</span>
-                <span className="text-xl sm:text-2xl font-black text-white">KES {flatBlockRate.toLocaleString()} - {tBlockRate.toLocaleString()} <span className="text-xs font-normal text-slate-400">/ pc</span></span>
+              <div className="p-5">
+                <span className="text-[11px] uppercase tracking-[0.12em] text-[#6E7480] block">Hollow Blocks</span>
+                <span className="font-code text-xl sm:text-2xl font-medium text-[#141619] mt-1 block">
+                  KES {flatBlockRate.toLocaleString()}–{tBlockRate.toLocaleString()} <span className="text-xs text-[#6E7480]">/ pc</span>
+                </span>
               </div>
-              <div className="bg-slate-800/80 border border-slate-700 p-3.5 rounded-2xl">
-                <span className="text-xs text-slate-400 block font-medium">Concrete Strength</span>
-                <span className="text-xl sm:text-2xl font-black text-emerald-400">C50/60 <span className="text-xs font-normal text-slate-400">Prestressed</span></span>
+              <div className="p-5">
+                <span className="text-[11px] uppercase tracking-[0.12em] text-[#6E7480] block">Concrete Grade</span>
+                <span className="font-code text-xl sm:text-2xl font-medium text-[#141619] mt-1 block">
+                  C35–C50 <span className="text-xs text-[#6E7480]">Prestressed</span>
+                </span>
               </div>
             </div>
           </div>
         </section>
 
         {/* Detailed Product Showcases */}
-        <section className="py-16 px-4">
-          <div className="container mx-auto max-w-7xl space-y-16">
-            
+        <section className="py-16 sm:py-24">
+          <div className="max-w-7xl mx-auto px-5 sm:px-8 space-y-20">
             {/* System 1: Prestressed Flat Beam System */}
-            <div id="flat-beam" className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden scroll-mt-24">
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center p-6 sm:p-8 lg:p-12">
-                <div className="lg:col-span-6 space-y-6">
-                  <div className="space-y-2">
-                    <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-50 text-blue-700 text-xs font-bold border border-blue-200">
-                      <span>Standard Residential Solution</span>
-                    </div>
-                    <h2 className="text-2xl sm:text-3xl font-black text-slate-900">
-                      Precast Concrete Flat Beam System
-                    </h2>
-                    <p className="text-slate-600 text-sm sm:text-base leading-relaxed">
-                      Engineered specifically for residential bungalows, maisonettes, and apartments with spans up to 4.0 meters. Lightweight ribs allow manual placement without expensive cranes or hoists.
-                    </p>
-                  </div>
-
-                  {/* Pricing Box */}
-                  <div className="bg-slate-50 border border-slate-200 p-4 rounded-2xl flex flex-wrap items-center justify-between gap-4">
-                    <div>
-                      <span className="text-xs text-slate-500 font-bold uppercase tracking-wider block">Beam Price</span>
-                      <span className="text-3xl font-black text-slate-900">KES {flatBeamRate.toLocaleString()}</span>
-                      <span className="text-xs text-slate-600 ml-1.5 font-medium">/ linear meter</span>
-                    </div>
-                    <div className="border-l border-slate-200 pl-4">
-                      <span className="text-xs text-slate-500 font-bold uppercase tracking-wider block">Compatible Block</span>
-                      <span className="text-xl font-black text-amber-600">KES {flatBlockRate.toLocaleString()}</span>
-                      <span className="text-xs text-slate-600 ml-1.5 font-medium">/ piece</span>
-                    </div>
-                    <div>
-                      <Button asChild className="bg-[#25D366] hover:bg-[#1fbb57] text-white font-bold rounded-xl shadow-sm">
-                        <a 
-                          href={getWhatsAppOrderUrl('Precast Flat Beam System', `KES ${flatBeamRate.toLocaleString()}/m`)} 
-                          target="_blank" 
-                          rel="noopener noreferrer"
-                          className="flex items-center gap-2"
-                        >
-                          <MessageCircle size={18} />
-                          Order via WhatsApp
-                        </a>
-                      </Button>
-                    </div>
-                  </div>
-
-                  {/* Technical Specifications List */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                    <div className="p-3 bg-slate-50 rounded-xl border border-slate-100">
-                      <span className="text-slate-500 block font-medium">Safe Span Range</span>
-                      <span className="text-slate-900 font-bold text-sm">Up to 4.0 Meters</span>
-                    </div>
-                    <div className="p-3 bg-slate-50 rounded-xl border border-slate-100">
-                      <span className="text-slate-500 block font-medium">Concrete Grade</span>
-                      <span className="text-slate-900 font-bold text-sm">C45/50 High Early Strength</span>
-                    </div>
-                    <div className="p-3 bg-slate-50 rounded-xl border border-slate-100">
-                      <span className="text-slate-500 block font-medium">Internal Reinforcement</span>
-                      <span className="text-slate-900 font-bold text-sm">Prestressed High-Tensile Wire</span>
-                    </div>
-                    <div className="p-3 bg-slate-50 rounded-xl border border-slate-100">
-                      <span className="text-slate-500 block font-medium">Finished Slab Depth</span>
-                      <span className="text-slate-900 font-bold text-sm">150mm - 170mm (with screed)</span>
-                    </div>
-                  </div>
-
-                  {/* Key Advantages */}
-                  <div className="space-y-2">
-                    <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700">System Advantages</h4>
-                    <ul className="space-y-2 text-xs sm:text-sm text-slate-600">
-                      <li className="flex items-center gap-2">
-                        <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
-                        <span><strong>Minimal Timber Propping:</strong> Requires temporary support props at only 0.6m spacing during screed casting.</span>
-                      </li>
-                      <li className="flex items-center gap-2">
-                        <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
-                        <span><strong>Flush Soffit Finish:</strong> Ceiling underside is uniform and ready for direct plaster skim coat.</span>
-                      </li>
-                      <li className="flex items-center gap-2">
-                        <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
-                        <span><strong>Crane-Free Handling:</strong> 2–3 site workers can comfortably carry and place each beam by hand.</span>
-                      </li>
-                    </ul>
-                  </div>
-
-                  {/* Link to calculator */}
-                  <div className="pt-2">
-                    <Button asChild variant="outline" className="rounded-xl border-slate-300 font-bold">
-                      <Link href="/#calculator" className="flex items-center gap-2">
-                        <Calculator className="h-4 w-4 text-amber-600" />
-                        Estimate Flat Beam Quantities in SilaCalc
-                        <ArrowRight className="h-4 w-4" />
-                      </Link>
-                    </Button>
-                  </div>
+            <div id="flat-beam" className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center scroll-mt-24">
+              <div className="lg:col-span-6 space-y-6">
+                <div className="space-y-2">
+                  <p className="font-code text-[11px] uppercase tracking-[0.14em] text-[#095388]">
+                    Residential Solution &middot; Spans ≤ 4.0m
+                  </p>
+                  <h2 className="text-2xl sm:text-3xl font-semibold tracking-[-0.02em] text-[#141619]">
+                    Precast Concrete Flat Beam System
+                  </h2>
+                  <p className="text-[14.5px] text-[#4B5262] leading-relaxed">
+                    Engineered for residential bungalows, maisonettes, and apartments with clear spans up to 4.0 meters. Lightweight ribs allow manual placement without cranes.
+                  </p>
                 </div>
 
-                <div className="lg:col-span-6">
-                  <div className="relative aspect-[4/3] rounded-2xl overflow-hidden shadow-xl border border-slate-200 group">
-                    <Image
-                      src="/beam-block-real.jpg"
-                      alt="SI-LATECH Precast Flat Beam and Block System Site Installation"
-                      fill
-                      className="object-cover group-hover:scale-105 transition-transform duration-700"
-                    />
-                    <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-transparent to-transparent" />
-                    <div className="absolute bottom-4 left-4 right-4 bg-slate-900/90 backdrop-blur-md p-4 rounded-xl text-white border border-slate-800">
-                      <p className="text-xs font-bold text-amber-400 uppercase tracking-wider mb-0.5">Live Construction Site</p>
-                      <p className="text-xs text-slate-200">Residential Flat Beam installation in progress with infill blocks positioned.</p>
-                    </div>
+                {/* Pricing Row */}
+                <div className="bg-[#F6F5F2] border border-[#E4E2DC] p-5 rounded-[4px] flex flex-wrap items-center justify-between gap-4">
+                  <div>
+                    <span className="text-[11px] uppercase tracking-[0.12em] text-[#6E7480] block">Beam Rate</span>
+                    <span className="font-code text-2xl font-semibold text-[#141619]">KES {flatBeamRate.toLocaleString()}</span>
+                    <span className="text-xs text-[#6E7480] ml-1">/ linear m</span>
                   </div>
+                  <div className="border-l border-[#E4E2DC] pl-4">
+                    <span className="text-[11px] uppercase tracking-[0.12em] text-[#6E7480] block">Infill Block</span>
+                    <span className="font-code text-xl font-semibold text-[#095388]">KES {flatBlockRate.toLocaleString()}</span>
+                    <span className="text-xs text-[#6E7480] ml-1">/ pc</span>
+                  </div>
+                  <a
+                    href={getWhatsAppOrderUrl('Precast Flat Beam System', `KES ${flatBeamRate.toLocaleString()}/m`)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-[4px] bg-[#095388] hover:bg-[#073F68] text-white text-xs font-medium transition-colors"
+                  >
+                    <MessageCircle size={15} />
+                    Order via WhatsApp
+                  </a>
+                </div>
+
+                {/* Technical Specs Ledger */}
+                <dl className="grid grid-cols-2 gap-x-6 gap-y-3 border-y border-[#E4E2DC] py-4 text-xs">
+                  <div>
+                    <dt className="text-[#6E7480]">Safe Span Range</dt>
+                    <dd className="font-semibold text-[#141619] mt-0.5">Up to 4.0 meters</dd>
+                  </div>
+                  <div>
+                    <dt className="text-[#6E7480]">Concrete Grade</dt>
+                    <dd className="font-semibold text-[#141619] mt-0.5">C45/50 High Early Strength</dd>
+                  </div>
+                  <div>
+                    <dt className="text-[#6E7480]">Reinforcement</dt>
+                    <dd className="font-semibold text-[#141619] mt-0.5">Prestressed High-Tensile Wire</dd>
+                  </div>
+                  <div>
+                    <dt className="text-[#6E7480]">Finished Slab Depth</dt>
+                    <dd className="font-semibold text-[#141619] mt-0.5">150mm – 170mm with screed</dd>
+                  </div>
+                </dl>
+
+                <ul className="space-y-2 text-[13.5px] text-[#4B5262]">
+                  <li className="flex items-start gap-2.5">
+                    <Check className="h-4 w-4 text-[#095388] shrink-0 mt-0.5" strokeWidth={2} />
+                    <span>Minimal propping at 0.6m centers during structural screed placement.</span>
+                  </li>
+                  <li className="flex items-start gap-2.5">
+                    <Check className="h-4 w-4 text-[#095388] shrink-0 mt-0.5" strokeWidth={2} />
+                    <span>Uniform ceiling soffit ready for direct plaster skimming.</span>
+                  </li>
+                  <li className="flex items-start gap-2.5">
+                    <Check className="h-4 w-4 text-[#095388] shrink-0 mt-0.5" strokeWidth={2} />
+                    <span>Manual placement by 2–3 site workers with no crane hire required.</span>
+                  </li>
+                </ul>
+
+                <Link
+                  href="/#calculator"
+                  className="inline-flex items-center gap-2 text-[13px] font-medium text-[#095388] hover:text-[#073F68] transition-colors"
+                >
+                  <Calculator className="h-4 w-4" />
+                  <span>Estimate Flat Beam Quantities</span>
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
+              </div>
+
+              <div className="lg:col-span-6">
+                <div className="relative aspect-[4/3] rounded-[4px] overflow-hidden border border-[#E4E2DC] bg-[#ECEAE4]">
+                  <Image
+                    src="/visuals/product-flat-beams.jpg"
+                    alt="SI-LATECH precast flat concrete beams laid across stone masonry walls"
+                    fill
+                    sizes="(max-width: 1024px) 100vw, 50vw"
+                    className="object-cover object-center"
+                  />
                 </div>
               </div>
             </div>
+
+            <hr className="border-[#E4E2DC]" />
 
             {/* System 2: Heavy Duty Prestressed T-Beam System */}
-            <div id="t-beam" className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden scroll-mt-24">
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center p-6 sm:p-8 lg:p-12">
-                <div className="lg:col-span-6 order-2 lg:order-1">
-                  <div className="relative aspect-[4/3] rounded-2xl overflow-hidden shadow-xl border border-slate-200 group">
-                    <Image
-                      src="/beam-block-system.png"
-                      alt="SI-LATECH Prestressed Concrete T-Beam Profile & Structure"
-                      fill
-                      className="object-cover group-hover:scale-105 transition-transform duration-700"
-                    />
-                    <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-transparent to-transparent" />
-                    <div className="absolute bottom-4 left-4 right-4 bg-slate-900/90 backdrop-blur-md p-4 rounded-xl text-white border border-slate-800">
-                      <p className="text-xs font-bold text-amber-400 uppercase tracking-wider mb-0.5">Heavy-Duty Engineering</p>
-                      <p className="text-xs text-slate-200">Engineered inverted T-section beam for high structural loads and expansive bays.</p>
-                    </div>
-                  </div>
+            <div id="t-beam" className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center scroll-mt-24">
+              <div className="lg:col-span-6 order-2 lg:order-1">
+                <div className="relative aspect-[4/3] rounded-[4px] overflow-hidden border border-[#E4E2DC] bg-[#ECEAE4]">
+                  <Image
+                    src="/visuals/product-tbeams.jpg"
+                    alt="SI-LATECH prestressed concrete inverted T-beams stacked in yard"
+                    fill
+                    sizes="(max-width: 1024px) 100vw, 50vw"
+                    className="object-cover object-center"
+                  />
+                </div>
+              </div>
+
+              <div className="lg:col-span-6 space-y-6 order-1 lg:order-2">
+                <div className="space-y-2">
+                  <p className="font-code text-[11px] uppercase tracking-[0.14em] text-[#095388]">
+                    Heavy-Duty &amp; Long Span &middot; Up to 6.5m
+                  </p>
+                  <h2 className="text-2xl sm:text-3xl font-semibold tracking-[-0.02em] text-[#141619]">
+                    Prestressed Inverted T-Beam System
+                  </h2>
+                  <p className="text-[14.5px] text-[#4B5262] leading-relaxed">
+                    Designed for longer clear spans up to 6.5 meters and demanding commercial or residential loads. Manufactured with C50/60 concrete and high-tensile 7-wire prestressing strands.
+                  </p>
                 </div>
 
-                <div className="lg:col-span-6 space-y-6 order-1 lg:order-2">
-                  <div className="space-y-2">
-                    <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-50 text-amber-800 text-xs font-bold border border-amber-200">
-                      <span>Heavy Duty • Commercial &amp; Long Span</span>
-                    </div>
-                    <h2 className="text-2xl sm:text-3xl font-black text-slate-900">
-                      Prestressed Concrete T-Beam System
-                    </h2>
-                    <p className="text-slate-600 text-sm sm:text-base leading-relaxed">
-                      Our flagship structural prestressed concrete T-beam is designed for longer spans up to 6.5m+ and demanding commercial floor loads. Manufactured with high-strength C50/60 concrete and high-tensile prestressed strands.
-                    </p>
+                {/* Pricing Row */}
+                <div className="bg-[#F6F5F2] border border-[#E4E2DC] p-5 rounded-[4px] flex flex-wrap items-center justify-between gap-4">
+                  <div>
+                    <span className="text-[11px] uppercase tracking-[0.12em] text-[#6E7480] block">Beam Rate</span>
+                    <span className="font-code text-2xl font-semibold text-[#141619]">KES {tBeamRate.toLocaleString()}</span>
+                    <span className="text-xs text-[#6E7480] ml-1">/ linear m</span>
                   </div>
-
-                  {/* Pricing Box */}
-                  <div className="bg-slate-50 border border-slate-200 p-4 rounded-2xl flex flex-wrap items-center justify-between gap-4">
-                    <div>
-                      <span className="text-xs text-slate-500 font-bold uppercase tracking-wider block">Beam Price</span>
-                      <span className="text-3xl font-black text-slate-900">KES {tBeamRate.toLocaleString()}</span>
-                      <span className="text-xs text-slate-600 ml-1.5 font-medium">/ linear meter</span>
-                      <span className="text-xs text-emerald-600 font-bold block mt-0.5">KES 2,800 – 3,500 / m² slab</span>
-                    </div>
-                    <div className="border-l border-slate-200 pl-4">
-                      <span className="text-xs text-slate-500 font-bold uppercase tracking-wider block">Compatible Block</span>
-                      <span className="text-xl font-black text-amber-600">KES {tBlockRate.toLocaleString()}</span>
-                      <span className="text-xs text-slate-600 ml-1.5 font-medium">/ piece</span>
-                    </div>
-                    <div>
-                      <Button asChild className="bg-[#25D366] hover:bg-[#1fbb57] text-white font-bold rounded-xl shadow-sm">
-                        <a 
-                          href={getWhatsAppOrderUrl('Prestressed Concrete T-Beam System', `KES ${tBeamRate.toLocaleString()}/m`)} 
-                          target="_blank" 
-                          rel="noopener noreferrer"
-                          className="flex items-center gap-2"
-                        >
-                          <MessageCircle size={18} />
-                          Order via WhatsApp
-                        </a>
-                      </Button>
-                    </div>
+                  <div className="border-l border-[#E4E2DC] pl-4">
+                    <span className="text-[11px] uppercase tracking-[0.12em] text-[#6E7480] block">Infill Block</span>
+                    <span className="font-code text-xl font-semibold text-[#095388]">KES {tBlockRate.toLocaleString()}</span>
+                    <span className="text-xs text-[#6E7480] ml-1">/ pc</span>
                   </div>
-
-                  {/* Technical Specifications List */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                    <div className="p-3 bg-slate-50 rounded-xl border border-slate-100">
-                      <span className="text-slate-500 block font-medium">Safe Span Range</span>
-                      <span className="text-slate-900 font-bold text-sm">3.5m to 6.5m+ Clear Spans</span>
-                    </div>
-                    <div className="p-3 bg-slate-50 rounded-xl border border-slate-100">
-                      <span className="text-slate-500 block font-medium">Concrete Grade</span>
-                      <span className="text-slate-900 font-bold text-sm">C50/60 Prestressed Strength</span>
-                    </div>
-                    <div className="p-3 bg-slate-50 rounded-xl border border-slate-100">
-                      <span className="text-slate-500 block font-medium">Prestressing Tendons</span>
-                      <span className="text-slate-900 font-bold text-sm">High-Tensile 7-Wire Strands</span>
-                    </div>
-                    <div className="p-3 bg-slate-50 rounded-xl border border-slate-100">
-                      <span className="text-slate-500 block font-medium">Finished Slab Depth</span>
-                      <span className="text-slate-900 font-bold text-sm">180mm - 200mm</span>
-                    </div>
-                  </div>
-
-                  {/* Key Advantages */}
-                  <div className="space-y-2">
-                    <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700">System Advantages</h4>
-                    <ul className="space-y-2 text-xs sm:text-sm text-slate-600">
-                      <li className="flex items-center gap-2">
-                        <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
-                        <span><strong>NO Formwork Needed:</strong> Fully self-supporting prestressed T-beams eliminate timber formwork, shuttering, and propping entirely.</span>
-                      </li>
-                      <li className="flex items-center gap-2">
-                        <CheckCircle2 className="h-4 w-4 text-amber-600 shrink-0" />
-                        <span><strong>Expansive Column-Free Spaces:</strong> Accommodates large open living rooms, commercial offices &amp; retail floors up to 6.5m+ clear spans.</span>
-                      </li>
-                      <li className="flex items-center gap-2">
-                        <CheckCircle2 className="h-4 w-4 text-amber-600 shrink-0" />
-                        <span><strong>Superior Load Capacity:</strong> Engineered to withstand heavy dead &amp; live loads with zero structural deflection.</span>
-                      </li>
-                      <li className="flex items-center gap-2">
-                        <CheckCircle2 className="h-4 w-4 text-amber-600 shrink-0" />
-                        <span><strong>Interlocking Block Flanges:</strong> T-beam profile securely grips the hollow infill blocks for enhanced structural diaphragm action.</span>
-                      </li>
-                    </ul>
-                  </div>
-
-                  {/* Link to calculator */}
-                  <div className="pt-2">
-                    <Button asChild variant="outline" className="rounded-xl border-slate-300 font-bold">
-                      <Link href="/#calculator" className="flex items-center gap-2">
-                        <Calculator className="h-4 w-4 text-amber-600" />
-                        Estimate T-Beam Quantities in SilaCalc
-                        <ArrowRight className="h-4 w-4" />
-                      </Link>
-                    </Button>
-                  </div>
+                  <a
+                    href={getWhatsAppOrderUrl('Prestressed Concrete T-Beam System', `KES ${tBeamRate.toLocaleString()}/m`)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-[4px] bg-[#095388] hover:bg-[#073F68] text-white text-xs font-medium transition-colors"
+                  >
+                    <MessageCircle size={15} />
+                    Order via WhatsApp
+                  </a>
                 </div>
+
+                <dl className="grid grid-cols-2 gap-x-6 gap-y-3 border-y border-[#E4E2DC] py-4 text-xs">
+                  <div>
+                    <dt className="text-[#6E7480]">Safe Span Range</dt>
+                    <dd className="font-semibold text-[#141619] mt-0.5">3.5m to 6.5m+ clear spans</dd>
+                  </div>
+                  <div>
+                    <dt className="text-[#6E7480]">Concrete Grade</dt>
+                    <dd className="font-semibold text-[#141619] mt-0.5">C50/60 Prestressed</dd>
+                  </div>
+                  <div>
+                    <dt className="text-[#6E7480]">Prestressing Tendons</dt>
+                    <dd className="font-semibold text-[#141619] mt-0.5">High-Tensile 7-Wire Strands</dd>
+                  </div>
+                  <div>
+                    <dt className="text-[#6E7480]">Finished Slab Depth</dt>
+                    <dd className="font-semibold text-[#141619] mt-0.5">180mm – 200mm</dd>
+                  </div>
+                </dl>
+
+                <ul className="space-y-2 text-[13.5px] text-[#4B5262]">
+                  <li className="flex items-start gap-2.5">
+                    <Check className="h-4 w-4 text-[#095388] shrink-0 mt-0.5" strokeWidth={2} />
+                    <span>Fully self-supporting profile eliminates timber formwork and propping entirely.</span>
+                  </li>
+                  <li className="flex items-start gap-2.5">
+                    <Check className="h-4 w-4 text-[#095388] shrink-0 mt-0.5" strokeWidth={2} />
+                    <span>Supports expansive column-free living rooms, offices, and commercial decks.</span>
+                  </li>
+                  <li className="flex items-start gap-2.5">
+                    <Check className="h-4 w-4 text-[#095388] shrink-0 mt-0.5" strokeWidth={2} />
+                    <span>Interlocking bottom flanges seat hollow blocks securely under screed loads.</span>
+                  </li>
+                </ul>
+
+                <Link
+                  href="/#calculator"
+                  className="inline-flex items-center gap-2 text-[13px] font-medium text-[#095388] hover:text-[#073F68] transition-colors"
+                >
+                  <Calculator className="h-4 w-4" />
+                  <span>Estimate T-Beam Quantities</span>
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
               </div>
             </div>
 
-            {/* System 3: Hollow Concrete Infill Blocks Comparison */}
-            <div id="blocks" className="bg-white rounded-3xl border border-slate-200 shadow-sm p-6 sm:p-8 lg:p-12 space-y-8 scroll-mt-24">
-              <div className="text-center max-w-3xl mx-auto space-y-3">
-                <Badge variant="outline" className="border-amber-500 text-amber-700 font-bold">
-                  Precision Infill Units
-                </Badge>
-                <h2 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
-                  Lightweight Hollow Concrete Infill Blocks
+            <hr className="border-[#E4E2DC]" />
+
+            {/* System 3: Hollow Concrete Infill Blocks */}
+            <div id="blocks" className="space-y-8 scroll-mt-24">
+              <div className="max-w-2xl space-y-2">
+                <p className="font-code text-[11px] uppercase tracking-[0.14em] text-[#095388]">
+                  Infill Units
+                </p>
+                <h2 className="text-2xl sm:text-3xl font-semibold tracking-[-0.02em] text-[#141619]">
+                  Hollow Concrete Infill Blocks
                 </h2>
-                <p className="text-slate-600 text-sm sm:text-base leading-relaxed">
-                  Our hollow blocks act as lightweight void formers between precast beams, drastically reducing dead load while creating natural thermal and acoustic insulation barriers.
+                <p className="text-[14.5px] text-[#4B5262] leading-relaxed">
+                  Precision-molded hollow blocks act as permanent lightweight void formers between precast beams, lowering structural dead weight while improving acoustic and thermal insulation.
                 </p>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                {/* Flat Block Card */}
-                <div className="p-6 rounded-2xl border border-slate-200 bg-slate-50/70 hover:shadow-md transition-all space-y-5">
-                  <div className="flex items-center justify-between">
+                <div className="p-7 rounded-[4px] border border-[#E4E2DC] bg-[#FAF9F7] space-y-5">
+                  <div className="flex items-start justify-between gap-4">
                     <div>
-                      <span className="text-xs uppercase font-bold text-amber-600 tracking-wider">For Flat Beam Slabs</span>
-                      <h3 className="text-xl font-bold text-slate-900">Flat Beam Infill Block</h3>
+                      <span className="font-code text-[11px] uppercase tracking-[0.1em] text-[#6E7480]">For Flat Beam Slabs</span>
+                      <h3 className="text-lg font-semibold text-[#141619] mt-0.5">Flat Beam Infill Block</h3>
                     </div>
                     <div className="text-right">
-                      <span className="text-2xl font-black text-slate-900">KES {flatBlockRate.toLocaleString()}</span>
-                      <span className="text-xs text-slate-500 block">per piece</span>
+                      <span className="font-code text-xl font-semibold text-[#141619]">KES {flatBlockRate.toLocaleString()}</span>
+                      <span className="text-[11px] text-[#6E7480] block">per piece</span>
                     </div>
                   </div>
-
-                  <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-                    Designed with shallow rebates to rest flush against {flatBeamRate.toLocaleString()}/m Flat Beams, producing a seamless, uniform ceiling soffit ready for skimming.
+                  <p className="text-[13.5px] text-[#4B5262] leading-relaxed">
+                    Rebated profile sits flush against Flat Beams to produce an even ceiling soffit ready for plaster skim coating.
                   </p>
-
-                  <div className="space-y-2 text-xs">
-                    <div className="flex justify-between py-1.5 border-b border-slate-200">
-                      <span className="text-slate-500 font-medium">Dimensions (L × W × H)</span>
-                      <span className="text-slate-900 font-bold">400 × 200 × 120 mm</span>
+                  <dl className="divide-y divide-[#E4E2DC] border-y border-[#E4E2DC] text-xs">
+                    <div className="py-2.5 flex justify-between">
+                      <dt className="text-[#6E7480]">Dimensions (L × W × H)</dt>
+                      <dd className="font-semibold text-[#141619]">400 × 200 × 120 mm</dd>
                     </div>
-                    <div className="flex justify-between py-1.5 border-b border-slate-200">
-                      <span className="text-slate-500 font-medium">Unit Weight</span>
-                      <span className="text-slate-900 font-bold">~ 10 – 12 kg</span>
+                    <div className="py-2.5 flex justify-between">
+                      <dt className="text-[#6E7480]">Unit Weight</dt>
+                      <dd className="font-semibold text-[#141619]">10 – 12 kg</dd>
                     </div>
-                    <div className="flex justify-between py-1.5 border-b border-slate-200">
-                      <span className="text-slate-500 font-medium">Blocks per Square Meter</span>
-                      <span className="text-slate-900 font-bold">Approx. 7 – 8 pcs / m²</span>
+                    <div className="py-2.5 flex justify-between">
+                      <dt className="text-[#6E7480]">Coverage</dt>
+                      <dd className="font-semibold text-[#141619]">Approx. 7 – 8 pcs / m²</dd>
                     </div>
-                    <div className="flex justify-between py-1.5">
-                      <span className="text-slate-500 font-medium">Primary Application</span>
-                      <span className="text-slate-900 font-bold">Bungalows &amp; Residential</span>
-                    </div>
-                  </div>
-
-                  <Button asChild className="w-full bg-slate-900 hover:bg-slate-800 text-white font-bold rounded-xl text-xs py-5">
-                    <a 
-                      href={getWhatsAppOrderUrl('Flat Beam Hollow Infill Blocks', `KES ${flatBlockRate.toLocaleString()}/pc`)}
-                      target="_blank" 
-                      rel="noopener noreferrer"
-                      className="flex items-center justify-center gap-2"
-                    >
-                      <MessageCircle className="h-4 w-4" />
-                      Order Flat Blocks via WhatsApp
-                    </a>
-                  </Button>
+                  </dl>
+                  <a
+                    href={getWhatsAppOrderUrl('Flat Beam Hollow Infill Blocks', `KES ${flatBlockRate.toLocaleString()}/pc`)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center justify-center gap-2 w-full py-2.5 rounded-[4px] bg-[#141619] hover:bg-[#095388] text-white text-xs font-medium transition-colors"
+                  >
+                    <MessageCircle className="h-4 w-4" />
+                    Order Flat Blocks
+                  </a>
                 </div>
 
-                {/* T-Block Card */}
-                <div className="p-6 rounded-2xl border border-slate-200 bg-slate-50/70 hover:shadow-md transition-all space-y-5">
-                  <div className="flex items-center justify-between">
+                <div className="p-7 rounded-[4px] border border-[#E4E2DC] bg-[#FAF9F7] space-y-5">
+                  <div className="flex items-start justify-between gap-4">
                     <div>
-                      <span className="text-xs uppercase font-bold text-blue-600 tracking-wider">For T-Beam Slabs</span>
-                      <h3 className="text-xl font-bold text-slate-900">T-Beam Infill Block</h3>
+                      <span className="font-code text-[11px] uppercase tracking-[0.1em] text-[#095388]">For T-Beam Slabs</span>
+                      <h3 className="text-lg font-semibold text-[#141619] mt-0.5">T-Beam Infill Block</h3>
                     </div>
                     <div className="text-right">
-                      <span className="text-2xl font-black text-slate-900">KES {tBlockRate.toLocaleString()}</span>
-                      <span className="text-xs text-slate-500 block">per piece</span>
+                      <span className="font-code text-xl font-semibold text-[#141619]">KES {tBlockRate.toLocaleString()}</span>
+                      <span className="text-[11px] text-[#6E7480] block">per piece</span>
                     </div>
                   </div>
-
-                  <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-                    Engineered with deep interlocking side shoulders that sit firmly on the bottom flange of T-Beams, maximizing mechanical interlocking under structural screed loads.
+                  <p className="text-[13.5px] text-[#4B5262] leading-relaxed">
+                    Deep interlocking shoulders rest securely on inverted T-beam bottom flanges for maximum diaphragm rigidity.
                   </p>
-
-                  <div className="space-y-2 text-xs">
-                    <div className="flex justify-between py-1.5 border-b border-slate-200">
-                      <span className="text-slate-500 font-medium">Dimensions (L × W × H)</span>
-                      <span className="text-slate-900 font-bold">400 × 200 × 150 mm</span>
+                  <dl className="divide-y divide-[#E4E2DC] border-y border-[#E4E2DC] text-xs">
+                    <div className="py-2.5 flex justify-between">
+                      <dt className="text-[#6E7480]">Dimensions (L × W × H)</dt>
+                      <dd className="font-semibold text-[#141619]">400 × 200 × 150 mm</dd>
                     </div>
-                    <div className="flex justify-between py-1.5 border-b border-slate-200">
-                      <span className="text-slate-500 font-medium">Unit Weight</span>
-                      <span className="text-slate-900 font-bold">~ 12 – 14 kg</span>
+                    <div className="py-2.5 flex justify-between">
+                      <dt className="text-[#6E7480]">Unit Weight</dt>
+                      <dd className="font-semibold text-[#141619]">12 – 14 kg</dd>
                     </div>
-                    <div className="flex justify-between py-1.5 border-b border-slate-200">
-                      <span className="text-slate-500 font-medium">Blocks per Square Meter</span>
-                      <span className="text-slate-900 font-bold">Approx. 7 – 8 pcs / m²</span>
+                    <div className="py-2.5 flex justify-between">
+                      <dt className="text-[#6E7480]">Coverage</dt>
+                      <dd className="font-semibold text-[#141619]">Approx. 7 – 8 pcs / m²</dd>
                     </div>
-                    <div className="flex justify-between py-1.5">
-                      <span className="text-slate-500 font-medium">Primary Application</span>
-                      <span className="text-slate-900 font-bold">Multi-Story &amp; Long Spans</span>
-                    </div>
-                  </div>
-
-                  <Button asChild className="w-full bg-slate-900 hover:bg-slate-800 text-white font-bold rounded-xl text-xs py-5">
-                    <a 
-                      href={getWhatsAppOrderUrl('T-Beam Hollow Infill Blocks', `KES ${tBlockRate.toLocaleString()}/pc`)}
-                      target="_blank" 
-                      rel="noopener noreferrer"
-                      className="flex items-center justify-center gap-2"
-                    >
-                      <MessageCircle className="h-4 w-4" />
-                      Order T-Blocks via WhatsApp
-                    </a>
-                  </Button>
+                  </dl>
+                  <a
+                    href={getWhatsAppOrderUrl('T-Beam Hollow Infill Blocks', `KES ${tBlockRate.toLocaleString()}/pc`)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center justify-center gap-2 w-full py-2.5 rounded-[4px] bg-[#141619] hover:bg-[#095388] text-white text-xs font-medium transition-colors"
+                  >
+                    <MessageCircle className="h-4 w-4" />
+                    Order T-Blocks
+                  </a>
                 </div>
               </div>
             </div>
 
-            {/* Dynamic Storefront Catalog Grid (Updated in Real-time by Admins) */}
-            <div className="space-y-8 pt-6 border-t border-slate-200">
+            <hr className="border-[#E4E2DC]" />
+
+            {/* Live Catalog Grid */}
+            <div className="space-y-8">
               <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-                <div className="space-y-2">
-                  <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/30 text-xs font-bold text-amber-800">
-                    <Box className="h-3.5 w-3.5 text-amber-600" />
-                    <span>Live Factory Inventory &amp; Items</span>
-                  </div>
-                  <h3 className="text-2xl sm:text-3xl font-black text-slate-900">
-                    Complete Material Catalog ({filteredProducts.length} Items)
-                  </h3>
-                  <p className="text-slate-600 text-xs sm:text-sm max-w-2xl">
-                    Browse all precast beams, hollow blocks, wire fabric, and slab packages manufactured and supplied directly by SI-LATECH.
+                <div className="space-y-1.5">
+                  <p className="font-code text-[11px] uppercase tracking-[0.14em] text-[#095388]">
+                    Factory Supply List
                   </p>
+                  <h2 className="text-2xl sm:text-3xl font-semibold tracking-[-0.02em] text-[#141619]">
+                    All Precast Materials ({filteredProducts.length})
+                  </h2>
                 </div>
 
-                {/* Category tabs */}
                 <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
                   {[
-                    { id: 'all', label: 'All Items' },
+                    { id: 'all', label: 'All' },
                     { id: 'beams', label: 'Beams' },
                     { id: 'blocks', label: 'Blocks' },
                     { id: 'packages', label: 'Packages' },
@@ -494,10 +430,10 @@ export default function ProductsPage() {
                     <button
                       key={tab.id}
                       onClick={() => setActiveTab(tab.id)}
-                      className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all shrink-0 ${
+                      className={`px-4 py-1.5 rounded-[4px] text-xs font-medium transition-colors shrink-0 border ${
                         activeTab === tab.id
-                          ? 'bg-slate-900 text-white shadow-xs'
-                          : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-100'
+                          ? 'bg-[#141619] border-[#141619] text-white'
+                          : 'bg-white border-[#E4E2DC] text-[#4B5262] hover:text-[#141619]'
                       }`}
                     >
                       {tab.label}
@@ -506,245 +442,205 @@ export default function ProductsPage() {
                 </div>
               </div>
 
-              {/* Grid */}
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {filteredProducts.map((product) => (
-                  <div 
-                    key={product.id}
-                    className="bg-white rounded-2xl border border-slate-200 shadow-xs hover:shadow-lg transition-all duration-300 flex flex-col overflow-hidden group"
-                  >
-                    <div className="relative aspect-[16/10] bg-slate-900 overflow-hidden flex items-center justify-center">
-                      {product.image ? (
-                        <img 
-                          src={product.image} 
-                          alt={product.name}
-                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                          onError={(e) => {
-                            (e.target as any).src = '/beam-block-system.png';
-                          }}
-                        />
-                      ) : (
-                        <div className="w-full h-full flex items-center justify-center bg-slate-800 text-slate-500">
-                          <Box className="h-8 w-8" />
-                        </div>
-                      )}
-                      <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-transparent to-transparent" />
-                      
-                      {product.badge && (
-                        <div className="absolute top-3 left-3">
-                          <span className={`text-[10px] px-2.5 py-0.5 rounded-full shadow-xs ${product.badgeColor || 'bg-amber-500 text-slate-950 font-bold'}`}>
-                            {product.badge}
-                          </span>
-                        </div>
-                      )}
+                {filteredProducts.map((product) => {
+                  const safeImg =
+                    product.image && !product.image.includes('beam-block-system.png')
+                      ? product.image
+                      : '/visuals/product-tbeams.jpg';
 
-                      <div className="absolute bottom-3 left-3 right-3 flex items-end justify-between">
-                        <div>
-                          <span className="text-[10px] uppercase tracking-wider font-semibold text-slate-300 block">Factory Rate</span>
-                          <span className="text-xl font-black text-white">{product.price}</span>
-                          <span className="text-[10px] text-slate-300 ml-1">{product.unit}</span>
-                        </div>
-                        <Badge variant="outline" className="border-white/30 text-white text-[10px] uppercase font-bold bg-white/10 backdrop-blur-xs">
-                          {product.category}
-                        </Badge>
-                      </div>
-                    </div>
-
-                    <div className="p-5 flex-1 flex flex-col justify-between space-y-4">
-                      <div className="space-y-2">
-                        <h4 className="text-base font-black text-slate-900 group-hover:text-amber-600 transition-colors">
-                          {product.name}
-                        </h4>
-                        {product.description && (
-                          <p className="text-xs text-slate-600 leading-relaxed line-clamp-2">
-                            {product.description}
-                          </p>
-                        )}
-                        {product.highlight && (
-                          <div className="bg-amber-50 border border-amber-200/60 p-2 rounded-lg text-[11px] text-amber-900 flex items-start gap-1.5 font-medium">
-                            <Sparkles className="h-3.5 w-3.5 text-amber-600 shrink-0 mt-0.5" />
-                            <span>{product.highlight}</span>
+                  return (
+                    <article
+                      key={product.id}
+                      className="bg-white rounded-[4px] border border-[#E4E2DC] flex flex-col overflow-hidden group"
+                    >
+                      <div className="relative aspect-[16/10] bg-[#ECEAE4] overflow-hidden">
+                        {safeImg ? (
+                          <img
+                            src={safeImg}
+                            alt={product.name}
+                            className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500"
+                            onError={(e) => {
+                              (e.target as HTMLImageElement).src = '/visuals/product-tbeams.jpg';
+                            }}
+                          />
+                        ) : (
+                          <div className="w-full h-full flex items-center justify-center text-[#9CA3AF]">
+                            <Box className="h-7 w-7" />
                           </div>
                         )}
                       </div>
 
-                      {product.specs && product.specs.length > 0 && (
-                        <div className="bg-slate-50 rounded-xl p-2.5 border border-slate-100 space-y-1 text-xs">
-                          {product.specs.slice(0, 2).map((s, idx) => (
-                            <div key={idx} className="flex justify-between text-slate-600 text-[11px]">
-                              <span className="text-slate-500">{s.label}:</span>
-                              <span className="font-bold text-slate-900">{s.value}</span>
-                            </div>
-                          ))}
+                      <div className="p-5 flex-1 flex flex-col justify-between space-y-4">
+                        <div className="space-y-2">
+                          <div className="flex items-baseline justify-between gap-2">
+                            <span className="font-code text-[11px] uppercase tracking-[0.08em] text-[#6E7480]">
+                              {product.category}
+                            </span>
+                            <span className="font-code text-sm font-semibold text-[#095388]">
+                              {product.price} <span className="text-[11px] font-normal text-[#6E7480]">{product.unit}</span>
+                            </span>
+                          </div>
+                          <h3 className="text-base font-semibold text-[#141619]">
+                            {product.name}
+                          </h3>
+                          {product.description && (
+                            <p className="text-xs text-[#4B5262] leading-relaxed line-clamp-2">
+                              {product.description}
+                            </p>
+                          )}
                         </div>
-                      )}
 
-                      <div className="pt-2 grid grid-cols-2 gap-2">
-                        <Button asChild size="sm" className="w-full bg-[#25D366] hover:bg-[#1fbb57] text-white font-bold rounded-xl text-xs py-4">
-                          <a 
+                        {product.specs && product.specs.length > 0 && (
+                          <div className="border-t border-[#E4E2DC] pt-3 space-y-1 text-xs">
+                            {product.specs.slice(0, 2).map((s, idx) => (
+                              <div key={idx} className="flex justify-between text-[11.5px]">
+                                <span className="text-[#6E7480]">{s.label}</span>
+                                <span className="font-medium text-[#141619]">{s.value}</span>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+
+                        <div className="pt-2 grid grid-cols-2 gap-2.5">
+                          <a
                             href={getWhatsAppOrderUrl(product.name, product.price)}
-                            target="_blank" 
+                            target="_blank"
                             rel="noopener noreferrer"
-                            className="flex items-center justify-center gap-1"
+                            className="inline-flex items-center justify-center gap-1.5 h-9 rounded-[4px] bg-[#095388] hover:bg-[#073F68] text-white text-xs font-medium transition-colors"
                           >
                             <MessageCircle className="h-3.5 w-3.5" />
-                            Order WA
+                            Inquire
                           </a>
-                        </Button>
-                        <Button asChild variant="outline" size="sm" className="w-full border-slate-300 font-bold rounded-xl text-xs py-4">
-                          <Link href="/#calculator" className="flex items-center justify-center gap-1">
-                            <Calculator className="h-3.5 w-3.5 text-amber-600" />
+                          <Link
+                            href="/#calculator"
+                            className="inline-flex items-center justify-center gap-1.5 h-9 rounded-[4px] border border-[#D8D5CD] text-[#141619] hover:bg-[#F6F5F2] text-xs font-medium transition-colors"
+                          >
+                            <Calculator className="h-3.5 w-3.5 text-[#095388]" />
                             Calculate
                           </Link>
-                        </Button>
+                        </div>
                       </div>
-                    </div>
-                  </div>
-                ))}
+                    </article>
+                  );
+                })}
               </div>
             </div>
 
-            {/* Side-by-Side Comparison Table */}
-            <div className="bg-white rounded-3xl border border-slate-200 shadow-sm p-6 sm:p-8 lg:p-12 space-y-6">
-              <div className="text-center max-w-2xl mx-auto space-y-2">
-                <h3 className="text-xl sm:text-2xl font-black text-slate-900">
-                  Flat Beam vs. T-Beam vs. Solid Cast Slab
-                </h3>
-                <p className="text-xs sm:text-sm text-slate-500">
-                  Compare metrics to choose the perfect floor slab configuration for your structural engineering drawings.
+            {/* Technical Comparison Table */}
+            <div className="space-y-6 pt-4">
+              <div className="max-w-2xl space-y-1.5">
+                <p className="font-code text-[11px] uppercase tracking-[0.14em] text-[#095388]">
+                  Structural Comparison
                 </p>
+                <h2 className="text-2xl sm:text-3xl font-semibold tracking-[-0.02em] text-[#141619]">
+                  Flat Beam vs. T-Beam vs. Solid Cast Slab
+                </h2>
               </div>
 
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs sm:text-sm">
+              <div className="overflow-x-auto border border-[#E4E2DC] rounded-[4px]">
+                <table className="w-full text-left text-xs sm:text-[13.5px]">
                   <thead>
-                    <tr className="border-b-2 border-slate-200 bg-slate-50">
-                      <th className="py-3 px-4 font-bold text-slate-900">Metric / Feature</th>
-                      <th className="py-3 px-4 font-bold text-blue-700">Flat Beam System</th>
-                      <th className="py-3 px-4 font-bold text-amber-700">T-Beam System</th>
-                      <th className="py-3 px-4 font-bold text-slate-600">Traditional Cast Slab</th>
+                    <tr className="border-b border-[#E4E2DC] bg-[#F6F5F2]">
+                      <th className="py-3.5 px-4 font-semibold text-[#141619]">Specification</th>
+                      <th className="py-3.5 px-4 font-semibold text-[#095388]">Flat Beam System</th>
+                      <th className="py-3.5 px-4 font-semibold text-[#141619]">T-Beam System</th>
+                      <th className="py-3.5 px-4 font-semibold text-[#6E7480]">Traditional Cast Slab</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <tbody className="divide-y divide-[#E4E2DC] bg-white">
                     <tr>
-                      <td className="py-3 px-4 font-semibold text-slate-900">Beam Unit Price</td>
-                      <td className="py-3 px-4 font-bold text-slate-900">KES {flatBeamRate.toLocaleString()} / meter</td>
-                      <td className="py-3 px-4 font-bold text-slate-900">KES {tBeamRate.toLocaleString()} / meter</td>
-                      <td className="py-3 px-4 text-slate-500">N/A (Full timber formwork)</td>
+                      <td className="py-3.5 px-4 font-medium text-[#141619]">Beam Rate</td>
+                      <td className="py-3.5 px-4 font-code font-medium">KES {flatBeamRate.toLocaleString()} / m</td>
+                      <td className="py-3.5 px-4 font-code font-medium">KES {tBeamRate.toLocaleString()} / m</td>
+                      <td className="py-3.5 px-4 text-[#6E7480]">Full timber formwork</td>
                     </tr>
                     <tr>
-                      <td className="py-3 px-4 font-semibold text-slate-900">Infill Block Price</td>
-                      <td className="py-3 px-4 font-bold text-slate-900">KES {flatBlockRate.toLocaleString()} / pc</td>
-                      <td className="py-3 px-4 font-bold text-slate-900">KES {tBlockRate.toLocaleString()} / pc</td>
-                      <td className="py-3 px-4 text-slate-500">None (100% solid concrete)</td>
+                      <td className="py-3.5 px-4 font-medium text-[#141619]">Infill Block Rate</td>
+                      <td className="py-3.5 px-4 font-code font-medium">KES {flatBlockRate.toLocaleString()} / pc</td>
+                      <td className="py-3.5 px-4 font-code font-medium">KES {tBlockRate.toLocaleString()} / pc</td>
+                      <td className="py-3.5 px-4 text-[#6E7480]">Solid wet concrete</td>
                     </tr>
                     <tr>
-                      <td className="py-3 px-4 font-semibold text-slate-900">Recommended Spans</td>
-                      <td className="py-3 px-4 text-slate-700">Safe for Spans ≤ 4.0m</td>
-                      <td className="py-3 px-4 font-bold text-amber-700">Up to 6.5m+ Clear Spans</td>
-                      <td className="py-3 px-4 text-slate-700">Varies (requires drop beams)</td>
+                      <td className="py-3.5 px-4 font-medium text-[#141619]">Recommended Spans</td>
+                      <td className="py-3.5 px-4">Spans ≤ 4.0m</td>
+                      <td className="py-3.5 px-4 font-medium text-[#095388]">Up to 6.5m+ clear spans</td>
+                      <td className="py-3.5 px-4 text-[#6E7480]">Requires drop beams</td>
                     </tr>
                     <tr>
-                      <td className="py-3 px-4 font-semibold text-slate-900">Estimated Slab Cost</td>
-                      <td className="py-3 px-4 font-bold text-emerald-600">~ KES 1,950 - 2,100 / m²</td>
-                      <td className="py-3 px-4 font-bold text-slate-900">KES 2,800 – 3,500 / m²</td>
-                      <td className="py-3 px-4 text-rose-600 font-bold">KES 4,000 – 4,800 / m²</td>
+                      <td className="py-3.5 px-4 font-medium text-[#141619]">Estimated Slab Cost</td>
+                      <td className="py-3.5 px-4 font-code font-medium text-[#095388]">KES 1,950 – 2,100 / m²</td>
+                      <td className="py-3.5 px-4 font-code font-medium">KES 2,800 – 3,500 / m²</td>
+                      <td className="py-3.5 px-4 font-code text-[#6E7480]">KES 4,000 – 4,800 / m²</td>
                     </tr>
                     <tr>
-                      <td className="py-3 px-4 font-semibold text-slate-900">Dead Load Weight</td>
-                      <td className="py-3 px-4 text-slate-700">~ 180 kg/m² (Lightweight)</td>
-                      <td className="py-3 px-4 text-slate-700">~ 220 kg/m² (Balanced)</td>
-                      <td className="py-3 px-4 text-slate-700 font-semibold">~ 360 kg/m² (Heavy)</td>
+                      <td className="py-3.5 px-4 font-medium text-[#141619]">Formwork &amp; Timber</td>
+                      <td className="py-3.5 px-4">Minimal propping only</td>
+                      <td className="py-3.5 px-4 font-medium text-[#095388]">Zero formwork required</td>
+                      <td className="py-3.5 px-4 text-[#6E7480]">100% timber shuttering</td>
                     </tr>
                     <tr>
-                      <td className="py-3 px-4 font-semibold text-slate-900">Formwork &amp; Timber Needed</td>
-                      <td className="py-3 px-4 text-slate-700 font-medium">Minimal propping (props @ 0.6m)</td>
-                      <td className="py-3 px-4 font-bold text-emerald-600">NO FORMWORK NEEDED (Self-Supporting)</td>
-                      <td className="py-3 px-4 text-rose-600 font-semibold">Full 100% Timber Shuttering &amp; Props</td>
-                    </tr>
-                    <tr>
-                      <td className="py-3 px-4 font-semibold text-slate-900">Construction Speed</td>
-                      <td className="py-3 px-4 font-bold text-emerald-600">3 - 4 Days Ready to Pour</td>
-                      <td className="py-3 px-4 font-bold text-emerald-600">3 - 5 Days Ready to Pour</td>
-                      <td className="py-3 px-4 text-slate-600">2 - 3 Weeks (curing + formwork)</td>
+                      <td className="py-3.5 px-4 font-medium text-[#141619]">Installation Speed</td>
+                      <td className="py-3.5 px-4">3 – 4 days ready to cast</td>
+                      <td className="py-3.5 px-4">3 – 5 days ready to cast</td>
+                      <td className="py-3.5 px-4 text-[#6E7480]">2 – 4 weeks</td>
                     </tr>
                   </tbody>
                 </table>
               </div>
             </div>
 
-            {/* Delivery & Ordering FAQ */}
-            <div className="bg-slate-900 rounded-3xl p-8 sm:p-12 text-white border border-slate-800 space-y-8">
-              <div className="max-w-3xl space-y-3">
-                <span className="text-xs font-bold uppercase tracking-widest text-amber-400">Logistics &amp; Supply</span>
-                <h3 className="text-2xl sm:text-3xl font-black text-white">
-                  Direct Factory Delivery Across Kenya
-                </h3>
-                <p className="text-slate-400 text-sm sm:text-base leading-relaxed">
-                  We transport and offload precast beams and blocks straight to your building site. Whether building in Nairobi, Kiambu, Machakos, Nakuru, Eldoret, Kisumu, or Mombasa, our logistics fleet ensures on-time site arrival.
-                </p>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 pt-4 border-t border-slate-800">
+            {/* Logistics & Direct Order Strip */}
+            <div className="bg-[#F6F5F2] border border-[#E4E2DC] rounded-[4px] p-8 sm:p-10 space-y-8">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
                 <div className="space-y-2">
-                  <div className="w-10 h-10 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center">
-                    <Truck size={20} />
-                  </div>
-                  <h4 className="font-bold text-white text-base">Direct Site Offloading</h4>
-                  <p className="text-xs text-slate-400 leading-relaxed">
-                    Delivered on flatbed trucks and carefully handled onto your perimeter ring beams or site storage.
+                  <Truck className="h-5 w-5 text-[#095388]" strokeWidth={1.75} />
+                  <h3 className="text-sm font-semibold text-[#141619]">Direct Site Delivery</h3>
+                  <p className="text-xs text-[#4B5262] leading-relaxed">
+                    Flatbed transport from Ruiru to Nairobi, Kiambu, Machakos, Nakuru, Eldoret, Kisumu, and Mombasa.
                   </p>
                 </div>
-
                 <div className="space-y-2">
-                  <div className="w-10 h-10 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center">
-                    <FileText size={20} />
-                  </div>
-                  <h4 className="font-bold text-white text-base">Custom Cut to Drawings</h4>
-                  <p className="text-xs text-slate-400 leading-relaxed">
-                    Send us your architectural or structural plans; our engineers cut beam lengths to exact millimetre tolerances.
+                  <FileText className="h-5 w-5 text-[#095388]" strokeWidth={1.75} />
+                  <h3 className="text-sm font-semibold text-[#141619]">Cut to Your Drawings</h3>
+                  <p className="text-xs text-[#4B5262] leading-relaxed">
+                    Every beam is cast to the exact clear-span schedule derived from your architectural plans.
                   </p>
                 </div>
-
                 <div className="space-y-2">
-                  <div className="w-10 h-10 rounded-xl bg-blue-500/20 text-blue-400 flex items-center justify-center">
-                    <ShieldCheck size={20} />
-                  </div>
-                  <h4 className="font-bold text-white text-base">Engineer Certified (C50)</h4>
-                  <p className="text-xs text-slate-400 leading-relaxed">
-                    Complete batch test certificates and structural calculation schedules provided on request.
+                  <ShieldCheck className="h-5 w-5 text-[#095388]" strokeWidth={1.75} />
+                  <h3 className="text-sm font-semibold text-[#141619]">Certified Structural Quality</h3>
+                  <p className="text-xs text-[#4B5262] leading-relaxed">
+                    Batch curing checks and structural layout schedules supplied for your site engineer.
                   </p>
                 </div>
               </div>
 
-              {/* Action Banner */}
-              <div className="pt-6 border-t border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-4">
+              <div className="pt-6 border-t border-[#E4E2DC] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
-                  <h4 className="font-bold text-white text-lg">Ready to purchase materials or need a formal quote?</h4>
-                  <p className="text-xs text-slate-400">Chat directly with our technical sales engineers right now.</p>
+                  <h3 className="text-base font-semibold text-[#141619]">Need a formal quotation for your project?</h3>
+                  <p className="text-xs text-[#6E7480]">Speak directly with our Ruiru technical sales team.</p>
                 </div>
-                <div className="flex items-center gap-3 w-full sm:w-auto">
-                  <Button asChild className="w-full sm:w-auto bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold rounded-xl py-6 px-6">
-                    <a href="tel:+254185218251" className="flex items-center gap-2">
-                      <Phone size={18} />
-                      Call: +254 185 218 251
-                    </a>
-                  </Button>
-                  <Button asChild className="w-full sm:w-auto bg-[#25D366] hover:bg-[#1fbb57] text-white font-bold rounded-xl py-6 px-6">
-                    <a 
-                      href="https://wa.me/254185218251?text=Hello%20SI-LATECH,%20I%20would%20like%20to%20order%20precast%20beams%20and%20blocks%20for%20my%20project."
-                      target="_blank" 
-                      rel="noopener noreferrer"
-                      className="flex items-center gap-2"
-                    >
-                      <MessageCircle size={18} />
-                      WhatsApp Sales
-                    </a>
-                  </Button>
+                <div className="flex flex-wrap items-center gap-3">
+                  <a
+                    href="tel:+254185218251"
+                    className="inline-flex items-center gap-2 px-5 h-10 rounded-[4px] border border-[#141619] text-[#141619] hover:bg-[#141619] hover:text-white text-xs font-medium transition-colors"
+                  >
+                    <Phone size={14} />
+                    <span>0185 218 251</span>
+                  </a>
+                  <a
+                    href="https://wa.me/254185218251?text=Hello%20SI-LATECH,%20I%20would%20like%20to%20request%20a%20quote%20for%20precast%20beams%20and%20blocks."
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-2 px-5 h-10 rounded-[4px] bg-[#095388] hover:bg-[#073F68] text-white text-xs font-medium transition-colors"
+                  >
+                    <MessageCircle size={14} />
+                    <span>WhatsApp Sales</span>
+                  </a>
                 </div>
               </div>
             </div>
-
           </div>
         </section>
       </main>

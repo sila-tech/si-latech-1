@@ -25,7 +25,10 @@ type RoomCardProps = {
 
 export function RoomCard({ room, calculations, updateRoom, deleteRoom }: RoomCardProps) {
   const { roomCalcs } = calculations;
-  const { displayUnit } = useCalculator();
+  const { displayUnit, settings } = useCalculator();
+  const activeBeamType: 'flat' | 'tbeam' = room.beamType || settings.beamType || 'flat';
+  const shorterSpan = Math.min(room.length || 0, room.width || 0);
+  const showSingleBeamToggle = activeBeamType === 'tbeam' && shorterSpan > 4.2 && !settings.singleBeamsOnly;
 
   const [localLength, setLocalLength] = useState('');
   const [localWidth, setLocalWidth] = useState('');
@@ -166,34 +169,76 @@ export function RoomCard({ room, calculations, updateRoom, deleteRoom }: RoomCar
 
   return (
     <Card className="overflow-hidden border border-slate-200 shadow-xs hover:shadow-sm transition-all duration-300 rounded-xl">
-      <CardHeader className="flex flex-row items-center justify-between bg-slate-50/50 p-4 border-b border-slate-100">
-        <div className="flex items-center gap-2 flex-grow mr-2">
-          <CardTitle className="flex-grow">
+      <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 bg-[#FAF9F7] p-4 border-b border-[#E4E2DC]">
+        <div className="flex flex-wrap items-center gap-2 flex-grow mr-1">
+          <CardTitle className="flex-grow min-w-[140px]">
             <Input
               value={room.name}
               onChange={(e) => updateRoom(room.id, 'name', e.target.value)}
-              className="text-base font-black font-headline border-0 shadow-none focus-visible:ring-0 focus-visible:ring-offset-0 p-0 h-auto bg-transparent focus:bg-white focus:px-2 focus:py-1 focus:border focus:border-slate-200 rounded-lg text-slate-800"
+              className="text-sm sm:text-base font-semibold font-headline border-0 shadow-none focus-visible:ring-0 focus-visible:ring-offset-0 p-0 h-auto bg-transparent focus:bg-white focus:px-2 focus:py-1 focus:border focus:border-[#D8D5CD] rounded-[4px] text-[#141619]"
             />
           </CardTitle>
+
+          {/* Per-Room Hybrid System Toggle */}
+          <div className="inline-flex items-center rounded-[4px] border border-[#D8D5CD] bg-white p-0.5 shrink-0" title="Set beam system for this room (enables Hybrid T-Beam + Flat Beam quotes)">
+            <button
+              type="button"
+              onClick={() => updateRoom(room.id, 'beamType', 'flat')}
+              className={`px-2 py-0.5 text-[11px] font-medium rounded-[3px] transition-colors ${
+                activeBeamType === 'flat'
+                  ? 'bg-[#141619] text-white'
+                  : 'text-[#6E7480] hover:text-[#141619]'
+              }`}
+            >
+              Flat
+            </button>
+            <button
+              type="button"
+              onClick={() => updateRoom(room.id, 'beamType', 'tbeam')}
+              className={`px-2 py-0.5 text-[11px] font-medium rounded-[3px] transition-colors ${
+                activeBeamType === 'tbeam'
+                  ? 'bg-[#095388] text-white'
+                  : 'text-[#6E7480] hover:text-[#141619]'
+              }`}
+            >
+              T-Beam
+            </button>
+          </div>
+
+          {showSingleBeamToggle && (
+            <label
+              className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium rounded-[4px] border border-[#D8D5CD] bg-white text-[#4B5262] cursor-pointer select-none"
+              title="Use single T-beam instead of double/triple on this span > 4.2m"
+            >
+              <input
+                type="checkbox"
+                checked={!!room.singleBeamOnly}
+                onChange={(e) => updateRoom(room.id, 'singleBeamOnly', e.target.checked)}
+                className="rounded border-[#D8D5CD] text-[#095388] focus:ring-[#095388]"
+              />
+              <span>Single Beam</span>
+            </label>
+          )}
+
           <button
             type="button"
             onClick={toggleTrapeziumMode}
-            className={`px-2.5 py-1 text-[11px] font-bold rounded-lg border transition-all flex items-center gap-1 ${
+            className={`px-2.5 py-1 text-[11px] font-medium rounded-[4px] border transition-colors flex items-center gap-1 ${
               isTrapezium
-                ? 'bg-amber-500 text-white border-amber-600 shadow-xs'
-                : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
+                ? 'bg-[#095388] text-white border-[#095388]'
+                : 'bg-white text-[#4B5262] border-[#D8D5CD] hover:bg-[#F6F5F2]'
             }`}
             title="Toggle between rectangular and tapering/trapezium balcony"
           >
-            <Layers size={13} />
-            {isTrapezium ? 'Trapezium (Tapering)' : 'Rectangular'}
+            <Layers size={12} />
+            {isTrapezium ? 'Trapezium' : 'Rectangular'}
           </button>
         </div>
         <Button
           onClick={() => deleteRoom(room.id)}
           variant="ghost"
           size="icon"
-          className="text-slate-400 hover:text-red-500 hover:bg-red-50 rounded-lg h-8 w-8"
+          className="text-slate-400 hover:text-red-500 hover:bg-red-50 rounded-[4px] h-8 w-8 shrink-0"
         >
           <Trash2 className="h-4 w-4" />
           <span className="sr-only">Delete Room</span>

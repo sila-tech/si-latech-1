@@ -12,104 +12,107 @@ import { InspectionLeadSection } from '@/components/landing/inspection-lead-sect
 import { Footer } from '@/components/footer';
 import { MobileQuoteBar } from '@/components/mobile-quote-bar';
 
-// SilaCalc Engineering Suite
+// SilaCalc Material Estimator
 import { CalculatorShell } from '@/components/silacalc/calculator-shell';
 import { ConcreteCalculator } from '@/components/silacalc/concrete-calculator';
 import { ComparisonTab } from '@/components/silacalc/comparison-tab';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Layers, Construction, TrendingUp, Calculator as CalcIcon } from 'lucide-react';
+import { Layers, Construction, BarChart3 } from 'lucide-react';
 
 export default function Home() {
   return (
-    <div className="flex min-h-screen w-full flex-col bg-black text-white selection:bg-amber-500 selection:text-black">
-      
-      {/* 1. Slim 60px Fixed Header */}
+    <div className="flex min-h-screen w-full flex-col bg-white text-[#141619] selection:bg-[#095388] selection:text-white">
+      {/* 1. Fixed Minimalist Navigation Header (76px) */}
       <Header />
 
-      {/* 2. Full-Viewport Hero Banner (calc(100vh - 60px)) */}
-      <UltraVisualHero />
+      <main className="flex-1">
+        {/* 2. Full-Bleed Architectural Hero */}
+        <UltraVisualHero />
 
-      {/* 3. Full-Bleed Ecosystem Banner + Borderless 4-Icon Strip */}
-      <EcosystemBanner />
+        {/* 3. Minimalist 4-Metric Structural Ledger Strip */}
+        <EcosystemBanner />
 
-      {/* 4. Visual-First Product Cards (2x2 Grid) */}
-      <VisualProductGrid />
+        {/* 4. Core Precast Systems — 2x2 Editorial Grid */}
+        <VisualProductGrid />
 
-      {/* 5. Day / Night (Before / After) Full-Bleed Visual Split */}
-      <VisualSplitSection />
+        {/* 5. Conventional In-Situ vs. SI-LATECH Precast Split */}
+        <VisualSplitSection />
 
-      {/* 6. 6-Callout Centerpiece Feature Hub (Light Neutral Canvas #ededed) */}
-      <CenterpieceFeatureHub />
+        {/* 6. Architectural Photo & Technical Specification Ledger */}
+        <CenterpieceFeatureHub />
 
-      {/* 7. Full-Bleed Smart Feature Banner */}
-      <SmartFeatureBanner />
+        {/* 7. Recent Kenyan Field Installations */}
+        <SmartFeatureBanner />
 
-      {/* Interactive Slab Estimator & AI Plan Reader Suite (#calculator) */}
-      <section id="calculator" className="py-20 bg-slate-900 border-y border-slate-800 scroll-mt-[60px]">
-        <div className="container mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 space-y-8">
-          
-          <div className="text-center max-w-3xl mx-auto space-y-3">
-            <div className="inline-flex items-center gap-2 rounded-full bg-amber-500/10 border border-amber-500/30 px-4 py-1.5 text-xs font-bold text-amber-400">
-              <CalcIcon className="h-3.5 w-3.5 text-amber-400 animate-pulse" />
-              <span>SilaCalc™ Engineering Engine</span>
+        {/* 8. Clean Material Estimator & Plan Upload (#calculator) */}
+        <section
+          id="calculator"
+          className="w-full bg-[#FAF9F7] py-20 sm:py-24 border-t border-[#E4E2DC] scroll-mt-[76px]"
+        >
+          <div className="max-w-7xl mx-auto px-4 sm:px-8 space-y-10">
+            <div className="max-w-2xl space-y-2.5">
+              <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-[#095388]">
+                Material Estimator
+              </p>
+              <h2 className="text-3xl sm:text-4xl font-semibold tracking-[-0.02em] text-[#141619]">
+                Slab Quantity &amp; Cost Calculator
+              </h2>
+              <p className="text-[14.5px] text-[#4B5262] leading-relaxed">
+                Upload an architectural floor plan (PDF/PNG) or enter room dimensions to generate a bill of quantities and printable quotation.
+              </p>
             </div>
-            <h2 className="text-3xl sm:text-5xl font-black uppercase tracking-tight text-white">
-              INTERACTIVE MATERIAL ESTIMATOR &amp; AI PLAN READER
-            </h2>
-            <p className="text-slate-400 text-xs sm:text-sm font-semibold uppercase tracking-wider">
-              Upload architectural blueprints (PDF/PNG) or input room spans for instant beam and block manufacturing schedules.
-            </p>
+
+            <Tabs defaultValue="beam-block" className="space-y-8">
+              <div className="w-full overflow-x-auto pb-1 scrollbar-none">
+                <TabsList className="bg-white p-1 rounded-[6px] border border-[#E4E2DC] inline-flex shrink-0 gap-1 h-auto">
+                  <TabsTrigger
+                    value="beam-block"
+                    className="rounded-[4px] px-5 py-2.5 text-[13px] font-medium text-[#4B5262] transition-colors data-[state=active]:bg-[#095388] data-[state=active]:text-white data-[state=active]:shadow-none flex items-center gap-2"
+                  >
+                    <Layers className="h-4 w-4" strokeWidth={1.75} />
+                    <span>Beam &amp; Block Slab</span>
+                  </TabsTrigger>
+                  <TabsTrigger
+                    value="concrete-slab"
+                    className="rounded-[4px] px-5 py-2.5 text-[13px] font-medium text-[#4B5262] transition-colors data-[state=active]:bg-[#141619] data-[state=active]:text-white data-[state=active]:shadow-none flex items-center gap-2"
+                  >
+                    <Construction className="h-4 w-4" strokeWidth={1.75} />
+                    <span>Solid Concrete</span>
+                  </TabsTrigger>
+                  <TabsTrigger
+                    value="savings-compare"
+                    className="rounded-[4px] px-5 py-2.5 text-[13px] font-medium text-[#4B5262] transition-colors data-[state=active]:bg-[#141619] data-[state=active]:text-white data-[state=active]:shadow-none flex items-center gap-2"
+                  >
+                    <BarChart3 className="h-4 w-4" strokeWidth={1.75} />
+                    <span>Cost Comparison</span>
+                  </TabsTrigger>
+                </TabsList>
+              </div>
+
+              <TabsContent value="beam-block" className="mt-0 outline-none">
+                <CalculatorShell initialProjectData={null} />
+              </TabsContent>
+
+              <TabsContent value="concrete-slab" className="mt-0 outline-none">
+                <ConcreteCalculator />
+              </TabsContent>
+
+              <TabsContent value="savings-compare" className="mt-0 outline-none">
+                <ComparisonTab />
+              </TabsContent>
+            </Tabs>
           </div>
+        </section>
 
-          <Tabs defaultValue="beam-block" className="space-y-8">
-            <div className="flex justify-center w-full overflow-x-auto pb-2 scrollbar-none">
-              <TabsList className="bg-slate-950 p-1.5 rounded-full border border-slate-800 shadow-xl inline-flex shrink-0 gap-1.5">
-                <TabsTrigger 
-                  value="beam-block" 
-                  className="rounded-full px-6 py-2.5 text-xs font-black uppercase tracking-wider transition-all duration-300 data-[state=active]:bg-amber-500 data-[state=active]:text-slate-950 flex items-center gap-2"
-                >
-                  <Layers className="h-4 w-4" /> Beam &amp; Block Slab
-                </TabsTrigger>
-                <TabsTrigger 
-                  value="concrete-slab" 
-                  className="rounded-full px-6 py-2.5 text-xs font-black uppercase tracking-wider transition-all duration-300 data-[state=active]:bg-white data-[state=active]:text-slate-950 flex items-center gap-2"
-                >
-                  <Construction className="h-4 w-4" /> Solid Concrete
-                </TabsTrigger>
-                <TabsTrigger 
-                  value="savings-compare" 
-                  className="rounded-full px-6 py-2.5 text-xs font-black uppercase tracking-wider transition-all duration-300 data-[state=active]:bg-emerald-500 data-[state=active]:text-white flex items-center gap-2"
-                >
-                  <TrendingUp className="h-4 w-4" /> 40% Savings Audit
-                </TabsTrigger>
-              </TabsList>
-            </div>
-            
-            <TabsContent value="beam-block" className="mt-0 outline-none">
-              <CalculatorShell initialProjectData={null} />
-            </TabsContent>
-            
-            <TabsContent value="concrete-slab" className="mt-0 outline-none">
-              <ConcreteCalculator />
-            </TabsContent>
+        {/* 9. Site Inspection & Direct Quotation Desk */}
+        <InspectionLeadSection />
+      </main>
 
-            <TabsContent value="savings-compare" className="mt-0 outline-none">
-              <ComparisonTab />
-            </TabsContent>
-          </Tabs>
-
-        </div>
-      </section>
-
-      {/* 8. Centered Pill-Input Lead / Inspection Section */}
-      <InspectionLeadSection />
-
-      {/* 9. Ultra-Slim Footer */}
+      {/* 10. Editorial WordPress Footer */}
       <Footer />
 
-      {/* Mobile Sticky Action Bar */}
+      {/* Mobile Sticky Action Bar (active only when area > 0) */}
       <MobileQuoteBar />
-
     </div>
   );
 }

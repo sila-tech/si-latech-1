@@ -2,139 +2,65 @@
 
 import React from 'react';
 import Image from 'next/image';
-import { 
-  Flame, 
-  Ruler, 
-  ShieldAlert, 
-  TreePine, 
-  FastForward, 
-  Anchor 
-} from 'lucide-react';
+
+const SPECIFICATIONS = [
+  { label: 'Concrete Strength', value: 'C35 – C50 Factory Prestressed' },
+  { label: 'Design Standard', value: 'BS 8110 & Eurocode 2 Compliant' },
+  { label: 'Standard Clear Spans', value: 'Up to 4.0m (Flat) · Up to 6.5m (T-Beam)' },
+  { label: 'Structural Topping', value: '50mm Concrete Screed + BRC A98 Mesh' },
+  { label: 'Fire & Sound Rating', value: '2-Hour Fire Resistance · High Acoustic Mass' },
+  { label: 'Production & Delivery', value: 'Manufactured in Ruiru · Nationwide Supply' },
+];
 
 export function CenterpieceFeatureHub() {
-  const leftCallouts = [
-    { title: 'FACTORY STEAM-CURED C35', icon: Flame },
-    { title: 'LASER-CALIBRATED SPANS', icon: Ruler },
-    { title: 'FIRE & ACOUSTIC RATED', icon: ShieldAlert },
-  ];
-
-  const rightCallouts = [
-    { title: 'ZERO TIMBER PROPPING', icon: TreePine },
-    { title: 'CRANELESS RAPID ASSEMBLY', icon: FastForward },
-    { title: 'SEISMIC REINFORCED CHANNELS', icon: Anchor },
-  ];
-
   return (
-    <section className="w-full bg-[#ededed] text-slate-900 py-24 px-4 sm:px-6 lg:px-8 overflow-hidden">
-      <div className="max-w-7xl mx-auto space-y-16">
-        
-        {/* Section Header */}
-        <div className="text-center space-y-2">
-          <h2 className="text-3xl sm:text-5xl font-black uppercase tracking-tight text-slate-950">
-            ENGINEERING SPECIFICATIONS
-          </h2>
-          <p className="text-xs sm:text-sm font-bold uppercase tracking-[0.2em] text-slate-500">
-            INDUSTRIAL METRICS BACKED BY STRUCTURAL CERTIFICATION
-          </p>
-        </div>
-
-        {/* 3-Column Grid: Left Callouts, Centerpiece, Right Callouts */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-8 items-center">
-          
-          {/* Left Column (3 Items) */}
-          <div className="lg:col-span-4 flex flex-col justify-center space-y-8">
-            {leftCallouts.map((item, idx) => {
-              const Icon = item.icon;
-              return (
-                <div key={idx} className="relative group">
-                  {/* Thin horizontal hairline divider above */}
-                  <div className="w-full h-px bg-slate-300" />
-                  
-                  <div className="py-6 flex items-center gap-4">
-                    <div className="w-12 h-12 rounded-full border border-slate-900 flex items-center justify-center text-slate-950 shrink-0 transition-transform duration-300 group-hover:scale-110 group-hover:bg-slate-950 group-hover:text-white">
-                      <Icon size={20} className="stroke-[1.8]" />
-                    </div>
-                    {/* 2-to-4 word bold title only (zero paragraph text) */}
-                    <span className="text-sm sm:text-base font-black uppercase tracking-wider text-slate-950 leading-tight">
-                      {item.title}
-                    </span>
-                  </div>
-
-                  {/* Thin horizontal hairline divider below */}
-                  <div className="w-full h-px bg-slate-300" />
-                </div>
-              );
-            })}
+    <section className="w-full bg-[#F6F5F2] py-20 sm:py-24 lg:py-28 border-t border-[#E4E2DC]">
+      <div className="max-w-7xl mx-auto px-5 sm:px-8">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-center">
+          {/* Left: Clean Architectural Photography */}
+          <div className="lg:col-span-6">
+            <div className="relative aspect-[16/11] lg:aspect-[5/4] w-full overflow-hidden rounded-[4px] border border-[#E4E2DC] bg-[#ECEAE4]">
+              <Image
+                src="/visuals/banner-architecture.jpg"
+                alt="Modern multi-story concrete apartment building showcasing clean precast slab lines"
+                fill
+                sizes="(max-width: 1024px) 100vw, 50vw"
+                className="object-cover object-center"
+              />
+            </div>
           </div>
 
-          {/* Center Column: Centerpiece Card Framed by Soft Concentric Aura Rings */}
-          <div className="lg:col-span-4 flex items-center justify-center relative py-6">
-            
-            {/* Concentric Aura Rings */}
-            <div className="absolute w-[360px] h-[360px] sm:w-[440px] sm:h-[440px] rounded-full border border-slate-300/80 pointer-events-none animate-pulse" />
-            <div className="absolute w-[300px] h-[300px] sm:w-[370px] sm:h-[370px] rounded-full border border-slate-400/60 pointer-events-none" />
-            <div className="absolute w-[240px] h-[240px] sm:w-[290px] sm:h-[290px] rounded-full border border-amber-500/30 pointer-events-none" />
-
-            {/* Sleek Centerpiece Card */}
-            <div className="relative z-10 w-[260px] h-[340px] sm:w-[290px] sm:h-[380px] rounded-3xl bg-slate-950 text-white p-6 shadow-2xl flex flex-col justify-between overflow-hidden border border-slate-800">
-              <div className="space-y-2">
-                <span className="text-[10px] font-black uppercase tracking-[0.25em] text-amber-500 block">
-                  PRECISION CAST
-                </span>
-                <h4 className="text-xl font-black uppercase tracking-tight text-white leading-tight">
-                  SI-LATECH C35 PRECAST
-                </h4>
-              </div>
-
-              <div className="relative w-full h-[180px] rounded-2xl overflow-hidden my-auto border border-white/10">
-                <Image
-                  src="/hero-tbeams/tbeam-hero-3.webp"
-                  alt="SI-LATECH Precast Beam Cross Section"
-                  fill
-                  className="object-cover"
-                />
-              </div>
-
-              <div className="pt-2 flex items-center justify-between border-t border-slate-800">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                  STANDARD BS 8110
-                </span>
-                <span className="text-[10px] font-black text-amber-400 tracking-wider">
-                  CERTIFIED
-                </span>
-              </div>
+          {/* Right: Disciplined Specification Ledger */}
+          <div className="lg:col-span-6 space-y-8">
+            <div className="space-y-3">
+              <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-[#095388]">
+                Technical Specifications
+              </p>
+              <h2 className="text-3xl sm:text-4xl font-semibold tracking-[-0.02em] text-[#141619] leading-tight">
+                Engineered for Residential &amp; Commercial Structures
+              </h2>
+              <p className="text-[14.5px] text-[#4B5262] leading-relaxed">
+                Every beam and hollow infill block is cast under controlled yard conditions in Ruiru to deliver predictable load performance on site.
+              </p>
             </div>
 
-          </div>
-
-          {/* Right Column (3 Items) */}
-          <div className="lg:col-span-4 flex flex-col justify-center space-y-8">
-            {rightCallouts.map((item, idx) => {
-              const Icon = item.icon;
-              return (
-                <div key={idx} className="relative group">
-                  {/* Thin horizontal hairline divider above */}
-                  <div className="w-full h-px bg-slate-300" />
-                  
-                  <div className="py-6 flex items-center gap-4">
-                    <div className="w-12 h-12 rounded-full border border-slate-900 flex items-center justify-center text-slate-950 shrink-0 transition-transform duration-300 group-hover:scale-110 group-hover:bg-slate-950 group-hover:text-white">
-                      <Icon size={20} className="stroke-[1.8]" />
-                    </div>
-                    {/* 2-to-4 word bold title only (zero paragraph text) */}
-                    <span className="text-sm sm:text-base font-black uppercase tracking-wider text-slate-950 leading-tight">
-                      {item.title}
-                    </span>
-                  </div>
-
-                  {/* Thin horizontal hairline divider below */}
-                  <div className="w-full h-px bg-slate-300" />
+            <dl className="divide-y divide-[#E4E2DC] border-y border-[#E4E2DC]">
+              {SPECIFICATIONS.map((spec, idx) => (
+                <div
+                  key={idx}
+                  className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-1 sm:gap-6"
+                >
+                  <dt className="text-[13px] font-medium text-[#6E7480]">
+                    {spec.label}
+                  </dt>
+                  <dd className="text-[13.5px] font-semibold text-[#141619] sm:text-right">
+                    {spec.value}
+                  </dd>
                 </div>
-              );
-            })}
+              ))}
+            </dl>
           </div>
-
         </div>
-
       </div>
     </section>
   );

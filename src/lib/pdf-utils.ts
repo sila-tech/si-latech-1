@@ -37,6 +37,18 @@ export const generateQuotePdf = (data: {
     paymentMethods?: string[];
     customPaymentNotes?: string;
     clientChangeRequestNotes?: string;
+    beamsAndBlocksOnly?: boolean;
+    pricingRates?: {
+        beamFlatRate?: number;
+        beamTbeamRate?: number;
+        blockFlatRate?: number;
+        blockTbeamRate?: number;
+        cementRate?: number;
+        sandRate?: number;
+        ballastRate?: number;
+        brcRate?: number;
+        propRate?: number;
+    };
     partnerCompanyInfo?: {
         name?: string;
         phone?: string;
@@ -45,21 +57,23 @@ export const generateQuotePdf = (data: {
         partnerProfitPercentage?: number;
     };
 }) => {
-    const { 
-        invoiceNumber, 
-        clientInfo, 
-        totals, 
+    const {
+        invoiceNumber,
+        clientInfo,
+        totals,
         perRoomCalculations = [],
         discountType = 'none',
         discountValue = 0,
-        paymentMethods = [],
         customPaymentNotes = '',
         clientChangeRequestNotes = '',
-        partnerCompanyInfo
+        beamsAndBlocksOnly = true,
+        pricingRates = {},
+        partnerCompanyInfo,
     } = data;
 
     const doc = new jsPDF();
     const primaryColor = '#095388';
+    const darkInk = '#141619';
     const invoiceDate = new Date().toLocaleDateString('en-GB');
 
     const safeTotals = totals || {
@@ -68,16 +82,144 @@ export const generateQuotePdf = (data: {
         totalArea: 0,
     };
 
-    const isTBeam = safeTotals.beamType === 'tbeam';
-    const BEAM_PRICE_PER_METER = totals.beamPrice !== undefined ? totals.beamPrice : (isTBeam ? 1200 : 545);
-    const BLOCK_PRICE = totals.blockPrice !== undefined ? totals.blockPrice : (isTBeam ? 100 : 90);
+    const hb = safeTotals.hybridBreakdown;
+    const isHybrid = Boolean(
+        (safeTotals.isHybrid || safeTotals.beamType === 'hybrid') &&
+            hb &&
+            hb.tbeam &&
+            hb.flat &&
+            hb.tbeam.invoiceBeamLength > 0 &&
+            hb.flat.invoiceBeamLength > 0
+    );
 
-    const totalArea = safeTotals.totalArea || (perRoomCalculations || []).reduce((acc: number, r: any) => acc + ((r.length || 0) * (r.width || 0)), 0);
-    const brcRollsNeeded = safeTotals.brc?.rollsNeeded !== undefined ? safeTotals.brc.rollsNeeded : Math.ceil(totalArea / 115.2);
+    const isTBeam = !isHybrid && safeTotals.beamType === 'tbeam';
+    const tbeamRate = pricingRates.beamTbeamRate ?? 1200;
+    const tblockRate = pricingRates.blockTbeamRate ?? 100;
+    const flatBeamRate = pricingRates.beamFlatRate ?? 520;
+    const flatBlockRate = pricingRates.blockFlatRate ?? 85;
 
-    const beamsSubtotal = (safeTotals.totalInvoiceBeamLength || 0) * BEAM_PRICE_PER_METER;
-    const blocksSubtotal = (safeTotals.totalBlocks || 0) * BLOCK_PRICE;
-    const grossTotal = beamsSubtotal + blocksSubtotal;
+    const BEAM_PRICE_PER_METER =
+        safeTotals.beamPrice !== undefined
+            ? safeTotals.beamPrice
+            : isTBeam
+              ? tbeamRate
+              : flatBeamRate;
+    const BLOCK_PRICE =
+        safeTotals.blockPrice !== undefined
+            ? safeTotals.blockPrice
+            : isTBeam
+              ? tblockRate
+              : flatBlockRate;
+
+    const totalArea =
+        safeTotals.totalArea ||
+        (perRoomCalculations || []).reduce(
+            (acc: number, r: any) => acc + ((r.length || r.room?.length || 0) * (r.width || r.room?.width || 0)),
+            0
+        );
+    const brcRollsNeeded =
+        safeTotals.brc?.rollsNeeded !== undefined
+            ? safeTotals.brc.rollsNeeded
+            : Math.ceil(totalArea / 115.2);
+
+    const fmtMoney = (n: number) =>
+        n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+    const tableRows: any[] = [];
+    let precastTotal = 0;
+
+    if (isHybrid) {
+        const tbeamBeamsAmt = hb.tbeam.invoiceBeamLength * tbeamRate;
+        const tbeamBlocksAmt = hb.tbeam.billedBlocks * tblockRate;
+        const flatBeamsAmt = hb.flat.invoiceBeamLength * flatBeamRate;
+        const flatBlocksAmt = hb.flat.billedBlocks * flatBlockRate;
+        precastTotal = tbeamBeamsAmt + tbeamBlocksAmt + flatBeamsAmt + flatBlocksAmt;
+
+        tableRows.push(
+            [
+                'Prestressed T-Beams (Heavy Duty / Balconies)',
+                `${hb.tbeam.invoiceBeamLength.toFixed(2)} m`,
+                fmtMoney(tbeamRate),
+                fmtMoney(tbeamBeamsAmt),
+            ],
+            [
+                'T-Beam Hollow Infill Blocks (150mm)',
+                `${hb.tbeam.billedBlocks.toLocaleString()} pcs`,
+                fmtMoney(tblockRate),
+                fmtMoney(tbeamBlocksAmt),
+            ],
+            [
+                'Prestressed Flat Beams (Standard Rooms)',
+                `${hb.flat.invoiceBeamLength.toFixed(2)} m`,
+                fmtMoney(flatBeamRate),
+                fmtMoney(flatBeamsAmt),
+            ],
+            [
+                'Flat Beam Hollow Infill Blocks (120mm)',
+                `${hb.flat.billedBlocks.toLocaleString()} pcs`,
+                fmtMoney(flatBlockRate),
+                fmtMoney(flatBlocksAmt),
+            ]
+        );
+    } else {
+        const beamsSubtotal = (safeTotals.totalInvoiceBeamLength || 0) * BEAM_PRICE_PER_METER;
+        const blocksSubtotal = (safeTotals.totalBlocks || 0) * BLOCK_PRICE;
+        precastTotal = beamsSubtotal + blocksSubtotal;
+
+        tableRows.push(
+            [
+                isTBeam ? 'Prestressed T-Beams (m)' : 'Prestressed Flat Beams (m)',
+                `${(safeTotals.totalInvoiceBeamLength || 0).toFixed(2)} m`,
+                fmtMoney(BEAM_PRICE_PER_METER),
+                fmtMoney(beamsSubtotal),
+            ],
+            [
+                isTBeam ? 'T-Beam Hollow Blocks 150mm (pcs)' : 'Flat Beam Hollow Blocks 120mm (pcs)',
+                `${(safeTotals.totalBlocks || 0).toLocaleString()} pcs`,
+                fmtMoney(BLOCK_PRICE),
+                fmtMoney(blocksSubtotal),
+            ]
+        );
+    }
+
+    let extraMaterialsTotal = 0;
+    if (!beamsAndBlocksOnly) {
+        const cementQty = safeTotals.totalCementBags ?? safeTotals.cementBags ?? 0;
+        const sandQty = safeTotals.totalSandTonnes ?? safeTotals.sandTonnes ?? 0;
+        const ballastQty = safeTotals.totalBallastTonnes ?? safeTotals.ballastTonnes ?? 0;
+        const propsQty = safeTotals.timber?.totalProps ?? safeTotals.propsCount ?? 0;
+
+        const cementRate = pricingRates.cementRate ?? 800;
+        const sandRate = pricingRates.sandRate ?? 3000;
+        const ballastRate = pricingRates.ballastRate ?? 3200;
+        const brcRate = pricingRates.brcRate ?? 25000;
+        const propRate = pricingRates.propRate ?? 500;
+
+        const cementAmt = cementQty * cementRate;
+        const sandAmt = sandQty * sandRate;
+        const ballastAmt = ballastQty * ballastRate;
+        const brcAmt = brcRollsNeeded * brcRate;
+        const propsAmt = propsQty * propRate;
+        extraMaterialsTotal = cementAmt + sandAmt + ballastAmt + brcAmt + propsAmt;
+
+        if (cementQty > 0) {
+            tableRows.push(['Cement Bags (50kg)', `${cementQty} bags`, fmtMoney(cementRate), fmtMoney(cementAmt)]);
+        }
+        if (sandQty > 0) {
+            tableRows.push(['River Sand (Tonnes)', `${Number(sandQty).toFixed(1)} t`, fmtMoney(sandRate), fmtMoney(sandAmt)]);
+        }
+        if (ballastQty > 0) {
+            tableRows.push(['Ballast Aggregate (Tonnes)', `${Number(ballastQty).toFixed(1)} t`, fmtMoney(ballastRate), fmtMoney(ballastAmt)]);
+        }
+        if (brcRollsNeeded > 0) {
+            tableRows.push(['BRC Mesh Rolls (A142)', `${brcRollsNeeded} rolls`, fmtMoney(brcRate), fmtMoney(brcAmt)]);
+        }
+        if (propsQty > 0) {
+            tableRows.push(['Timber Support Props', `${propsQty} pcs`, fmtMoney(propRate), fmtMoney(propsAmt)]);
+        }
+    }
+
+    const grossTotal = precastTotal + extraMaterialsTotal;
 
     let discountAmount = 0;
     if (discountType === 'percent' && discountValue > 0) {
@@ -86,6 +228,19 @@ export const generateQuotePdf = (data: {
         discountAmount = discountValue;
     }
     const netGrandTotal = Math.max(0, grossTotal - discountAmount);
+
+    const beamsTonnage =
+        safeTotals.beamsTonnage !== undefined
+            ? safeTotals.beamsTonnage
+            : ((safeTotals.totalInvoiceBeamLength || 0) * 18) / 1000;
+    const blocksTonnage =
+        safeTotals.blocksTonnage !== undefined
+            ? safeTotals.blocksTonnage
+            : ((safeTotals.totalBlocks || 0) * 12) / 1000;
+    const approxTonnage =
+        safeTotals.totalTonnage !== undefined
+            ? safeTotals.totalTonnage
+            : beamsTonnage + blocksTonnage;
 
     const isPartner = partnerCompanyInfo?.isPartner || false;
 
@@ -106,114 +261,88 @@ export const generateQuotePdf = (data: {
         doc.setTextColor(100);
         if (partnerCompanyInfo.phone) doc.text(`Tel: ${partnerCompanyInfo.phone}`, 140, 18);
         if (partnerCompanyInfo.email) doc.text(`Email: ${partnerCompanyInfo.email}`, 140, 23);
-        doc.text(`Official Quotation`, 140, 28);
+        doc.text('Official Quotation', 140, 28);
     } else {
         addLogoToPdf(doc, primaryColor);
         doc.setFont('helvetica', 'bold');
-        doc.setFontSize(16);
+        doc.setFontSize(15);
         doc.setTextColor(primaryColor);
-        doc.text('OFFICIAL QUOTE', 75, 22);
+        doc.text('OFFICIAL QUOTE', 82, 18);
 
         doc.setFont('helvetica', 'normal');
-        doc.setFontSize(9);
+        doc.setFontSize(8.5);
         doc.setTextColor(100);
-        doc.text('Head Office: Ruiru, behind Rubis petrol station', 140, 22);
-        doc.text('Tel: +254 185 218 251', 140, 27);
-        doc.text('Email: info.silatechsolutions@gmail.com', 140, 32);
+        doc.text('Head Office: Ruiru, behind Rubis petrol station', 135, 16);
+        doc.text('Tel: +254 185 218 251', 135, 21);
+        doc.text('Email: info.silatechsolutions@gmail.com', 135, 26);
 
         doc.setFont('helvetica', 'italic');
         doc.setFontSize(8);
         doc.setTextColor(120);
-        doc.text('@si-latech, a better simpler and cost effective way to build.', 14, 38);
+        doc.text('@si-latech, a better simpler and cost effective way to build.', 14, 33);
     }
 
-    let currentY = 60;
+    doc.setDrawColor(220, 220, 220);
+    doc.line(14, 37, 196, 37);
+
+    let currentY = 45;
     const invoiceToX = 14;
-    const shipToX = 110;
-    
+    const shipToX = 112;
+
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(10);
+    doc.setFontSize(9.5);
     doc.setTextColor(primaryColor);
     doc.text('QUOTE TO', invoiceToX, currentY);
-    doc.text('SHIP / SITE TO', shipToX, currentY);
-    currentY += 6;
+    doc.text('SITE & SPECIFICATION', shipToX, currentY);
+    currentY += 5.5;
+
+    const systemLabel = isHybrid
+        ? 'Hybrid (T-Beams + Flat Beams)'
+        : isTBeam
+          ? 'Prestressed T-Beam System'
+          : 'Prestressed Flat Beam System';
 
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(9);
     doc.setTextColor(50);
     doc.text(`Client Name: ${clientInfo.clientName || 'N/A'}`, invoiceToX, currentY);
-    doc.text(`Site Name: ${clientInfo.projectName || 'N/A'}`, shipToX, currentY);
+    doc.text(`Site Location: ${clientInfo.projectLocation || 'N/A'}`, shipToX, currentY);
     currentY += 5;
     doc.text(`Project Name: ${clientInfo.projectName || 'N/A'}`, invoiceToX, currentY);
-    doc.text(`Address: ${clientInfo.projectLocation || 'N/A'}`, shipToX, currentY);
-    currentY += 5;
-    doc.text(`Location: ${clientInfo.projectLocation || 'N/A'}`, invoiceToX, currentY);
-    doc.text(`Contact Person: ${clientInfo.contactPerson || 'N/A'}`, shipToX, currentY);
+    doc.text(`System: ${systemLabel}`, shipToX, currentY);
     currentY += 5;
     doc.text(`Contact: ${clientInfo.clientContact || 'N/A'}`, invoiceToX, currentY);
-    
-    const metaY = currentY + 10;
-    doc.text(`Quote No.:`, 14, metaY);
-    doc.text(`Date:`, 14, metaY + 5);
-    
-    doc.setFont('helvetica', 'bold');
-    doc.text(`${invoiceNumber}`, 44, metaY);
-    doc.text(`${invoiceDate}`, 44, metaY + 5);
+    doc.text(`Total Slab Area: ${totalArea.toFixed(2)} m²`, shipToX, currentY);
+    currentY += 5;
+    doc.text(`Contact Person: ${clientInfo.contactPerson || 'N/A'}`, invoiceToX, currentY);
+    doc.text(`Quote No.: ${invoiceNumber}  |  Date: ${invoiceDate}`, shipToX, currentY);
 
-    const tableRows = [
-        [
-            isTBeam ? 'Total Invoiced T-Beams (m)' : 'Total Invoiced Beams (m)',
-            (safeTotals.totalInvoiceBeamLength || 0).toFixed(2),
-            BEAM_PRICE_PER_METER.toFixed(2),
-            beamsSubtotal.toFixed(2)
-        ],
-        [
-            isTBeam ? 'Total Blocks for T-Beams (pcs)' : 'Total Blocks (pcs)',
-            (safeTotals.totalBlocks || 0).toString(),
-            BLOCK_PRICE.toFixed(2),
-            blocksSubtotal.toFixed(2)
-        ]
-    ];
+    const tableStartY = currentY + 8;
+
+    const tableOpts = {
+        head: [['DESCRIPTION', 'QTY / MTRS', 'RATE (KES)', 'AMOUNT (KES)']],
+        body: tableRows,
+        startY: tableStartY,
+        theme: 'grid' as const,
+        headStyles: { fillColor: [9, 83, 136] as [number, number, number], textColor: 255, fontStyle: 'bold' as const },
+        styles: { fontSize: 9, cellPadding: 3.5, fontStyle: 'bold' as const, textColor: 30 },
+        columnStyles: {
+            0: { cellWidth: 88 },
+            1: { halign: 'right' as const, cellWidth: 30 },
+            2: { halign: 'right' as const, cellWidth: 30 },
+            3: { halign: 'right' as const, cellWidth: 34 },
+        },
+    };
 
     if (typeof (doc as any).autoTable === 'function') {
-        (doc as any).autoTable({
-            head: [['DESCRIPTION', 'QTY / MTRS', 'RATE (KSH)', 'AMOUNT (KSH)']],
-            body: tableRows,
-            startY: metaY + 15,
-            theme: 'grid',
-            headStyles: { fillColor: [9, 83, 136], textColor: 255, fontStyle: 'bold' },
-            styles: { fontSize: 9, fontStyle: 'bold' },
-            columnStyles: {
-                1: { halign: 'right' },
-                2: { halign: 'right' },
-                3: { halign: 'right' },
-            }
-        });
+        (doc as any).autoTable(tableOpts);
     } else if (typeof autoTable === 'function') {
-        autoTable(doc, {
-            head: [['DESCRIPTION', 'QTY / MTRS', 'RATE (KSH)', 'AMOUNT (KSH)']],
-            body: tableRows,
-            startY: metaY + 15,
-            theme: 'grid',
-            headStyles: { fillColor: [9, 83, 136], textColor: 255, fontStyle: 'bold' },
-            styles: { fontSize: 9, fontStyle: 'bold' },
-            columnStyles: {
-                1: { halign: 'right' },
-                2: { halign: 'right' },
-                3: { halign: 'right' },
-            }
-        });
+        autoTable(doc, tableOpts);
     }
 
-    let finalY = (doc as any).lastAutoTable?.finalY ?? (metaY + 45);
-    const totalsX = 145;
-    const totalsValueX = 200;
-    
-    finalY += 10;
-    doc.setFontSize(10);
-    doc.setFont('helvetica', 'bold');
-    doc.setTextColor('#D32F2F');
-    doc.text('NB: Transportation of all materials is to be paid for by the customer.', 14, finalY);
+    let finalY = (doc as any).lastAutoTable?.finalY ?? tableStartY + 40;
+    const totalsX = 148;
+    const totalsValueX = 196;
 
     if (discountAmount > 0) {
         finalY += 8;
@@ -221,82 +350,127 @@ export const generateQuotePdf = (data: {
         doc.setFont('helvetica', 'normal');
         doc.setTextColor(80);
         doc.text('Subtotal:', totalsX, finalY, { align: 'right' });
-        doc.text(`Ksh ${grossTotal.toLocaleString('en-US', { minimumFractionDigits: 2 })}`, totalsValueX, finalY, { align: 'right' });
+        doc.text(`KES ${fmtMoney(grossTotal)}`, totalsValueX, finalY, { align: 'right' });
 
-        finalY += 6;
+        finalY += 5.5;
         doc.setFont('helvetica', 'bold');
         doc.setTextColor(220, 38, 38);
-        const discountLabel = discountType === 'percent' ? `Bargain Discount (${discountValue}%):` : 'Bargain Discount:';
+        const discountLabel =
+            discountType === 'percent' ? `Bargain Discount (${discountValue}%):` : 'Bargain Discount:';
         doc.text(discountLabel, totalsX, finalY, { align: 'right' });
-        doc.text(`- Ksh ${discountAmount.toLocaleString('en-US', { minimumFractionDigits: 2 })}`, totalsValueX, finalY, { align: 'right' });
+        doc.text(`- KES ${fmtMoney(discountAmount)}`, totalsValueX, finalY, { align: 'right' });
     }
 
-    finalY += 10;
-    doc.setFontSize(10);
+    // Side-by-side Prominent Total Estimated Tonnage & Balance Due Boxes
+    finalY += 9;
+    // Left Box: Total Estimated Tonnage
+    doc.setFillColor(246, 245, 242);
+    doc.setDrawColor(216, 213, 205);
+    doc.roundedRect(14, finalY, 84, 19, 2, 2, 'FD');
     doc.setFont('helvetica', 'bold');
-    doc.setTextColor(50);
-    doc.setFillColor(240, 240, 240);
-    doc.roundedRect(totalsX - 60, finalY - 1, 85, 10, 3, 3, 'F');
-    doc.text('BALANCE DUE: ', totalsX, finalY + 5, { align: 'right' });
-    doc.text(`Ksh ${netGrandTotal.toLocaleString('en-US', { minimumFractionDigits: 2 })}`, totalsValueX, finalY + 5, { align: 'right' });
-
-    const beamWeight = (safeTotals.totalInvoiceBeamLength || 0) * 18;
-    const blockWeight = (safeTotals.totalBlocks || 0) * 12;
-    const approxTonnage = (beamWeight + blockWeight) / 1000;
+    doc.setFontSize(7.5);
+    doc.setTextColor(100, 106, 118);
+    doc.text('TOTAL ESTIMATED TONNAGE', 18, finalY + 5.5);
+    doc.setFontSize(12);
+    doc.setTextColor(darkInk);
+    doc.text(`${approxTonnage.toFixed(2)} Tonnes`, 18, finalY + 12);
     doc.setFont('helvetica', 'normal');
-    doc.setFontSize(9);
-    doc.setTextColor(100);
-    doc.text(`Approx. Weight: ~${approxTonnage.toFixed(2)} tonnes`, 14, finalY + 5);
+    doc.setFontSize(7.5);
+    doc.setTextColor(90, 96, 108);
+    doc.text(
+        `Beams: ${beamsTonnage.toFixed(2)} t   |   Blocks: ${blocksTonnage.toFixed(2)} t`,
+        18,
+        finalY + 16.8
+    );
 
-    let notesY = finalY + 20;
+    // Right Box: Balance Due
+    doc.setFillColor(9, 83, 136);
+    doc.roundedRect(104, finalY, 92, 19, 2, 2, 'F');
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(10);
+    doc.setFontSize(7.5);
+    doc.setTextColor(210, 230, 245);
+    doc.text(
+        beamsAndBlocksOnly ? 'BALANCE DUE (BEAMS & BLOCKS)' : 'ESTIMATED MATERIALS TOTAL',
+        192,
+        finalY + 6,
+        { align: 'right' }
+    );
+    doc.setFontSize(13);
+    doc.setTextColor(255, 255, 255);
+    doc.text(`KES ${fmtMoney(netGrandTotal)}`, 192, finalY + 14, { align: 'right' });
+
+    finalY += 26;
+    doc.setFontSize(9.5);
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor('#D32F2F');
+    doc.text('NB: Transportation of all materials is to be paid for by the customer.', 14, finalY);
+
+    let notesY = finalY + 9;
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(9.5);
     doc.setTextColor(primaryColor);
-    doc.text('NOTES', 14, notesY);
+    doc.text('NOTES & TERMS', 14, notesY);
     doc.setFont('helvetica', 'normal');
-    doc.setFontSize(9);
-    doc.setTextColor(50);
-    notesY += 6;
+    doc.setFontSize(8.5);
+    doc.setTextColor(55);
+    notesY += 5.5;
 
     const printNote = (text: string) => {
-      const lines = doc.splitTextToSize(text, 180);
-      doc.text(lines, 14, notesY);
-      notesY += (lines.length * 4.5) + 2;
+        const lines = doc.splitTextToSize(text, 182);
+        doc.text(lines, 14, notesY);
+        notesY += lines.length * 4.2 + 2;
     };
 
-    printNote(`1. BRC Mesh: Based on your calculations, you may require ${brcRollsNeeded} roll(s) of BRC mesh (48m x 2.4m). This is not included in the quote total.`);
-    printNote('2. Payment: All materials are to be paid to PROMAX KENYA LTD.');
-    printNote('3. Terms of Payment: A 50% deposit must be made by the client before materials are processed, and the remainder before materials are disbursed.');
+    if (beamsAndBlocksOnly) {
+        printNote(
+            `1. Scope: This quotation covers Precast Beams and Hollow Infill Blocks only. Cement, sand, ballast, timber props, and BRC mesh (est. ${brcRollsNeeded} roll(s) of 48m x 2.4m) are excluded.`
+        );
+    } else {
+        printNote(
+            '1. Scope: Estimated supply costs for cement, sand, ballast, BRC mesh, and support props have been included alongside Precast Beams & Blocks.'
+        );
+    }
+    printNote('2. Payment: All payments for beams and blocks are to be made to PROMAX KENYA LTD.');
+    printNote(
+        '3. Terms of Payment: A 50% deposit must be made by the client before materials are processed, and the remaining 50% balance before materials are dispatched.'
+    );
 
     if (customPaymentNotes) {
         printNote(`4. Payment Note: ${customPaymentNotes}`);
     }
 
-    printNote(`${customPaymentNotes ? '5' : '4'}. We provide a technician paid by the client.`);
-    notesY += 5;
+    printNote(`${customPaymentNotes ? '5' : '4'}. Installation Support: We provide a qualified technician paid by the client.`);
 
     if (isPartner) {
+        notesY += 2;
         doc.setFont('helvetica', 'bold');
         doc.setTextColor(primaryColor);
-        doc.text('Powered by SI-LATECH', 14, notesY + 3);
-        notesY += 8;
+        doc.text('Powered by SI-LATECH', 14, notesY + 2);
+        notesY += 7;
     }
 
     if (clientChangeRequestNotes) {
+        notesY += 2;
         doc.setFont('helvetica', 'bold');
         doc.setTextColor(primaryColor);
         doc.text('SPECIAL AGREEMENT / REVISION NOTES:', 14, notesY);
-        notesY += 5;
+        notesY += 4.5;
         doc.setFont('helvetica', 'normal');
         doc.setTextColor(50);
-        doc.text(clientChangeRequestNotes, 14, notesY);
+        const revLines = doc.splitTextToSize(clientChangeRequestNotes, 182);
+        doc.text(revLines, 14, notesY);
     }
 
     addPdfBackground(doc);
 
-    const pdfFileName = isPartner && partnerCompanyInfo?.name
-        ? `${partnerCompanyInfo.name.replace(/[^a-zA-Z0-9_-]/g, '_')}-Quote-${invoiceNumber}.pdf`
-        : `SI-LATECH-Quote-${invoiceNumber}.pdf`;
+    const safeProjectSlug = (clientInfo.projectName || invoiceNumber)
+        .replace(/[^a-zA-Z0-9_-]+/g, '-')
+        .replace(/^-+|-+$/g, '')
+        .slice(0, 40);
+    const pdfFileName =
+        isPartner && partnerCompanyInfo?.name
+            ? `${partnerCompanyInfo.name.replace(/[^a-zA-Z0-9_-]/g, '_')}-Quote-${safeProjectSlug}.pdf`
+            : `SI-LATECH-Quote-${safeProjectSlug}.pdf`;
 
     try {
         const blob = doc.output('blob');
@@ -338,19 +512,33 @@ export const generatePromaxPdf = (data: {
 }) => {
     const { clientInfo, totals, perRoomCalculations } = data;
     const doc = new jsPDF();
-    const primaryColor = '#0f172a'; // Slate-900
-    
+    const primaryColor = '#0f172a';
+
     addPdfBackground(doc);
     addLogoToPdf(doc, primaryColor);
     const reportDate = new Date().toLocaleDateString('en-GB');
     const reportNumber = `PROMAX-${String(Date.now()).slice(-6)}`;
-    const beamSysLabel = clientInfo.beamType === 'tbeam' ? 'T-Beam System (Heavy Duty)' : 'Flat Beam System';
-    
-    const beamAggregates = new Map<number, { count: number; rooms: string[] }>();
-    const roomBreakdownRows: any[] = [];
-    let grandTotalBeamsPcs = 0;
-    let grandTotalBeamMeters = 0;
-    let grandTotalBlocksPcs = 0;
+
+    const tbeamAggregates = new Map<number, { count: number; rooms: string[] }>();
+    const flatAggregates = new Map<number, { count: number; rooms: string[] }>();
+
+    interface RoomRowRecord {
+        roomName: string;
+        sys: 'tbeam' | 'flat';
+        spanText: string;
+        cutLenText: string;
+        beamQtyText: string;
+        totalLmText: string;
+        blocksText: string;
+    }
+
+    const roomRowsData: RoomRowRecord[] = [];
+    let tbeamTotalPcs = 0;
+    let tbeamTotalMeters = 0;
+    let tbeamRawBlocks = 0;
+    let flatTotalPcs = 0;
+    let flatTotalMeters = 0;
+    let flatRawBlocks = 0;
 
     (perRoomCalculations || []).forEach((p: any) => {
         const calcs = p.roomCalcs || p;
@@ -358,216 +546,430 @@ export const generatePromaxPdf = (data: {
         const roomName = roomObj.name || calcs.name || p.name || 'Room';
         const lengthM = roomObj.length || calcs.length || 0;
         const widthM = roomObj.width || calcs.width || 0;
-        const spanText = lengthM && widthM ? `${lengthM.toFixed(2)}m × ${widthM.toFixed(2)}m` : 'N/A';
-        
-        let roomBeamLen = calcs.individualBeamLength || (lengthM && widthM ? Math.min(lengthM, widthM) + 0.20 : 0);
-        let roomBeamQty = calcs.actualBeamCount || calcs.invoiceBeamCount || 0;
-        let roomBlocks = Math.ceil(calcs.totalBlocks || 0);
+        const spanText = lengthM && widthM ? `${lengthM.toFixed(2)}m x ${widthM.toFixed(2)}m` : 'N/A';
 
-        if (calcs.effectiveBeams && Array.isArray(calcs.effectiveBeams) && calcs.effectiveBeams.length > 0) {
+        const roomSys: 'tbeam' | 'flat' =
+            p.roomBeamType === 'tbeam' ||
+            roomObj.beamType === 'tbeam' ||
+            calcs.beamType === 'tbeam' ||
+            (!p.roomBeamType && !roomObj.beamType && !calcs.beamType && clientInfo.beamType === 'tbeam')
+                ? 'tbeam'
+                : 'flat';
+
+        const aggMap = roomSys === 'tbeam' ? tbeamAggregates : flatAggregates;
+        const multiplier = calcs.beamMultiplier || 1;
+
+        let roomBeamLen =
+            calcs.individualBeamLength || (lengthM && widthM ? Math.min(lengthM, widthM) + 0.2 : 0);
+        let roomBeamQty = calcs.actualBeamCount || calcs.invoiceBeamCount || 0;
+        let roomTotalLm = 0;
+        const roomBlocks = Math.ceil(calcs.totalBlocks || 0);
+
+        if (calcs.beamSchedule && Array.isArray(calcs.beamSchedule) && calcs.beamSchedule.length > 0) {
+            calcs.beamSchedule.forEach((b: any) => {
+                const len = b.beamLength || b.length || 0;
+                if (len > 0) {
+                    const roundedLen = Math.round(len * 100) / 100;
+                    const existing = aggMap.get(roundedLen) || { count: 0, rooms: [] };
+                    existing.count += 1;
+                    if (!existing.rooms.includes(roomName)) existing.rooms.push(roomName);
+                    aggMap.set(roundedLen, existing);
+                    roomTotalLm += roundedLen;
+                }
+            });
+            roomBeamQty = calcs.beamSchedule.length;
+        } else if (calcs.effectiveBeams && Array.isArray(calcs.effectiveBeams) && calcs.effectiveBeams.length > 0) {
+            let qtySum = 0;
             calcs.effectiveBeams.forEach((b: any) => {
-                const len = b.invoiceLength || b.length || 0;
+                const len = b.length || b.invoiceLength || 0;
                 const count = b.count || 0;
                 if (len > 0 && count > 0) {
                     const roundedLen = Math.round(len * 100) / 100;
-                    const existing = beamAggregates.get(roundedLen) || { count: 0, rooms: [] };
+                    const existing = aggMap.get(roundedLen) || { count: 0, rooms: [] };
                     existing.count += count;
                     if (!existing.rooms.includes(roomName)) existing.rooms.push(roomName);
-                    beamAggregates.set(roundedLen, existing);
-                    grandTotalBeamsPcs += count;
-                    grandTotalBeamMeters += (roundedLen * count);
+                    aggMap.set(roundedLen, existing);
+                    qtySum += count;
+                    roomTotalLm += roundedLen * count;
                 }
             });
+            if (qtySum > 0) roomBeamQty = qtySum;
         } else if (roomBeamLen > 0 && roomBeamQty > 0) {
             const roundedLen = Math.round(roomBeamLen * 100) / 100;
-            const existing = beamAggregates.get(roundedLen) || { count: 0, rooms: [] };
+            const existing = aggMap.get(roundedLen) || { count: 0, rooms: [] };
             existing.count += roomBeamQty;
             if (!existing.rooms.includes(roomName)) existing.rooms.push(roomName);
-            beamAggregates.set(roundedLen, existing);
-            grandTotalBeamsPcs += roomBeamQty;
-            grandTotalBeamMeters += (roundedLen * roomBeamQty);
+            aggMap.set(roundedLen, existing);
+            roomTotalLm = roundedLen * roomBeamQty;
         }
 
-        const roomTotalLm = roomBeamLen * roomBeamQty;
-        grandTotalBlocksPcs += roomBlocks;
+        if (roomSys === 'tbeam') {
+            tbeamTotalPcs += roomBeamQty;
+            tbeamTotalMeters += roomTotalLm;
+            tbeamRawBlocks += roomBlocks;
+        } else {
+            flatTotalPcs += roomBeamQty;
+            flatTotalMeters += roomTotalLm;
+            flatRawBlocks += roomBlocks;
+        }
 
-        roomBreakdownRows.push([
+        roomRowsData.push({
             roomName,
+            sys: roomSys,
             spanText,
-            roomBeamLen > 0 ? `${roomBeamLen.toFixed(2)} m` : 'N/A',
-            `${roomBeamQty} pcs`,
-            roomTotalLm > 0 ? `${roomTotalLm.toFixed(2)} m` : 'N/A',
-            `${roomBlocks} pcs`
-        ]);
+            cutLenText: roomBeamLen > 0 ? `${roomBeamLen.toFixed(2)} m` : 'N/A',
+            beamQtyText: multiplier > 1 ? `${roomBeamQty} pcs (${multiplier}x)` : `${roomBeamQty} pcs`,
+            totalLmText: roomTotalLm > 0 ? `${roomTotalLm.toFixed(2)} m` : 'N/A',
+            blocksText: `${roomBlocks} pcs`,
+        });
     });
 
-    doc.setFontSize(10);
+    const isHybrid = tbeamTotalPcs > 0 && flatTotalPcs > 0;
+    const isSingleTBeam = !isHybrid && (tbeamTotalPcs > 0 || clientInfo.beamType === 'tbeam');
+    const grandTotalBeamsPcs = tbeamTotalPcs + flatTotalPcs;
+    const grandTotalBeamMeters = tbeamTotalMeters + flatTotalMeters;
+    const grandRawBlocks = tbeamRawBlocks + flatRawBlocks;
+
+    const hb = totals?.hybridBreakdown;
+    const tbeamDeliveredBlocks =
+        isHybrid
+            ? Math.ceil(hb?.tbeam?.billedBlocks ?? calcBilledBlocks(tbeamRawBlocks))
+            : isSingleTBeam
+              ? Math.ceil(totals?.totalBlocks ?? calcBilledBlocks(grandRawBlocks))
+              : 0;
+    const flatDeliveredBlocks =
+        isHybrid
+            ? Math.ceil(hb?.flat?.billedBlocks ?? calcBilledBlocks(flatRawBlocks))
+            : !isSingleTBeam
+              ? Math.ceil(totals?.totalBlocks ?? calcBilledBlocks(grandRawBlocks))
+              : 0;
+
+    const tbeamReserveBlocks = Math.max(0, tbeamDeliveredBlocks - tbeamRawBlocks);
+    const flatReserveBlocks = Math.max(0, flatDeliveredBlocks - flatRawBlocks);
+    const totalBlocksCount = isHybrid
+        ? tbeamDeliveredBlocks + flatDeliveredBlocks
+        : Math.ceil(totals?.totalBlocks || calcBilledBlocks(grandRawBlocks) || 0);
+    const addedAllowanceBlocks = Math.max(0, totalBlocksCount - grandRawBlocks);
+
+    const beamSysLabel = isHybrid
+        ? 'Hybrid System (T-Beams + Flat Beams)'
+        : isSingleTBeam
+          ? 'T-Beam System (Heavy Duty)'
+          : 'Flat Beam System';
+
+    doc.setFontSize(9.5);
     doc.setTextColor(100);
     doc.text('PROMAX MANUFACTURING ORDER', 125, 14);
-    doc.setFontSize(14);
+    doc.setFontSize(13);
     doc.setFont('helvetica', 'bold');
     doc.setTextColor(primaryColor);
-    doc.text(`#${reportNumber}`, 125, 22);
+    doc.text(`#${reportNumber}`, 125, 21);
 
-    doc.setFontSize(10);
+    doc.setFontSize(9.5);
     doc.setFont('helvetica', 'bold');
     doc.setTextColor(primaryColor);
-    doc.text('PROJECT INFO:', 14, 48);
+    doc.text('PROJECT INFO:', 14, 42);
     doc.setFont('helvetica', 'normal');
+    doc.setFontSize(9);
     doc.setTextColor(50);
-    doc.text(`Project Name: ${clientInfo.projectName || 'N/A'}`, 14, 54);
-    doc.text(`Client Name: ${clientInfo.clientName || 'N/A'}`, 14, 59);
-    doc.text(`Site Location: ${clientInfo.projectLocation || 'N/A'}`, 14, 64);
-    doc.text(`Specification: ${beamSysLabel}`, 125, 54);
-    doc.text(`Order Date: ${reportDate}`, 125, 59);
+    doc.text(`Project Name: ${clientInfo.projectName || 'N/A'}`, 14, 48);
+    doc.text(`Client Name: ${clientInfo.clientName || 'N/A'}`, 14, 53);
+    doc.text(`Site Location: ${clientInfo.projectLocation || 'N/A'}`, 14, 58);
+    doc.text(`Specification: ${beamSysLabel}`, 118, 48);
+    doc.text(`Order Date: ${reportDate}`, 118, 53);
 
     // --- SECTION 1: FACTORY BEAM CUTTING & CASTING SCHEDULE ---
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(11);
+    doc.setFontSize(10.5);
     doc.setTextColor(primaryColor);
-    doc.text('SECTION 1: FACTORY BEAM CUTTING & CASTING SCHEDULE (AGGREGATED)', 14, 73);
+    doc.text('SECTION 1: FACTORY BEAM CUTTING & CASTING SCHEDULE (AGGREGATED)', 14, 67);
 
-    const factoryBeamColumn = ['ITEM DESCRIPTION', 'SPECIFICATION / CUT LENGTH', 'QTY REQUIRED', 'TOTAL LINEAR METERS'];
+    const factoryBeamColumn = ['ITEM DESCRIPTION', 'CUT LENGTH', 'QTY REQUIRED', 'TOTAL LINEAR METERS'];
     const factoryBeamRows: any[] = [];
 
-    const sortedLengths = Array.from(beamAggregates.keys()).sort((a, b) => b - a);
-    const itemLabel = clientInfo.beamType === 'tbeam' ? 'Prestressed T-Beam (Heavy Duty)' : 'Prestressed Flat Beam';
+    const appendAggRows = (
+        map: Map<number, { count: number; rooms: string[] }>,
+        label: string
+    ) => {
+        const sorted = Array.from(map.keys()).sort((a, b) => b - a);
+        sorted.forEach((len) => {
+            const item = map.get(len);
+            if (!item) return;
+            factoryBeamRows.push([
+                label,
+                `${len.toFixed(2)} m`,
+                `${item.count} pcs`,
+                `${(len * item.count).toFixed(2)} m`,
+            ]);
+        });
+    };
 
-    sortedLengths.forEach(len => {
-        const item = beamAggregates.get(len);
-        if (!item) return;
-        const totalLm = len * item.count;
+    if (isHybrid) {
+        appendAggRows(tbeamAggregates, 'Prestressed T-Beam (Heavy Duty)');
         factoryBeamRows.push([
-            itemLabel,
-            `${len.toFixed(2)} meters`,
-            `${item.count} pcs`,
-            `${totalLm.toFixed(2)} m`
+            { content: 'SUBTOTAL: PRESTRESSED T-BEAMS', styles: { fontStyle: 'bold', fillColor: [238, 245, 250] } },
+            { content: '—', styles: { fontStyle: 'bold', halign: 'center', fillColor: [238, 245, 250] } },
+            { content: `${tbeamTotalPcs} pcs`, styles: { fontStyle: 'bold', halign: 'center', fillColor: [238, 245, 250] } },
+            { content: `${tbeamTotalMeters.toFixed(2)} m`, styles: { fontStyle: 'bold', halign: 'right', fillColor: [238, 245, 250] } },
         ]);
-    });
+        appendAggRows(flatAggregates, 'Prestressed Flat Beam');
+        factoryBeamRows.push([
+            { content: 'SUBTOTAL: PRESTRESSED FLAT BEAMS', styles: { fontStyle: 'bold', fillColor: [246, 245, 242] } },
+            { content: '—', styles: { fontStyle: 'bold', halign: 'center', fillColor: [246, 245, 242] } },
+            { content: `${flatTotalPcs} pcs`, styles: { fontStyle: 'bold', halign: 'center', fillColor: [246, 245, 242] } },
+            { content: `${flatTotalMeters.toFixed(2)} m`, styles: { fontStyle: 'bold', halign: 'right', fillColor: [246, 245, 242] } },
+        ]);
+    } else if (isSingleTBeam) {
+        appendAggRows(tbeamAggregates, 'Prestressed T-Beam (Heavy Duty)');
+    } else {
+        appendAggRows(flatAggregates, 'Prestressed Flat Beam');
+    }
 
     factoryBeamRows.push([
-        { content: 'TOTAL FACTORY BEAM REQUIREMENT', styles: { fontStyle: 'bold' } },
-        { content: 'All Cut Sizes Combined', styles: { fontStyle: 'bold' } },
-        { content: `${grandTotalBeamsPcs} pcs`, styles: { fontStyle: 'bold', halign: 'center' } },
-        { content: `${grandTotalBeamMeters.toFixed(2)} m`, styles: { fontStyle: 'bold', halign: 'right' } }
+        { content: 'GRAND TOTAL FACTORY BEAMS', styles: { fontStyle: 'bold', fillColor: [226, 232, 240] } },
+        { content: 'All Cut Sizes Combined', styles: { fontStyle: 'bold', halign: 'center', fillColor: [226, 232, 240] } },
+        { content: `${grandTotalBeamsPcs} pcs`, styles: { fontStyle: 'bold', halign: 'center', fillColor: [226, 232, 240] } },
+        { content: `${grandTotalBeamMeters.toFixed(2)} m`, styles: { fontStyle: 'bold', halign: 'right', fillColor: [226, 232, 240] } },
     ]);
 
     autoTable(doc, {
         head: [factoryBeamColumn],
         body: factoryBeamRows,
-        startY: 77,
+        startY: 71,
         theme: 'grid',
         headStyles: { fillColor: primaryColor, textColor: 255, fontStyle: 'bold' },
-        styles: { fontSize: 9 },
+        styles: { fontSize: 8.5, cellPadding: 2.5 },
         columnStyles: {
             1: { halign: 'center' },
             2: { halign: 'center' },
             3: { halign: 'right' },
-        }
+        },
     });
 
-    let currentY = (doc as any).lastAutoTable.finalY + 10;
+    let currentY = (doc as any).lastAutoTable.finalY + 9;
+    if (currentY > 235) {
+        doc.addPage();
+        currentY = 18;
+    }
 
     // --- SECTION 2: ROOM-BY-ROOM ALLOCATION BREAKDOWN ---
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(11);
+    doc.setFontSize(10.5);
     doc.setTextColor(primaryColor);
     doc.text('SECTION 2: ROOM-BY-ROOM BEAM & BLOCK ALLOCATION BREAKDOWN', 14, currentY);
 
-    const roomColumn = ['ROOM / SLAB AREA', 'ROOM SPAN', 'BEAM CUT LENGTH', 'BEAM QTY', 'TOTAL BEAM LM', 'HOLLOW BLOCKS'];
-    const totalBlocksCount = Math.ceil(totals?.totalBlocks || calcBilledBlocks(grandTotalBlocksPcs) || 0);
-    const addedAllowanceBlocks = Math.max(0, totalBlocksCount - grandTotalBlocksPcs);
+    const roomColumn = isHybrid
+        ? ['ROOM / SLAB AREA', 'SYSTEM', 'SPAN', 'CUT LEN', 'BEAM QTY', 'TOTAL LM', 'BLOCKS']
+        : ['ROOM / SLAB AREA', 'ROOM SPAN', 'BEAM CUT LENGTH', 'BEAM QTY', 'TOTAL BEAM LM', 'HOLLOW BLOCKS'];
 
-    if (addedAllowanceBlocks > 0) {
+    const roomBreakdownRows: any[] = roomRowsData.map((r) =>
+        isHybrid
+            ? [r.roomName, r.sys === 'tbeam' ? 'T-Beam' : 'Flat', r.spanText, r.cutLenText, r.beamQtyText, r.totalLmText, r.blocksText]
+            : [r.roomName, r.spanText, r.cutLenText, r.beamQtyText, r.totalLmText, r.blocksText]
+    );
+
+    if (isHybrid) {
+        if (tbeamReserveBlocks > 0) {
+            roomBreakdownRows.push([
+                'Breakage & Handling Reserve (150mm T-Beam Blocks)',
+                'T-Beam',
+                '—',
+                '—',
+                '—',
+                '—',
+                `+${tbeamReserveBlocks} pcs`,
+            ]);
+        }
+        if (flatReserveBlocks > 0) {
+            roomBreakdownRows.push([
+                'Breakage & Handling Reserve (120mm Flat Blocks)',
+                'Flat',
+                '—',
+                '—',
+                '—',
+                '—',
+                `+${flatReserveBlocks} pcs`,
+            ]);
+        }
         roomBreakdownRows.push([
-            'Site Breakage & Handling Allowance (Delivered Reserve)',
-            '—',
-            '—',
-            '—',
-            '—',
-            `+${addedAllowanceBlocks} pcs`
+            { content: 'TOTAL TO LOAD & DELIVER ON TRUCK', styles: { fontStyle: 'bold' } },
+            { content: 'Hybrid', styles: { fontStyle: 'bold', halign: 'center' } },
+            { content: 'All Zones', styles: { fontStyle: 'bold', halign: 'center' } },
+            { content: '—', styles: { halign: 'center' } },
+            { content: `${grandTotalBeamsPcs} pcs`, styles: { fontStyle: 'bold', halign: 'center' } },
+            { content: `${grandTotalBeamMeters.toFixed(2)} m`, styles: { fontStyle: 'bold', halign: 'right' } },
+            { content: `${totalBlocksCount.toLocaleString()} pcs`, styles: { fontStyle: 'bold', halign: 'right' } },
+        ]);
+    } else {
+        if (addedAllowanceBlocks > 0) {
+            roomBreakdownRows.push([
+                'Site Breakage & Handling Allowance (Delivered Reserve)',
+                '—',
+                '—',
+                '—',
+                '—',
+                `+${addedAllowanceBlocks} pcs`,
+            ]);
+        }
+        roomBreakdownRows.push([
+            { content: 'TOTAL TO LOAD & DELIVER ON TRUCK', styles: { fontStyle: 'bold' } },
+            { content: 'Full Delivered Count', styles: { fontStyle: 'bold' } },
+            { content: '—', styles: { halign: 'center' } },
+            { content: `${grandTotalBeamsPcs} pcs`, styles: { fontStyle: 'bold', halign: 'center' } },
+            { content: `${grandTotalBeamMeters.toFixed(2)} m`, styles: { fontStyle: 'bold', halign: 'right' } },
+            { content: `${totalBlocksCount.toLocaleString()} pcs`, styles: { fontStyle: 'bold', halign: 'right' } },
         ]);
     }
-
-    roomBreakdownRows.push([
-        { content: 'TOTAL BLOCKS TO LOAD & DELIVER ON TRUCK', styles: { fontStyle: 'bold' } },
-        { content: 'Full Delivered Count', styles: { fontStyle: 'bold' } },
-        { content: '—', styles: { halign: 'center' } },
-        { content: `${grandTotalBeamsPcs} pcs`, styles: { fontStyle: 'bold', halign: 'center' } },
-        { content: `${grandTotalBeamMeters.toFixed(2)} m`, styles: { fontStyle: 'bold', halign: 'right' } },
-        { content: `${totalBlocksCount} pcs`, styles: { fontStyle: 'bold', halign: 'right' } }
-    ]);
 
     autoTable(doc, {
         head: [roomColumn],
         body: roomBreakdownRows,
-        startY: currentY + 5,
+        startY: currentY + 4,
         theme: 'grid',
         headStyles: { fillColor: [30, 41, 59], textColor: 255, fontStyle: 'bold' },
-        styles: { fontSize: 8.5 },
-        columnStyles: {
-            1: { halign: 'center' },
-            2: { halign: 'center' },
-            3: { halign: 'center' },
-            4: { halign: 'right' },
-            5: { halign: 'right' },
-        }
+        styles: { fontSize: 8, cellPadding: 2.2 },
+        columnStyles: isHybrid
+            ? {
+                  1: { halign: 'center' },
+                  2: { halign: 'center' },
+                  3: { halign: 'center' },
+                  4: { halign: 'center' },
+                  5: { halign: 'right' },
+                  6: { halign: 'right' },
+              }
+            : {
+                  1: { halign: 'center' },
+                  2: { halign: 'center' },
+                  3: { halign: 'center' },
+                  4: { halign: 'right' },
+                  5: { halign: 'right' },
+              },
     });
 
     currentY = (doc as any).lastAutoTable.finalY + 10;
+    // Prevent orphaned Section 3 heading at bottom of page
+    if (currentY > 220) {
+        doc.addPage();
+        currentY = 18;
+    }
 
-    // --- SECTION 3: INFILL BLOCK & MATERIAL SUMMARY ---
+    // --- SECTION 3: INFILL BLOCK & LOAD WEIGHT SUMMARY ---
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(11);
+    doc.setFontSize(10.5);
     doc.setTextColor(primaryColor);
-    doc.text('SECTION 3: INFILL BLOCK & MATERIAL SUMMARY', 14, currentY);
+    doc.text('SECTION 3: INFILL BLOCK & FACTORY LOAD SUMMARY', 14, currentY);
 
     const blockColumn = ['MATERIAL DESCRIPTION', 'SPECIFICATION', 'TOTAL QTY REQUIRED', 'UNIT'];
+    const blockRows: any[] = [];
 
-    const blockRows = [
-        [
-            'Concrete Hollow Blocks (4x8x16)',
-            addedAllowanceBlocks > 0 
-                ? `Standard Structural Infill Block (includes +${addedAllowanceBlocks} pcs breakage & site handling reserve)`
+    if (isHybrid) {
+        blockRows.push(
+            [
+                'T-Beam Hollow Blocks (150mm)',
+                `For T-Beam zones (${tbeamRawBlocks.toLocaleString()} net + ${tbeamReserveBlocks} breakage reserve)`,
+                tbeamDeliveredBlocks.toLocaleString(),
+                'pcs',
+            ],
+            [
+                'Flat Beam Hollow Blocks (120mm)',
+                `For Flat Beam zones (${flatRawBlocks.toLocaleString()} net + ${flatReserveBlocks} breakage reserve)`,
+                flatDeliveredBlocks.toLocaleString(),
+                'pcs',
+            ],
+            [
+                { content: 'TOTAL HOLLOW BLOCKS TO DISPATCH', styles: { fontStyle: 'bold' } },
+                { content: 'Combined 150mm + 120mm Delivered Count', styles: { fontStyle: 'bold' } },
+                { content: totalBlocksCount.toLocaleString(), styles: { fontStyle: 'bold', halign: 'center' } },
+                { content: 'pcs', styles: { fontStyle: 'bold', halign: 'center' } },
+            ]
+        );
+    } else {
+        const blockSpecTitle = isSingleTBeam
+            ? 'T-Beam Hollow Blocks (150mm)'
+            : 'Flat Beam Hollow Blocks (120mm)';
+        blockRows.push([
+            blockSpecTitle,
+            addedAllowanceBlocks > 0
+                ? `Structural Infill Block (${grandRawBlocks.toLocaleString()} net + ${addedAllowanceBlocks} breakage & handling reserve)`
                 : 'Standard Structural Precast Infill Block',
             totalBlocksCount.toLocaleString(),
-            'pcs'
-        ]
-    ];
+            'pcs',
+        ]);
+    }
 
     autoTable(doc, {
         head: [blockColumn],
         body: blockRows,
-        startY: currentY + 5,
+        startY: currentY + 4,
         theme: 'grid',
         headStyles: { fillColor: [51, 65, 85], textColor: 255, fontStyle: 'bold' },
-        styles: { fontSize: 9 },
+        styles: { fontSize: 8.5, cellPadding: 2.5 },
         columnStyles: {
             2: { halign: 'center', fontStyle: 'bold' },
             3: { halign: 'center' },
-        }
+        },
     });
 
-    let finalY = (doc as any).lastAutoTable.finalY + 10;
+    const actualBeamsTonnes = (grandTotalBeamMeters * 18) / 1000;
+    const deliveredBlocksTonnes = (totalBlocksCount * 12) / 1000;
+    const actualLoadTonnes = actualBeamsTonnes + deliveredBlocksTonnes;
+
+    let finalY = (doc as any).lastAutoTable.finalY + 8;
+    if (finalY > 245) {
+        doc.addPage();
+        finalY = 18;
+    }
+
+    // Actual Factory Truck Load Box
+    doc.setFillColor(246, 245, 242);
+    doc.setDrawColor(203, 213, 225);
+    doc.roundedRect(14, finalY, 182, 13, 2, 2, 'FD');
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(10);
+    doc.setFontSize(9);
+    doc.setTextColor(primaryColor);
+    doc.text(
+        `ACTUAL FACTORY LOAD WEIGHT: ~${actualLoadTonnes.toFixed(2)} Tonnes`,
+        18,
+        finalY + 5.5
+    );
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8);
+    doc.setTextColor(70);
+    doc.text(
+        `Actual Cast Beams (${grandTotalBeamMeters.toFixed(2)}m @ 18 kg/m): ${actualBeamsTonnes.toFixed(2)} t   |   Delivered Blocks (${totalBlocksCount.toLocaleString()} pcs @ 12 kg/pc): ${deliveredBlocksTonnes.toFixed(2)} t`,
+        18,
+        finalY + 10.5
+    );
+
+    finalY += 20;
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(9.5);
     doc.setTextColor(primaryColor);
     doc.text('PRODUCTION & DISPATCH AUTHORIZATION NOTES:', 14, finalY);
-    finalY += 6;
+    finalY += 5.5;
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(8.5);
     doc.setTextColor(60);
-    doc.text('• Manufactured with 50N/mm² high-strength concrete & high-tensile steel wire strands according to SI-LATECH engineering standards.', 14, finalY);
-    finalY += 5;
-    doc.text('• Verify beam clear spans on site before loading dispatch trucks.', 14, finalY);
-    finalY += 5;
-    doc.text('• Dispatch trucks must be loaded per room allocation breakdown for ease of site offloading.', 14, finalY);
-    finalY += 5;
+    doc.text('• Manufactured with 50N/mm² high-strength concrete & high-tensile steel wire strands to SI-LATECH standards.', 14, finalY);
+    finalY += 4.8;
+    doc.text('• Verify clear spans and beam type (T-Beam vs Flat Beam) per zone before dispatch loading.', 14, finalY);
+    finalY += 4.8;
+    doc.text('• Load dispatch trucks grouped by system and room allocation for straightforward site offloading.', 14, finalY);
+    finalY += 5.2;
     doc.setFont('helvetica', 'bold');
     doc.setTextColor(180, 20, 20);
-    doc.text(`• CRITICAL DISPATCH INSTRUCTION: All added blocks (+${addedAllowanceBlocks} pcs site handling/breakage reserve) MUST be loaded onto the dispatch truck and delivered to the client site. Total delivery count: ${totalBlocksCount.toLocaleString()} blocks.`, 14, finalY, { maxWidth: 180 });
+    doc.text(
+        `• CRITICAL DISPATCH INSTRUCTION: All breakage reserve blocks (+${addedAllowanceBlocks} pcs) MUST be loaded onto the truck and delivered to site. Total delivery count: ${totalBlocksCount.toLocaleString()} blocks.`,
+        14,
+        finalY,
+        { maxWidth: 182 }
+    );
 
-    doc.save(`PROMAX-Order-${reportNumber}.pdf`);
+    const safeSlug = (clientInfo.projectName || reportNumber)
+        .replace(/[^a-zA-Z0-9_-]+/g, '-')
+        .replace(/^-+|-+$/g, '')
+        .slice(0, 40);
+    doc.save(`PROMAX-Order-${safeSlug}.pdf`);
     return true;
 };
 
@@ -681,10 +1083,16 @@ export const generateMaterialSchedulePdf = (data: {
     const tableColumn = ['ROOM / AREA', 'SPAN (M)', 'BEAMS (INVOICE)', 'ACTUAL BEAMS', 'BLOCKS (PCS)'];
     const tableRows: any[] = [];
 
-    const isTBeam = settings.beamType === 'tbeam';
-    const activeBeamPrice = isTBeam ? (settings.beamTbeamRate || 1200) : (settings.beamFlatRate || 545);
     rooms.forEach((r: any) => {
-        const roomCalcs = calcRoomBlocksAndBeams(r.length, r.width, settings, activeBeamPrice, r.name, true, r.trapezium);
+        const roomBeamType = r.beamType || settings.beamType || 'flat';
+        const roomSettings = {
+            ...settings,
+            beamType: roomBeamType,
+            singleBeamsOnly: Boolean(r.singleBeamOnly || settings.singleBeamsOnly || settings.forceSingleBeams),
+            noDoubleOnBalconies: settings.noDoubleOnBalconies !== false,
+        };
+        const activeBeamPrice = roomBeamType === 'tbeam' ? (settings.beamTbeamRate || 1200) : (settings.beamFlatRate || 520);
+        const roomCalcs = calcRoomBlocksAndBeams(r.length, r.width, roomSettings, activeBeamPrice, r.name, true, r.trapezium);
         const spanText = r.trapezium
             ? `${r.trapezium.startSpan}m → ${r.trapezium.endSpan}m (run ${r.trapezium.runLength}m)`
             : `${r.length} x ${r.width}`;

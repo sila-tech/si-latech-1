@@ -6,7 +6,6 @@ import { Toaster } from '@/components/ui/toaster';
 import { CalculatorProvider } from '@/context/calculator-context';
 import { FirebaseClientProvider } from '@/firebase/client-provider';
 import { WhatsAppButton } from '@/components/whatsapp-button';
-import { SilaAssistant } from '@/components/silacalc/sila-assistant';
 import { PwaRegister } from '@/components/pwa-register';
 
 export const viewport: Viewport = {
@@ -129,7 +128,7 @@ export default function RootLayout({
           crossOrigin="anonymous"
         />
         <link
-          href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&family=Source+Code+Pro:wght@400;500&display=swap"
+          href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
           rel="stylesheet"
         />
         <script
@@ -156,7 +155,6 @@ export default function RootLayout({
             {children}
             <PwaRegister />
             <WhatsAppButton />
-            <SilaAssistant />
             <Toaster />
           </CalculatorProvider>
         </FirebaseClientProvider>

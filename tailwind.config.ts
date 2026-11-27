@@ -10,9 +10,10 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        body: ['Inter', 'sans-serif'],
-        headline: ['Inter', 'sans-serif'],
-        code: ['Source Code Pro', 'monospace'],
+        sans: ['"Plus Jakarta Sans"', 'system-ui', '-apple-system', 'sans-serif'],
+        body: ['"Plus Jakarta Sans"', 'system-ui', '-apple-system', 'sans-serif'],
+        headline: ['"Plus Jakarta Sans"', 'system-ui', '-apple-system', 'sans-serif'],
+        code: ['"DM Mono"', 'monospace'],
       },
       colors: {
         background: 'hsl(var(--background))',

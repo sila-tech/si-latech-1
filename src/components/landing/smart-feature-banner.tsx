@@ -2,32 +2,78 @@
 
 import React from 'react';
 import Image from 'next/image';
+import Link from 'next/link';
+import { ArrowRight } from 'lucide-react';
+
+const FIELD_INSTALLATIONS = [
+  {
+    src: '/hero-tbeams/tbeam-hero-1.webp',
+    title: 'Multi-Bay T-Beam Deck',
+    location: 'Kiambu County',
+    position: 'object-center',
+  },
+  {
+    src: '/beam-block-finished.jpg',
+    title: 'Commercial Apartment Floor',
+    location: 'Nairobi Metro',
+    position: 'object-bottom',
+  },
+  {
+    src: '/beam-block-real.jpg',
+    title: 'Residential Slab Assembly',
+    location: 'Ruiru, Kenya',
+    position: 'object-bottom',
+  },
+];
 
 export function SmartFeatureBanner() {
   return (
-    <section className="relative w-full min-h-[75vh] flex items-end overflow-hidden bg-black py-16 px-6 sm:px-12 lg:px-16">
-      {/* Full-Width Visual Background Image */}
-      <div className="absolute inset-0 z-0">
-        <Image
-          src="/hero-tbeams/tbeam-hero-4.webp"
-          alt="Architectural Precast Concrete Structural Slab Grid"
-          fill
-          sizes="100vw"
-          className="object-cover object-center scale-102"
-        />
-        {/* Subtle dark gradient to anchor the statement */}
-        <div className="absolute inset-0 bg-gradient-to-tr from-black/90 via-black/40 to-transparent" />
-        <div className="absolute inset-0 bg-gradient-to-t from-black via-transparent to-black/30" />
-      </div>
+    <section className="w-full bg-white py-20 sm:py-24 border-t border-[#E4E2DC]">
+      <div className="max-w-7xl mx-auto px-5 sm:px-8 space-y-10">
+        {/* Header */}
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+          <div className="space-y-2">
+            <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-[#095388]">
+              On Site Across Kenya
+            </p>
+            <h2 className="text-2xl sm:text-3xl font-semibold tracking-[-0.02em] text-[#141619]">
+              Recent Field Installations
+            </h2>
+          </div>
 
-      {/* Single Bold 2-Line Uppercase Statement Anchored to Bottom-Left Corner */}
-      <div className="relative z-10 max-w-4xl space-y-2">
-        <h2 className="text-3xl sm:text-5xl md:text-6xl font-black uppercase tracking-tight text-white leading-tight">
-          THE FUTURE OF KENYAN CONSTRUCTION.
-        </h2>
-        <p className="text-xl sm:text-3xl md:text-4xl font-black uppercase tracking-tight text-amber-400 leading-tight">
-          CAST WITH MILLIMETER PRECISION. DELIVERED NATIONWIDE.
-        </p>
+          <Link
+            href="/portfolio"
+            className="inline-flex items-center gap-2 text-[13.5px] font-medium text-[#141619] hover:text-[#095388] transition-colors"
+          >
+            <span>Browse Project Portfolio</span>
+            <ArrowRight className="h-4 w-4" strokeWidth={1.75} />
+          </Link>
+        </div>
+
+        {/* 3-Column Authentic Site Gallery */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 lg:gap-8">
+          {FIELD_INSTALLATIONS.map((site, idx) => (
+            <figure key={idx} className="space-y-3 group">
+              <div className="relative aspect-[4/3] w-full overflow-hidden rounded-[4px] border border-[#E4E2DC] bg-[#ECEAE4]">
+                <Image
+                  src={site.src}
+                  alt={`${site.title} in ${site.location}`}
+                  fill
+                  sizes="(max-width: 768px) 100vw, 33vw"
+                  className={`object-cover ${site.position} transition-transform duration-700 ease-out group-hover:scale-[1.03]`}
+                />
+              </div>
+              <figcaption className="flex items-baseline justify-between gap-2">
+                <span className="text-[14px] font-semibold text-[#141619]">
+                  {site.title}
+                </span>
+                <span className="text-xs text-[#6E7480]">
+                  {site.location}
+                </span>
+              </figcaption>
+            </figure>
+          ))}
+        </div>
       </div>
     </section>
   );

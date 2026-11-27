@@ -1,8 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import Image from 'next/image';
-import { User, Phone, MapPin, Layers, Send, CheckCircle2 } from 'lucide-react';
+import { Phone, MapPin, Mail, Clock, CheckCircle2, ArrowRight } from 'lucide-react';
 
 const HOTLINE_WHATSAPP = '254185218251';
 
@@ -17,13 +16,13 @@ export function InspectionLeadSection() {
     e.preventDefault();
     if (!name.trim() || !phone.trim()) return;
 
-    // Compose prefilled WhatsApp message
-    const msg = `*NEW SITE INSPECTION & SLAB DESIGN INQUIRY*\n\n` +
-      `👤 *Client Name:* ${name.trim()}\n` +
-      `📞 *Phone Number:* ${phone.trim()}\n` +
-      `📍 *Site Location:* ${location.trim() || 'Kenya'}\n` +
-      `🏗️ *Required System:* ${product}\n\n` +
-      `Please schedule an engineer inspection and provide a structural slab estimate.`;
+    const msg =
+      `NEW SITE INSPECTION & QUOTATION REQUEST\n\n` +
+      `Client Name: ${name.trim()}\n` +
+      `Phone Number: ${phone.trim()}\n` +
+      `Site Location: ${location.trim() || 'Kenya'}\n` +
+      `System Required: ${product}\n\n` +
+      `Please schedule an engineer site inspection and prepare a slab quotation.`;
 
     const waUrl = `https://wa.me/${HOTLINE_WHATSAPP}?text=${encodeURIComponent(msg)}`;
     window.open(waUrl, '_blank');
@@ -31,122 +30,164 @@ export function InspectionLeadSection() {
   };
 
   return (
-    <section 
-      id="inspection" 
-      className="relative w-full min-h-[calc(100vh-60px)] flex items-center justify-center overflow-hidden bg-[#05070a] py-20 px-4 sm:px-6 scroll-mt-[60px]"
+    <section
+      id="inspection"
+      className="w-full bg-[#F6F5F2] py-20 sm:py-24 lg:py-28 border-t border-[#E4E2DC] scroll-mt-[76px]"
     >
-      {/* Full-Viewport Dark Atmospheric Background */}
-      <div className="absolute inset-0 z-0">
-        <Image
-          src="/hero-tbeams/tbeam-hero-1.webp"
-          alt="SI-LATECH Site Engineering Inspection"
-          fill
-          sizes="100vw"
-          className="object-cover object-center opacity-25 filter blur-xs scale-105"
-        />
-        <div className="absolute inset-0 bg-gradient-to-b from-[#05070a] via-[#05070a]/90 to-[#05070a]" />
-      </div>
-
-      <div className="relative z-10 max-w-xl mx-auto w-full text-center space-y-8">
-        
-        {/* Centered Bold Uppercase Heading + 1-Sentence Invitation */}
-        <div className="space-y-3">
-          <h2 className="text-3xl sm:text-5xl font-black uppercase tracking-tight text-white leading-tight">
-            REQUEST SITE INSPECTION &amp; SLAB DESIGN
-          </h2>
-          <p className="text-sm sm:text-base font-medium text-slate-300 max-w-md mx-auto leading-relaxed">
-            Our certified structural engineers provide on-site measurements and custom manufacturing schedules within 24 hours.
-          </p>
-        </div>
-
-        {/* Centered Vertical Stack of Compact Pill-Shaped Inputs (max-w-[360px]) */}
-        <form onSubmit={handleSubmit} className="max-w-[360px] mx-auto space-y-3.5">
-          
-          {/* Name Input */}
-          <div className="relative">
-            <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-600">
-              <User size={16} />
+      <div className="max-w-7xl mx-auto px-5 sm:px-8">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-start">
+          {/* Left Column: Direct Engineering Desk Info */}
+          <div className="lg:col-span-5 space-y-8">
+            <div className="space-y-3">
+              <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-[#095388]">
+                Site Inspection &amp; Quotation
+              </p>
+              <h2 className="text-3xl sm:text-4xl font-semibold tracking-[-0.02em] text-[#141619] leading-tight">
+                Request a Site Measurement or Structural Quote
+              </h2>
+              <p className="text-[14.5px] text-[#4B5262] leading-relaxed">
+                Share your location and project scope. Our technical team reviews drawings, conducts on-site measurements, and prepares an itemized supply schedule.
+              </p>
             </div>
-            <input
-              type="text"
-              required
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="Your Full Name"
-              className="w-full h-10 pl-10 pr-4 rounded-full bg-white/85 text-black placeholder:text-slate-500 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-amber-500 focus:bg-white transition-all shadow-inner"
-            />
+
+            <div className="space-y-4 pt-2 border-t border-[#E4E2DC]">
+              <a
+                href="tel:+254185218251"
+                className="flex items-start gap-3.5 text-[13.5px] text-[#141619] hover:text-[#095388] transition-colors"
+              >
+                <Phone className="h-4 w-4 text-[#095388] shrink-0 mt-0.5" strokeWidth={1.75} />
+                <div>
+                  <span className="block font-semibold tabular-nums">0185 218 251</span>
+                  <span className="text-xs text-[#6E7480]">Direct Sales &amp; Technical Desk</span>
+                </div>
+              </a>
+
+              <div className="flex items-start gap-3.5 text-[13.5px] text-[#141619]">
+                <MapPin className="h-4 w-4 text-[#095388] shrink-0 mt-0.5" strokeWidth={1.75} />
+                <div>
+                  <span className="block font-semibold">Ruiru Production Yard</span>
+                  <span className="text-xs text-[#6E7480]">Behind Rubis Petrol Station, Kiambu</span>
+                </div>
+              </div>
+
+              <a
+                href="mailto:info@si-latech.com"
+                className="flex items-start gap-3.5 text-[13.5px] text-[#141619] hover:text-[#095388] transition-colors"
+              >
+                <Mail className="h-4 w-4 text-[#095388] shrink-0 mt-0.5" strokeWidth={1.75} />
+                <div>
+                  <span className="block font-semibold">info@si-latech.com</span>
+                  <span className="text-xs text-[#6E7480]">Send architectural PDFs &amp; BOQs</span>
+                </div>
+              </a>
+
+              <div className="flex items-start gap-3.5 text-[13.5px] text-[#141619]">
+                <Clock className="h-4 w-4 text-[#095388] shrink-0 mt-0.5" strokeWidth={1.75} />
+                <div>
+                  <span className="block font-semibold">Monday – Saturday</span>
+                  <span className="text-xs text-[#6E7480]">8:00 AM – 5:00 PM EAT</span>
+                </div>
+              </div>
+            </div>
           </div>
 
-          {/* Phone Input */}
-          <div className="relative">
-            <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-600">
-              <Phone size={16} />
-            </div>
-            <input
-              type="tel"
-              required
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-              placeholder="Phone Number (e.g. 07...)"
-              className="w-full h-10 pl-10 pr-4 rounded-full bg-white/85 text-black placeholder:text-slate-500 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-amber-500 focus:bg-white transition-all shadow-inner"
-            />
-          </div>
-
-          {/* Location Input */}
-          <div className="relative">
-            <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-600">
-              <MapPin size={16} />
-            </div>
-            <input
-              type="text"
-              value={location}
-              onChange={(e) => setLocation(e.target.value)}
-              placeholder="Site Location / Town (e.g. Ruiru, Kiambu)"
-              className="w-full h-10 pl-10 pr-4 rounded-full bg-white/85 text-black placeholder:text-slate-500 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-amber-500 focus:bg-white transition-all shadow-inner"
-            />
-          </div>
-
-          {/* Product Selector */}
-          <div className="relative">
-            <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-600">
-              <Layers size={16} />
-            </div>
-            <select
-              value={product}
-              onChange={(e) => setProduct(e.target.value)}
-              className="w-full h-10 pl-10 pr-6 rounded-full bg-white/85 text-black text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-amber-500 focus:bg-white transition-all shadow-inner appearance-none cursor-pointer"
+          {/* Right Column: Clean Editorial WordPress Inquiry Form */}
+          <div className="lg:col-span-7">
+            <form
+              onSubmit={handleSubmit}
+              className="bg-white border border-[#E4E2DC] rounded-[4px] p-6 sm:p-9 space-y-5"
             >
-              <option value="Beam & Block Slab System">Beam &amp; Block Slab System</option>
-              <option value="Precast Ribbed T-Beams">Precast Ribbed T-Beams Only</option>
-              <option value="Hollow Infill EcoSlab Blocks">Hollow Infill EcoSlab Blocks</option>
-              <option value="Precast Columns & Structural Beams">Precast Columns &amp; Beams</option>
-              <option value="Balcony & Cantilever Slab">Balcony &amp; Cantilever Slab</option>
-            </select>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                <div className="space-y-1.5">
+                  <label htmlFor="lead-name" className="block text-xs font-medium text-[#141619]">
+                    Full Name <span className="text-[#095388]">*</span>
+                  </label>
+                  <input
+                    id="lead-name"
+                    type="text"
+                    required
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder="e.g. David Kamau"
+                    className="w-full h-11 px-3.5 rounded-[4px] border border-[#D8D5CD] bg-white text-[13.5px] text-[#141619] placeholder:text-[#9CA3AF] focus:outline-none focus:border-[#095388] transition-colors"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <label htmlFor="lead-phone" className="block text-xs font-medium text-[#141619]">
+                    Phone Number <span className="text-[#095388]">*</span>
+                  </label>
+                  <input
+                    id="lead-phone"
+                    type="tel"
+                    required
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    placeholder="e.g. 0712 345 678"
+                    className="w-full h-11 px-3.5 rounded-[4px] border border-[#D8D5CD] bg-white text-[13.5px] text-[#141619] placeholder:text-[#9CA3AF] focus:outline-none focus:border-[#095388] transition-colors"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                <div className="space-y-1.5">
+                  <label htmlFor="lead-location" className="block text-xs font-medium text-[#141619]">
+                    Site Location / County
+                  </label>
+                  <input
+                    id="lead-location"
+                    type="text"
+                    value={location}
+                    onChange={(e) => setLocation(e.target.value)}
+                    placeholder="e.g. Ruiru, Kiambu"
+                    className="w-full h-11 px-3.5 rounded-[4px] border border-[#D8D5CD] bg-white text-[13.5px] text-[#141619] placeholder:text-[#9CA3AF] focus:outline-none focus:border-[#095388] transition-colors"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <label htmlFor="lead-system" className="block text-xs font-medium text-[#141619]">
+                    Precast System Required
+                  </label>
+                  <select
+                    id="lead-system"
+                    value={product}
+                    onChange={(e) => setProduct(e.target.value)}
+                    className="w-full h-11 px-3.5 rounded-[4px] border border-[#D8D5CD] bg-white text-[13.5px] text-[#141619] focus:outline-none focus:border-[#095388] transition-colors cursor-pointer"
+                  >
+                    <option value="Beam & Block Slab System">Complete Beam &amp; Block Slab</option>
+                    <option value="Prestressed Inverted T-Beams">Prestressed Inverted T-Beams</option>
+                    <option value="Flat Precast Beams">Flat Precast Beams</option>
+                    <option value="Hollow Infill EcoSlab Blocks">Hollow Infill EcoSlab Blocks</option>
+                    <option value="Site Measurement & Engineering Review">Site Measurement Only</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <button
+                  type="submit"
+                  className="inline-flex items-center justify-center gap-2 px-7 h-11 rounded-[4px] bg-[#095388] hover:bg-[#073F68] text-white text-[13.5px] font-medium transition-colors duration-200"
+                >
+                  {submitted ? (
+                    <>
+                      <CheckCircle2 className="h-4 w-4" />
+                      <span>Opened in WhatsApp</span>
+                    </>
+                  ) : (
+                    <>
+                      <span>Submit Inspection Request</span>
+                      <ArrowRight className="h-4 w-4" strokeWidth={1.75} />
+                    </>
+                  )}
+                </button>
+
+                <span className="text-xs text-[#6E7480]">
+                  Connects directly to our Ruiru engineering desk.
+                </span>
+              </div>
+            </form>
           </div>
-
-          {/* Single White-Bordered Transparent Pill Submit Button */}
-          <button
-            type="submit"
-            className="w-full h-11 rounded-full border border-white bg-transparent text-white text-xs font-black uppercase tracking-[0.2em] transition-all duration-300 hover:bg-white hover:text-black hover:scale-105 active:scale-95 shadow-xl flex items-center justify-center gap-2 mt-2"
-          >
-            {submitted ? (
-              <>
-                <CheckCircle2 size={16} className="text-emerald-400" />
-                <span>SENT VIA WHATSAPP</span>
-              </>
-            ) : (
-              <>
-                <Send size={14} />
-                <span>SUBMIT INSPECTION REQUEST</span>
-              </>
-            )}
-          </button>
-
-          <p className="text-[11px] text-slate-400 font-semibold pt-1">
-            Immediate dispatch to our engineering team on WhatsApp ({HOTLINE_WHATSAPP})
-          </p>
-        </form>
-
+        </div>
       </div>
     </section>
   );

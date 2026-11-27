@@ -141,7 +141,7 @@ Please send me an official quote and pricing. Thank you.`;
           </button>
           <button
             onClick={() => setIsOrderModalOpen(true)}
-            className="bg-[#f59e0b] hover:bg-[#d97706] text-white text-xs font-black px-4 h-11 rounded-xl flex items-center gap-1.5 transition-all shadow-md active:scale-95"
+            className="bg-[#095388] hover:bg-[#073F68] text-white text-xs font-semibold px-4 h-10 rounded-[4px] flex items-center gap-1.5 transition-colors"
           >
             Order
           </button>
@@ -179,10 +179,10 @@ Please send me an official quote and pricing. Thank you.`;
             </div>
 
             {/* Toggle pricing */}
-            <div className="flex items-center justify-between p-3 bg-slate-50 border border-slate-100 rounded-xl mb-5">
+            <div className="flex items-center justify-between p-3 bg-[#FAF9F7] border border-[#E4E2DC] rounded-[4px] mb-5">
               <div className="flex flex-col">
-                <span className="text-xs font-bold text-slate-800">💰 Localized Cost Estimation</span>
-                <span className="text-[10px] text-slate-400">Pre-populated average Kenyan market rates</span>
+                <span className="text-xs font-semibold text-[#141619]">Localized Cost Estimation</span>
+                <span className="text-[10px] text-[#6E7480]">Average Kenyan market supply rates</span>
               </div>
               <Switch 
                 checked={costEstimationEnabled} 

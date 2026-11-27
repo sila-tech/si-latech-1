@@ -40,7 +40,9 @@ import {
   FilePlus,
   Search,
   Trash2,
+  Factory,
 } from 'lucide-react';
+import { useStaffSession } from '@/hooks/use-staff-session';
 import { handleGenerateQuote, QuoteState } from '@/lib/actions';
 import { useToast } from '@/hooks/use-toast';
 import { signInWithPopup, GoogleAuthProvider } from 'firebase/auth';
@@ -75,6 +77,7 @@ type ClientInfo = {
   contactPerson: string;
   selectedFloor?: string;
   beamSystemScope?: 'active' | 'flat' | 'tbeam' | 'both';
+  beamsAndBlocksOnly?: boolean;
 };
 
 function SubmitButton({
@@ -91,7 +94,7 @@ function SubmitButton({
 }
 
 const ClientInfoDialog = ({ onGenerateClick, title, description, open, onOpenChange, showBeamSelector = false }: { onGenerateClick: (clientInfo: ClientInfo) => void; title: string; description: string; open: boolean, onOpenChange: (open: boolean) => void; showBeamSelector?: boolean; }) => {
-  const { projectName, clientName, clientContact, projectLocation, contactPerson, rooms, settings } = useCalculator();
+  const { projectName, clientName, clientContact, projectLocation, contactPerson, rooms, settings, totals } = useCalculator();
 
   const [clientInfo, setClientInfo] = useState<ClientInfo>({
     clientName: clientName || '',
@@ -101,6 +104,7 @@ const ClientInfoDialog = ({ onGenerateClick, title, description, open, onOpenCha
     contactPerson: contactPerson || '',
     selectedFloor: 'all',
     beamSystemScope: 'active',
+    beamsAndBlocksOnly: true,
   });
 
   const [size, setSize] = useState<{ width: number; height: number }>({ width: 512, height: 580 });
@@ -184,6 +188,7 @@ const ClientInfoDialog = ({ onGenerateClick, title, description, open, onOpenCha
         contactPerson: contactPerson || '',
         selectedFloor: uniqueFloors.length > 0 ? 'separate' : 'all',
         beamSystemScope: 'active',
+        beamsAndBlocksOnly: true,
     });
   }, [projectName, clientName, clientContact, projectLocation, contactPerson, open, uniqueFloors]);
 
@@ -241,19 +246,45 @@ const ClientInfoDialog = ({ onGenerateClick, title, description, open, onOpenCha
           </div>
           
           {showBeamSelector && (
-            <div className="space-y-1.5">
-              <Label htmlFor="beamSystemScope" className="text-xs text-muted-foreground font-bold">Choose Beam System Quote</Label>
-              <select
-                id="beamSystemScope"
-                value={clientInfo.beamSystemScope || 'active'}
-                onChange={(e) => setClientInfo(prev => ({ ...prev, beamSystemScope: e.target.value as any }))}
-                className="flex h-10 w-full rounded-md border border-input bg-background text-foreground px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                <option value="active">Currently Active System ({settings.beamType === 'tbeam' ? 'T-Beam' : 'Flat Beam'})</option>
-                <option value="flat">Flat Beam System Only</option>
-                <option value="tbeam">T-Beam System Only</option>
-                <option value="both">Both Systems (Combined PDF)</option>
-              </select>
+            <div className="space-y-3">
+              <div className="space-y-1.5">
+                <Label htmlFor="beamSystemScope" className="text-xs text-muted-foreground font-bold">Choose Beam System Quote</Label>
+                <select
+                  id="beamSystemScope"
+                  value={clientInfo.beamSystemScope || 'active'}
+                  onChange={(e) => setClientInfo(prev => ({ ...prev, beamSystemScope: e.target.value as any }))}
+                  className="flex h-10 w-full rounded-md border border-input bg-background text-foreground px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <option value="active">
+                    {totals.isHybrid
+                      ? 'Active Layout (Hybrid: T-Beams + Flat Beams)'
+                      : `Currently Active System (${totals.beamType === 'tbeam' || settings.beamType === 'tbeam' ? 'T-Beam' : 'Flat Beam'})`}
+                  </option>
+                  <option value="flat">Flat Beam System Only (All Rooms)</option>
+                  <option value="tbeam">T-Beam System Only (All Rooms)</option>
+                  <option value="both">Both Systems Comparison (Flat vs T-Beam PDF)</option>
+                </select>
+              </div>
+
+              <label className="flex items-start gap-2.5 p-3 rounded-[4px] border border-[#E4E2DC] bg-[#FAF9F7] cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={clientInfo.beamsAndBlocksOnly !== false}
+                  onChange={(e) =>
+                    setClientInfo((prev) => ({
+                      ...prev,
+                      beamsAndBlocksOnly: e.target.checked,
+                    }))
+                  }
+                  className="mt-0.5 rounded border-[#D8D5CD] text-[#095388]"
+                />
+                <span className="text-xs text-[#141619] leading-snug">
+                  <strong>Beams &amp; Blocks Only</strong>
+                  <span className="block text-[11px] text-[#6E7480]">
+                    Exclude cement, sand, ballast, BRC mesh &amp; support props from client quote total
+                  </span>
+                </span>
+              </label>
             </div>
           )}
           
@@ -429,8 +460,8 @@ const LoadProjectDialog = () => {
                                             <div className="flex items-center gap-2">
                                                 <p className="font-bold text-slate-900 text-sm">{proj.name}</p>
                                                 {hasPlan && (
-                                                    <span className="text-[9px] font-black uppercase tracking-wider bg-sky-100 text-sky-700 px-1.5 py-0.5 rounded-full">
-                                                        🗺️ CAD Plan
+                                                    <span className="text-[9px] font-semibold uppercase tracking-wider bg-[#EEF5FA] text-[#095388] px-1.5 py-0.5 rounded-[3px]">
+                                                        CAD Plan
                                                     </span>
                                                 )}
                                             </div>
@@ -485,6 +516,15 @@ export function ActionsCard() {
   } = useCalculator();
   const { auth, user, firestore } = useFirebase();
   const { toast } = useToast();
+  const isStaff = useStaffSession();
+
+  const effectiveSettings = useMemo(() => ({
+    ...settings,
+    beamFlatRate: pricingRates.beamFlatRate ?? settings.beamFlatRate ?? 520,
+    beamTbeamRate: pricingRates.beamTbeamRate ?? settings.beamTbeamRate ?? 1200,
+    blockFlatRate: pricingRates.blockFlatRate ?? settings.blockFlatRate ?? 85,
+    blockTbeamRate: pricingRates.blockTbeamRate ?? settings.blockTbeamRate ?? 100,
+  }), [settings, pricingRates]);
 
   const [aiQuoteFloor, setAiQuoteFloor] = useState<string>('all');
 
@@ -574,252 +614,355 @@ export function ActionsCard() {
 
     const doc = new jsPDF();
     const primaryColor = '#095388';
+    const darkInk = '#141619';
     const invoiceDate = new Date().toLocaleDateString('en-GB');
-    
-    const activeBeamType = overrideBeamType || (clientInfo.beamSystemScope === 'flat' ? 'flat' : clientInfo.beamSystemScope === 'tbeam' ? 'tbeam' : settings.beamType) || 'flat';
-    const activeSettings = activeBeamType !== settings.beamType ? { ...settings, beamType: activeBeamType } : settings;
-    
-    const suffix = overrideBeamType || clientInfo.beamSystemScope === 'flat' || clientInfo.beamSystemScope === 'tbeam' ? `-${activeBeamType.toUpperCase()}` : '';
+
+    const beamsAndBlocksOnly = clientInfo.beamsAndBlocksOnly !== false;
+    const forcedScope: 'flat' | 'tbeam' | null =
+      overrideBeamType ||
+      (clientInfo.beamSystemScope === 'flat'
+        ? 'flat'
+        : clientInfo.beamSystemScope === 'tbeam'
+          ? 'tbeam'
+          : null);
+
+    const activeBeamType: 'flat' | 'tbeam' = forcedScope || effectiveSettings.beamType || 'flat';
+    const activeSettings = forcedScope
+      ? { ...effectiveSettings, beamType: forcedScope }
+      : effectiveSettings;
+
+    // When user explicitly selects Flat Only or T-Beam Only in the dialog, override per-room beamType
+    const scopedRooms: Room[] = forcedScope
+      ? rooms.map((r) => ({ ...r, beamType: forcedScope }))
+      : rooms;
+
+    const suffix = forcedScope ? `-${forcedScope.toUpperCase()}` : '';
     const invoiceNumber = `SILA-${String(Date.now()).slice(-6)}${suffix}`;
-    
-    const BLOCK_PRICE = activeBeamType === 'tbeam' ? pricingRates.blockTbeamRate : pricingRates.blockFlatRate;
-    const BEAM_PRICE_PER_METER = activeBeamType === 'tbeam' ? pricingRates.beamTbeamRate : pricingRates.beamFlatRate;
+
+    const tbeamRate = pricingRates.beamTbeamRate ?? 1200;
+    const tblockRate = pricingRates.blockTbeamRate ?? 100;
+    const flatBeamRate = pricingRates.beamFlatRate ?? 520;
+    const flatBlockRate = pricingRates.blockFlatRate ?? 85;
+    const fmtMoney = (n: number) =>
+      n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+    const computePageFinancials = (pageTotals: any) => {
+      const hb = pageTotals.hybridBreakdown;
+      const pageIsHybrid = Boolean(
+        pageTotals.isHybrid &&
+          hb &&
+          hb.tbeam?.invoiceBeamLength > 0 &&
+          hb.flat?.invoiceBeamLength > 0
+      );
+      const pageSingleType: 'flat' | 'tbeam' =
+        pageTotals.beamType === 'tbeam' ? 'tbeam' : activeBeamType;
+      const singleBeamRate = pageSingleType === 'tbeam' ? tbeamRate : flatBeamRate;
+      const singleBlockRate = pageSingleType === 'tbeam' ? tblockRate : flatBlockRate;
+
+      const precastTotal = pageIsHybrid
+        ? hb.tbeam.invoiceBeamLength * tbeamRate +
+          hb.tbeam.billedBlocks * tblockRate +
+          hb.flat.invoiceBeamLength * flatBeamRate +
+          hb.flat.billedBlocks * flatBlockRate
+        : pageTotals.totalInvoiceBeamLength * singleBeamRate +
+          pageTotals.totalBlocks * singleBlockRate;
+
+      let extraMaterialsTotal = 0;
+      if (!beamsAndBlocksOnly) {
+        extraMaterialsTotal =
+          (pageTotals.totalCementBags || 0) * pricingRates.cementRate +
+          (pageTotals.totalSandTonnes || 0) * pricingRates.sandRate +
+          (pageTotals.totalBallastTonnes || 0) * pricingRates.ballastRate +
+          (pageTotals.brc?.rollsNeeded || 0) * pricingRates.brcRate +
+          (pageTotals.timber?.totalProps || 0) * pricingRates.propRate;
+      }
+
+      return {
+        pageIsHybrid,
+        pageSingleType,
+        singleBeamRate,
+        singleBlockRate,
+        precastTotal,
+        extraMaterialsTotal,
+        grandTotal: precastTotal + extraMaterialsTotal,
+      };
+    };
 
     const renderFloorQuotePage = (pageTitle: string, pageTotals: any) => {
       addLogoToPdf(doc, primaryColor);
-      
-      const blocksTotal = pageTotals.totalBlocks * BLOCK_PRICE;
-      const beamsTotal = pageTotals.totalInvoiceBeamLength * BEAM_PRICE_PER_METER;
-      
-      let cementTotal = 0;
-      let sandTotal = 0;
-      let ballastTotal = 0;
-      let brcTotal = 0;
-      let propsTotal = 0;
-      
-      if (costEstimationEnabled) {
-        cementTotal = pageTotals.totalCementBags * pricingRates.cementRate;
-        sandTotal = pageTotals.totalSandTonnes * pricingRates.sandRate;
-        ballastTotal = pageTotals.totalBallastTonnes * pricingRates.ballastRate;
-        brcTotal = (pageTotals.brc?.rollsNeeded || 0) * pricingRates.brcRate;
-        propsTotal = (pageTotals.timber?.totalProps || 0) * pricingRates.propRate;
-      }
-      
-      const grandTotal = blocksTotal + beamsTotal + cementTotal + sandTotal + ballastTotal + brcTotal + propsTotal;
+
+      const {
+        pageIsHybrid,
+        pageSingleType,
+        singleBeamRate,
+        singleBlockRate,
+        grandTotal,
+      } = computePageFinancials(pageTotals);
+      const hb = pageTotals.hybridBreakdown;
 
       // --- Header ---
       doc.setFont('helvetica', 'bold');
-      doc.setFontSize(16);
+      doc.setFontSize(15);
       doc.setTextColor(primaryColor);
-      doc.text(pageTitle, 75, 22);
+      doc.text(pageTitle, 80, 18);
 
       doc.setFont('helvetica', 'normal');
-      doc.setFontSize(9);
+      doc.setFontSize(8.5);
       doc.setTextColor(100);
-      doc.text('Head Office: Ruiru, behind Rubis petrol station', 140, 22);
-      doc.text('Tel: +254 185 218 251', 140, 27);
-      doc.text('Email: info.silatechsolutions@gmail.com', 140, 32);
+      doc.text('Head Office: Ruiru, behind Rubis petrol station', 135, 16);
+      doc.text('Tel: +254 185 218 251', 135, 21);
+      doc.text('Email: info.silatechsolutions@gmail.com', 135, 26);
 
       doc.setFont('helvetica', 'italic');
       doc.setFontSize(8);
       doc.setTextColor(120);
-      doc.text('@si-latech, a better simpler and cost effective way to build.', 14, 38);
+      doc.text('@si-latech, a better simpler and cost effective way to build.', 14, 33);
 
-      let currentY = 60;
+      doc.setDrawColor(220, 220, 220);
+      doc.line(14, 37, 196, 37);
+
+      let currentY = 45;
       const invoiceToX = 14;
-      const shipToX = 110;
-      
+      const shipToX = 112;
+
+      const systemLabel = pageIsHybrid
+        ? 'Hybrid (T-Beams + Flat Beams)'
+        : pageSingleType === 'tbeam'
+          ? 'Prestressed T-Beam System'
+          : 'Prestressed Flat Beam System';
+
       doc.setFont('helvetica', 'bold');
+      doc.setFontSize(9.5);
       doc.setTextColor(primaryColor);
       doc.text('QUOTE TO', invoiceToX, currentY);
-      doc.text('SHIP / SITE TO', shipToX, currentY);
-      currentY += 6;
+      doc.text('SITE & SPECIFICATION', shipToX, currentY);
+      currentY += 5.5;
 
       doc.setFont('helvetica', 'normal');
+      doc.setFontSize(9);
       doc.setTextColor(50);
-      doc.text(`Client Name: ${clientInfo.clientName}`, invoiceToX, currentY);
-      doc.text(`Site Name: ${clientInfo.projectName}`, shipToX, currentY);
+      doc.text(`Client Name: ${clientInfo.clientName || 'N/A'}`, invoiceToX, currentY);
+      doc.text(`Site Location: ${clientInfo.projectLocation || 'N/A'}`, shipToX, currentY);
       currentY += 5;
-      doc.text(`Project Name: ${clientInfo.projectName}`, invoiceToX, currentY);
-      doc.text(`Address: ${clientInfo.projectLocation}`, shipToX, currentY);
+      doc.text(`Project Name: ${clientInfo.projectName || 'N/A'}`, invoiceToX, currentY);
+      doc.text(`System: ${systemLabel}`, shipToX, currentY);
       currentY += 5;
-      doc.text(`Location: ${clientInfo.projectLocation}`, invoiceToX, currentY);
-      doc.text(`Contact Person: ${clientInfo.contactPerson}`, shipToX, currentY);
+      doc.text(`Contact: ${clientInfo.clientContact || 'N/A'}`, invoiceToX, currentY);
+      doc.text(`Total Slab Area: ${(pageTotals.totalArea || 0).toFixed(2)} m²`, shipToX, currentY);
       currentY += 5;
-      doc.text(`Contact: ${clientInfo.clientContact}`, invoiceToX, currentY);
-      
-      const metaY = currentY + 10;
-      doc.text(`Quote No.:`, 14, metaY);
-      doc.text(`Date:`, 14, metaY + 5);
-      
-      doc.setFont('helvetica', 'bold');
-      doc.text(`${invoiceNumber}`, 44, metaY);
-      doc.text(`${invoiceDate}`, 44, metaY + 5);
+      doc.text(`Contact Person: ${clientInfo.contactPerson || 'N/A'}`, invoiceToX, currentY);
+      doc.text(`Quote No.: ${invoiceNumber}  |  Date: ${invoiceDate}`, shipToX, currentY);
 
-      const tableRows = [
-        [
-          activeBeamType === 'tbeam' ? 'Total Invoiced T-Beams (m)' : 'Total Invoiced Beams (m)',
-          pageTotals.totalInvoiceBeamLength.toFixed(2),
-          BEAM_PRICE_PER_METER.toFixed(2),
-          beamsTotal.toFixed(2)
-        ],
-        [
-          activeBeamType === 'tbeam' ? 'Total Blocks for T-Beams (pcs)' : 'Total Blocks (pcs)',
-          pageTotals.totalBlocks.toString(),
-          BLOCK_PRICE.toFixed(2),
-          blocksTotal.toFixed(2)
-        ]
-      ];
+      const tableRows: any[] = [];
+      if (pageIsHybrid) {
+        const tbeamBeamsTotal = hb.tbeam.invoiceBeamLength * tbeamRate;
+        const tbeamBlocksTotal = hb.tbeam.billedBlocks * tblockRate;
+        const flatBeamsTotal = hb.flat.invoiceBeamLength * flatBeamRate;
+        const flatBlocksTotal = hb.flat.billedBlocks * flatBlockRate;
 
-      if (costEstimationEnabled) {
-        tableRows.push([
-          'Cement Bags (50kg)',
-          pageTotals.totalCementBags.toString(),
-          pricingRates.cementRate.toFixed(2),
-          cementTotal.toFixed(2)
-        ]);
-        tableRows.push([
-          'River Sand (Tonnes)',
-          pageTotals.totalSandTonnes.toFixed(1),
-          pricingRates.sandRate.toFixed(2),
-          sandTotal.toFixed(2)
-        ]);
-        tableRows.push([
-          'Ballast Aggregate (Tonnes)',
-          pageTotals.totalBallastTonnes.toFixed(1),
-          pricingRates.ballastRate.toFixed(2),
-          ballastTotal.toFixed(2)
-        ]);
-        tableRows.push([
-          'BRC Mesh Rolls',
-          (pageTotals.brc?.rollsNeeded || 0).toString(),
-          pricingRates.brcRate.toFixed(2),
-          brcTotal.toFixed(2)
-        ]);
-        tableRows.push([
-          'Timber Support Props',
-          (pageTotals.timber?.totalProps || 0).toString(),
-          pricingRates.propRate.toFixed(2),
-          propsTotal.toFixed(2)
-        ]);
+        tableRows.push(
+          [
+            'Prestressed T-Beams (Heavy Duty / Balconies)',
+            `${hb.tbeam.invoiceBeamLength.toFixed(2)} m`,
+            fmtMoney(tbeamRate),
+            fmtMoney(tbeamBeamsTotal),
+          ],
+          [
+            'T-Beam Hollow Infill Blocks (150mm)',
+            `${hb.tbeam.billedBlocks.toLocaleString()} pcs`,
+            fmtMoney(tblockRate),
+            fmtMoney(tbeamBlocksTotal),
+          ],
+          [
+            'Prestressed Flat Beams (Standard Rooms)',
+            `${hb.flat.invoiceBeamLength.toFixed(2)} m`,
+            fmtMoney(flatBeamRate),
+            fmtMoney(flatBeamsTotal),
+          ],
+          [
+            'Flat Beam Hollow Infill Blocks (120mm)',
+            `${hb.flat.billedBlocks.toLocaleString()} pcs`,
+            fmtMoney(flatBlockRate),
+            fmtMoney(flatBlocksTotal),
+          ]
+        );
+      } else {
+        const beamsTotal = pageTotals.totalInvoiceBeamLength * singleBeamRate;
+        const blocksTotal = pageTotals.totalBlocks * singleBlockRate;
+
+        tableRows.push(
+          [
+            pageSingleType === 'tbeam' ? 'Prestressed T-Beams (m)' : 'Prestressed Flat Beams (m)',
+            `${pageTotals.totalInvoiceBeamLength.toFixed(2)} m`,
+            fmtMoney(singleBeamRate),
+            fmtMoney(beamsTotal),
+          ],
+          [
+            pageSingleType === 'tbeam'
+              ? 'T-Beam Hollow Blocks 150mm (pcs)'
+              : 'Flat Beam Hollow Blocks 120mm (pcs)',
+            `${pageTotals.totalBlocks.toLocaleString()} pcs`,
+            fmtMoney(singleBlockRate),
+            fmtMoney(blocksTotal),
+          ]
+        );
+      }
+
+      if (!beamsAndBlocksOnly) {
+        const cementTotal = pageTotals.totalCementBags * pricingRates.cementRate;
+        const sandTotal = pageTotals.totalSandTonnes * pricingRates.sandRate;
+        const ballastTotal = pageTotals.totalBallastTonnes * pricingRates.ballastRate;
+        const brcTotal = (pageTotals.brc?.rollsNeeded || 0) * pricingRates.brcRate;
+        const propsTotal = (pageTotals.timber?.totalProps || 0) * pricingRates.propRate;
+
+        tableRows.push(
+          ['Cement Bags (50kg)', `${pageTotals.totalCementBags} bags`, fmtMoney(pricingRates.cementRate), fmtMoney(cementTotal)],
+          ['River Sand (Tonnes)', `${pageTotals.totalSandTonnes.toFixed(1)} t`, fmtMoney(pricingRates.sandRate), fmtMoney(sandTotal)],
+          ['Ballast Aggregate (Tonnes)', `${pageTotals.totalBallastTonnes.toFixed(1)} t`, fmtMoney(pricingRates.ballastRate), fmtMoney(ballastTotal)],
+          ['BRC Mesh Rolls', `${pageTotals.brc?.rollsNeeded || 0} rolls`, fmtMoney(pricingRates.brcRate), fmtMoney(brcTotal)],
+          ['Timber Support Props', `${pageTotals.timber?.totalProps || 0} pcs`, fmtMoney(pricingRates.propRate), fmtMoney(propsTotal)]
+        );
       }
 
       (doc as any).autoTable({
-        head: [['DESCRIPTION', 'QTY / MTRS', 'RATE (KSH)', 'AMOUNT (KSH)']],
+        head: [['DESCRIPTION', 'QTY / MTRS', 'RATE (KES)', 'AMOUNT (KES)']],
         body: tableRows,
-        startY: metaY + 15,
+        startY: currentY + 8,
         theme: 'grid',
-        headStyles: { fillColor: primaryColor, textColor: 255, fontStyle: 'bold' },
-        styles: { fontSize: 9, fontStyle: 'bold' },
+        headStyles: { fillColor: [9, 83, 136], textColor: 255, fontStyle: 'bold' },
+        styles: { fontSize: 9, cellPadding: 3.5, fontStyle: 'bold', textColor: 30 },
         columnStyles: {
-          1: { halign: 'right' },
-          2: { halign: 'right' },
-          3: { halign: 'right' },
-        }
+          0: { cellWidth: 88 },
+          1: { halign: 'right', cellWidth: 30 },
+          2: { halign: 'right', cellWidth: 30 },
+          3: { halign: 'right', cellWidth: 34 },
+        },
       });
 
-      let finalY = (doc as any).lastAutoTable.finalY;
-      const totalsX = 145;
-      const totalsValueX = 200;
-      
-      finalY += 10;
-      doc.setFontSize(11);
+      let finalY = (doc as any).lastAutoTable.finalY + 9;
+      const beamsTonnage = pageTotals.beamsTonnage ?? (pageTotals.totalInvoiceBeamLength * 18) / 1000;
+      const blocksTonnage = pageTotals.blocksTonnage ?? (pageTotals.totalBlocks * 12) / 1000;
+      const approxTonnage = pageTotals.totalTonnage ?? beamsTonnage + blocksTonnage;
+
+      // Side-by-side Total Estimated Tonnage & Balance Due Boxes
+      doc.setFillColor(246, 245, 242);
+      doc.setDrawColor(216, 213, 205);
+      doc.roundedRect(14, finalY, 84, 19, 2, 2, 'FD');
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(7.5);
+      doc.setTextColor(100, 106, 118);
+      doc.text('TOTAL ESTIMATED TONNAGE', 18, finalY + 5.5);
+      doc.setFontSize(12);
+      doc.setTextColor(darkInk);
+      doc.text(`${approxTonnage.toFixed(2)} Tonnes`, 18, finalY + 12);
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(7.5);
+      doc.setTextColor(90, 96, 108);
+      doc.text(`Beams: ${beamsTonnage.toFixed(2)} t   |   Blocks: ${blocksTonnage.toFixed(2)} t`, 18, finalY + 16.8);
+
+      doc.setFillColor(9, 83, 136);
+      doc.roundedRect(104, finalY, 92, 19, 2, 2, 'F');
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(7.5);
+      doc.setTextColor(210, 230, 245);
+      doc.text(
+        beamsAndBlocksOnly ? 'BALANCE DUE (BEAMS & BLOCKS)' : 'ESTIMATED MATERIALS TOTAL',
+        192,
+        finalY + 6,
+        { align: 'right' }
+      );
+      doc.setFontSize(13);
+      doc.setTextColor(255, 255, 255);
+      doc.text(`KES ${fmtMoney(grandTotal)}`, 192, finalY + 14, { align: 'right' });
+
+      finalY += 26;
+      doc.setFontSize(9.5);
       doc.setFont('helvetica', 'bold');
       doc.setTextColor('#D32F2F');
       doc.text('NB: Transportation of all materials is to be paid for by the customer.', 14, finalY);
 
-      finalY += 10;
-      doc.setFontSize(10);
+      let notesY = finalY + 9;
       doc.setFont('helvetica', 'bold');
-      doc.setTextColor(50);
-      doc.setFillColor(240,240,240);
-      doc.roundedRect(totalsX - 60, finalY - 1, 85, 10, 3, 3, 'F');
-      doc.text('BALANCE DUE: ', totalsX, finalY + 5, { align: 'right' });
-      doc.text(`Ksh ${grandTotal.toLocaleString('en-US', { minimumFractionDigits: 2 })}`, totalsValueX, finalY + 5, { align: 'right' });
-
-      const approxTonnage = ((pageTotals.totalInvoiceBeamLength * 18) + (pageTotals.totalBlocks * 12)) / 1000;
-      doc.text(`Approx. Weight: ~${approxTonnage.toFixed(2)} tonnes`, 14, finalY + 5);
-
-      finalY += 15;
-
-      let notesY = finalY + 15;
-      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(9.5);
       doc.setTextColor(primaryColor);
-      doc.text('NOTES', 14, notesY);
+      doc.text('NOTES & TERMS', 14, notesY);
       doc.setFont('helvetica', 'normal');
-      doc.setTextColor(50);
-      notesY += 6;
+      doc.setFontSize(8.5);
+      doc.setTextColor(55);
+      notesY += 5.5;
 
       const printNote = (text: string) => {
-        const lines = doc.splitTextToSize(text, 180);
+        const lines = doc.splitTextToSize(text, 182);
         doc.text(lines, 14, notesY);
-        notesY += (lines.length * 4.5) + 2;
+        notesY += lines.length * 4.2 + 2;
       };
 
-      if (costEstimationEnabled) {
-        printNote('1. Material Estimates: Cement, sand, ballast, BRC mesh, and support props costs have been included in the estimated grand total.');
+      if (beamsAndBlocksOnly) {
+        printNote(
+          `1. Scope: This quotation covers Precast Beams and Hollow Infill Blocks only. Cement, sand, ballast, timber props, and BRC mesh (est. ${pageTotals.brc?.rollsNeeded || 0} roll(s) of 48m x 2.4m) are excluded.`
+        );
       } else {
-        printNote(`1. BRC Mesh: Based on your calculations, you may require ${pageTotals.brc.rollsNeeded} roll(s) of BRC mesh. This is not included in the total.`);
+        printNote(
+          '1. Scope: Estimated supply costs for cement, sand, ballast, BRC mesh, and support props have been included alongside Precast Beams & Blocks.'
+        );
       }
-      printNote('2. Payment: All payments for beam and blocks are to be made to Promax Kenya Ltd. Account details will be provided.');
-      printNote('3. Terms of Payment: A 50% deposit must be made by the client before materials are processed, and the remainder before materials are disbursed.');
-      printNote('4. We provide a technician paid by the client.');
+      printNote('2. Payment: All payments for beams and blocks are to be made to PROMAX KENYA LTD. Account details will be provided.');
+      printNote('3. Terms of Payment: A 50% deposit must be made by the client before materials are processed, and the remaining 50% balance before materials are dispatched.');
+      printNote('4. Installation Support: We provide a qualified technician paid by the client.');
     };
 
     const selectedFloor = clientInfo.selectedFloor || 'all';
 
-    const uniqueFloors = Array.from(new Set(rooms.map(r => {
+    const uniqueFloors = Array.from(new Set(scopedRooms.map(r => {
       if (r.name.includes(':')) {
         return r.name.split(':')[0].trim();
       }
       return '';
     }).filter(Boolean)));
 
-    let activeTotals = calculateProjectTotals(rooms, activeSettings, lintelLength, isOptimized);
-    let activeRooms = rooms;
+    let activeTotals = calculateProjectTotals(scopedRooms, activeSettings, lintelLength, isOptimized);
+    let activeRooms = scopedRooms;
 
     if (selectedFloor === 'separate' && uniqueFloors.length > 1) {
       uniqueFloors.forEach((floor, idx) => {
         if (idx > 0) {
           doc.addPage();
         }
-        const floorRooms = rooms.filter(r => r.name.startsWith(floor + ':'));
+        const floorRooms = scopedRooms.filter(r => r.name.startsWith(floor + ':'));
         const floorTotals = calculateProjectTotals(floorRooms, activeSettings, 0, isOptimized);
         renderFloorQuotePage(`OFFICIAL QUOTE - ${floor.toUpperCase()}`, floorTotals);
       });
 
-      // Add combined summary page at the end
       doc.addPage();
-      const combinedTotals = calculateProjectTotals(rooms, activeSettings, lintelLength, isOptimized);
+      const combinedTotals = calculateProjectTotals(scopedRooms, activeSettings, lintelLength, isOptimized);
       renderFloorQuotePage('OFFICIAL QUOTE - COMBINED SUMMARY', combinedTotals);
       activeTotals = combinedTotals;
-      activeRooms = rooms;
+      activeRooms = scopedRooms;
     } else if (selectedFloor !== 'all' && selectedFloor !== 'separate') {
-      // Single specific floor
-      const floorRooms = rooms.filter(r => r.name.startsWith(selectedFloor + ':'));
+      const floorRooms = scopedRooms.filter(r => r.name.startsWith(selectedFloor + ':'));
       const floorTotals = calculateProjectTotals(floorRooms, activeSettings, 0, isOptimized);
       renderFloorQuotePage(`OFFICIAL QUOTE - ${selectedFloor.toUpperCase()}`, floorTotals);
       activeTotals = floorTotals;
       activeRooms = floorRooms;
     } else {
-      // Combined quote (single page)
-      const combinedTotals = calculateProjectTotals(rooms, activeSettings, lintelLength, isOptimized);
+      const combinedTotals = calculateProjectTotals(scopedRooms, activeSettings, lintelLength, isOptimized);
       renderFloorQuotePage('OFFICIAL QUOTE', combinedTotals);
       activeTotals = combinedTotals;
-      activeRooms = rooms;
+      activeRooms = scopedRooms;
     }
 
     addPdfBackground(doc);
-    
-    const blocksTotal = activeTotals.totalBlocks * BLOCK_PRICE;
-    const beamsTotal = activeTotals.totalInvoiceBeamLength * BEAM_PRICE_PER_METER;
-    const grandTotal = blocksTotal + beamsTotal;
 
-    doc.save(`SI-LATECH-Quote-${invoiceNumber}.pdf`);
+    const { grandTotal } = computePageFinancials(activeTotals);
+    const safeSlug = (clientInfo.projectName || invoiceNumber)
+      .replace(/[^a-zA-Z0-9_-]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 40);
+
+    doc.save(`SI-LATECH-Quote-${safeSlug}.pdf`);
     if (!overrideBeamType) {
       setInvoiceDialogOpen(false);
     }
-
 
     // Save to Admin section
     saveGeneratedQuote(firestore, {
@@ -830,14 +973,13 @@ export function ActionsCard() {
         clientContact: clientInfo.clientContact,
         contactPerson: clientInfo.contactPerson,
         grandTotal,
-        totals: activeTotals, // Filtered floor totals or combined totals
-        rooms: activeRooms,  // Filtered floor rooms or combined rooms
+        totals: activeTotals,
+        rooms: activeRooms,
         items: {
             blocks: activeTotals.totalBlocks,
             beamsLength: activeTotals.totalInvoiceBeamLength
         }
     }).then(() => {
-        // Also save to Project Management section
         saveProject({
             name: clientInfo.projectName,
             clientName: clientInfo.clientName,
@@ -910,7 +1052,8 @@ export function ActionsCard() {
       let brcTotal = 0;
       let propsTotal = 0;
       
-      if (costEstimationEnabled) {
+      const includeExtraMats = clientInfo.beamsAndBlocksOnly === false;
+      if (includeExtraMats) {
         cementTotal = pageTotals.totalCementBags * pricingRates.cementRate;
         sandTotal = pageTotals.totalSandTonnes * pricingRates.sandRate;
         ballastTotal = pageTotals.totalBallastTonnes * pricingRates.ballastRate;
@@ -985,7 +1128,7 @@ export function ActionsCard() {
         ]
       ];
 
-      if (costEstimationEnabled) {
+      if (includeExtraMats) {
         tableRows.push([
           'Cement Bags (50kg)',
           pageTotals.totalCementBags.toString(),
@@ -1070,7 +1213,7 @@ export function ActionsCard() {
         notesY += (lines.length * 4.5) + 2;
       };
 
-      if (costEstimationEnabled) {
+      if (includeExtraMats) {
         printNote('1. Material Estimates: Cement, sand, ballast, BRC mesh, and support props costs have been included in the estimated grand total.');
       } else {
         printNote(`1. BRC Mesh: Based on your calculations, you may require ${pageTotals.brc.rollsNeeded} roll(s) of BRC mesh. This is not included in the total.`);
@@ -1103,9 +1246,9 @@ export function ActionsCard() {
 
       currentY += 12;
 
-      const flatBeamPrice = pricingRates.beamFlatRate || 545;
+      const flatBeamPrice = pricingRates.beamFlatRate || 520;
       const tbeamPrice = pricingRates.beamTbeamRate || 1200;
-      const flatBlockPrice = pricingRates.blockFlatRate || 90;
+      const flatBlockPrice = pricingRates.blockFlatRate || 85;
       const tbeamBlockPrice = pricingRates.blockTbeamRate || 100;
 
       const flatBeamsCost = flatTotals.totalInvoiceBeamLength * flatBeamPrice;
@@ -1224,17 +1367,19 @@ export function ActionsCard() {
 
     if (chosenScope === 'both') {
       const doc = new jsPDF();
+      const includeExtraMats = clientInfo.beamsAndBlocksOnly === false;
 
       // 1. T-Beam Calculations & PDF Page
-      const tbeamSettings = { ...settings, beamType: 'tbeam' as const };
-      const tbeamTotals = calculateProjectTotals(rooms, tbeamSettings, lintelLength, isOptimized);
+      const tbeamRooms = rooms.map((r) => ({ ...r, beamType: 'tbeam' as const }));
+      const tbeamSettings = { ...effectiveSettings, beamType: 'tbeam' as const };
+      const tbeamTotals = calculateProjectTotals(tbeamRooms, tbeamSettings, lintelLength, isOptimized);
       const tbeamBeamPrice = pricingRates.beamTbeamRate || 1200;
       const tbeamBlockPrice = pricingRates.blockTbeamRate || 100;
       const tbeamBeamsTotal = tbeamTotals.totalInvoiceBeamLength * tbeamBeamPrice;
       const tbeamBlocksTotal = tbeamTotals.totalBlocks * tbeamBlockPrice;
 
       let tbeamMatTotal = 0;
-      if (costEstimationEnabled) {
+      if (includeExtraMats) {
         tbeamMatTotal = (tbeamTotals.totalCementBags * pricingRates.cementRate) +
                         (tbeamTotals.totalSandTonnes * pricingRates.sandRate) +
                         (tbeamTotals.totalBallastTonnes * pricingRates.ballastRate) +
@@ -1244,15 +1389,16 @@ export function ActionsCard() {
       const tbeamGrandTotal = tbeamBeamsTotal + tbeamBlocksTotal + tbeamMatTotal;
 
       // 2. Flat Beam Calculations & PDF Page
-      const flatSettings = { ...settings, beamType: 'flat' as const };
-      const flatTotals = calculateProjectTotals(rooms, flatSettings, lintelLength, isOptimized);
-      const flatBeamPrice = pricingRates.beamFlatRate || 545;
-      const flatBlockPrice = pricingRates.blockFlatRate || 90;
+      const flatRooms = rooms.map((r) => ({ ...r, beamType: 'flat' as const }));
+      const flatSettings = { ...effectiveSettings, beamType: 'flat' as const };
+      const flatTotals = calculateProjectTotals(flatRooms, flatSettings, lintelLength, isOptimized);
+      const flatBeamPrice = pricingRates.beamFlatRate || 520;
+      const flatBlockPrice = pricingRates.blockFlatRate || 85;
       const flatBeamsTotal = flatTotals.totalInvoiceBeamLength * flatBeamPrice;
       const flatBlocksTotal = flatTotals.totalBlocks * flatBlockPrice;
 
       let flatMatTotal = 0;
-      if (costEstimationEnabled) {
+      if (includeExtraMats) {
         flatMatTotal = (flatTotals.totalCementBags * pricingRates.cementRate) +
                        (flatTotals.totalSandTonnes * pricingRates.sandRate) +
                        (flatTotals.totalBallastTonnes * pricingRates.ballastRate) +
@@ -1403,21 +1549,16 @@ export function ActionsCard() {
   };
 
   const handleDownloadPromaxBreakdown = (clientInfo: ClientInfo, isOptimized: boolean = false) => {
-    const activeTotals = calculateProjectTotals(rooms, settings, lintelLength, isOptimized);
-    const activeBeamPrice = settings.beamType === 'tbeam' ? (pricingRates.beamTbeamRate || 1200) : (pricingRates.beamFlatRate || 545);
-    const perRoomCalculations = rooms.map(r => {
-      const roomCalcs = calcRoomBlocksAndBeams(r.length, r.width, settings, activeBeamPrice, r.name, isOptimized);
-      return { room: r, roomCalcs };
-    });
+    const activeTotals = calculateProjectTotals(rooms, effectiveSettings, lintelLength, isOptimized);
     generatePromaxPdf({
       clientInfo: {
         projectName: clientInfo.projectName || 'Project',
         projectLocation: clientInfo.projectLocation || 'N/A',
         clientName: clientInfo.clientName || 'Valued Client',
-        beamType: settings.beamType
+        beamType: activeTotals.beamType || effectiveSettings.beamType
       },
       totals: activeTotals,
-      perRoomCalculations
+      perRoomCalculations: activeTotals.perRoomCalculations || []
     });
     setBreakdownDialogOpen(false);
   };
@@ -1729,59 +1870,63 @@ export function ActionsCard() {
 
   return (
     <>
-      <Card className="rounded-2xl border-slate-200 shadow-sm overflow-hidden bg-white">
-        <CardHeader className="bg-slate-50/50 p-5 border-b border-slate-100">
-          <CardTitle className="font-headline text-xl font-black text-slate-900 flex items-center gap-2">
-            <span>⚡ Project Actions &amp; Exports</span>
+      <Card className="rounded-[6px] border border-[#E4E2DC] shadow-none overflow-hidden bg-white">
+        <CardHeader className="bg-[#FAF9F7] p-5 border-b border-[#E4E2DC]">
+          <CardTitle className="font-headline text-base font-semibold text-[#141619]">
+            Project Exports &amp; Saved Schedules
           </CardTitle>
-          <CardDescription className="text-xs text-slate-500">
-            Generate official PDF documents, download verified material schedules, or save to your cloud account.
+          <CardDescription className="text-xs text-[#6E7480]">
+            Download official PDF quotations, material schedules, or save your project to return later.
           </CardDescription>
-          {/* Cloud storage context */}
-          <div className="flex items-center gap-1.5 mt-1 text-[11px] text-slate-400 font-medium">
-            <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>
-            Save &amp; Load use your <strong className="text-slate-700">Firebase cloud account</strong> — accessible on site or office
-          </div>
         </CardHeader>
-        <CardContent className="p-5 grid grid-cols-2 md:grid-cols-3 gap-3.5">
-          <Button variant="outline" className="w-full h-11 rounded-xl bg-slate-50 border-slate-200 text-slate-900 hover:bg-slate-100 font-bold text-xs" onClick={handleCreateNew}>
-            <FilePlus className="mr-1.5 h-4 w-4 text-slate-600" /> New Project
+        <CardContent className="p-5 grid grid-cols-2 md:grid-cols-3 gap-3">
+          <Button variant="outline" className="w-full h-10 rounded-[4px] bg-white border-[#D8D5CD] text-[#141619] hover:bg-[#F6F5F2] font-medium text-xs" onClick={handleCreateNew}>
+            <FilePlus className="mr-1.5 h-4 w-4 text-[#6E7480]" /> New Project
           </Button>
 
           <LoadProjectDialog />
 
-          <Button className="w-full h-11 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs shadow-xs" onClick={handleSaveClick}>
-            <Save className="mr-1.5 h-4 w-4 text-amber-400" />
-            {loadedProjectId ? 'Save / Edit Details' : 'Save Project'}
+          <Button className="w-full h-10 rounded-[4px] bg-[#141619] hover:bg-[#272B30] text-white font-medium text-xs shadow-none" onClick={handleSaveClick}>
+            <Save className="mr-1.5 h-4 w-4" />
+            {loadedProjectId ? 'Update Project' : 'Save Project'}
           </Button>
           
-          <Button id="real-invoice-btn" className="w-full h-11 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-black shadow-md text-xs transition-all hover:scale-[1.02]" onClick={() => handleDocumentDownload('invoice')}>
-            <Download className="mr-1.5 h-4 w-4" /> Download Quote
+          <Button id="real-invoice-btn" className="w-full h-10 rounded-[4px] bg-[#095388] hover:bg-[#073F68] text-white font-medium shadow-none text-xs" onClick={() => handleDocumentDownload('invoice')}>
+            <Download className="mr-1.5 h-4 w-4" /> Download Quote PDF
           </Button>
+
+          {isStaff && (
+            <Button
+              variant="outline"
+              className="w-full h-10 rounded-[4px] bg-[#FAF9F7] border-[#095388]/40 text-[#095388] hover:bg-[#EEF5FA] font-medium text-xs"
+              onClick={() => handleDocumentDownload('promax')}
+            >
+              <Factory className="mr-1.5 h-4 w-4 text-[#095388]" /> Promax Order PDF
+            </Button>
+          )}
 
 
           <Dialog>
             <DialogTrigger asChild>
-              <Button variant="outline" className="w-full bg-slate-50 border-slate-200 text-slate-900 hover:bg-slate-100 font-bold">
-                <FileText className="mr-2 h-4 w-4" /> Generate Quote (AI)
+              <Button variant="outline" className="w-full h-10 rounded-[4px] bg-white border-[#D8D5CD] text-[#141619] hover:bg-[#F6F5F2] font-medium text-xs">
+                <FileText className="mr-1.5 h-4 w-4 text-[#095388]" /> Regional Cost Summary
               </Button>
             </DialogTrigger>
             <DialogContent>
                <form action={handleQuoteFormSubmit}>
                   <DialogHeader>
-                    <DialogTitle className="text-slate-900">Generate Monetary Quote</DialogTitle>
+                    <DialogTitle className="text-[#141619]">Generate Regional Cost Summary</DialogTitle>
                     <DialogDescription>
-                      Enter your region to get an AI-generated quote based on the
-                      calculated material quantities.
+                      Enter your county or town to prepare a localized supply cost estimate based on your calculated quantities.
                     </DialogDescription>
                   </DialogHeader>
                   <div className="my-4">
                     {uniqueFloors.length > 0 && (
                       <div className="mb-4">
-                        <Label htmlFor="aiQuoteFloor" className="text-slate-900 font-bold">Select Floor Scope</Label>
+                        <Label htmlFor="aiQuoteFloor" className="text-[#141619] font-medium">Select Floor Scope</Label>
                         <select
                           id="aiQuoteFloor"
-                          className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm mt-1"
+                          className="flex h-10 w-full rounded-[4px] border border-[#D8D5CD] bg-white px-3 py-2 text-sm mt-1"
                           value={aiQuoteFloor}
                           onChange={(e) => setAiQuoteFloor(e.target.value)}
                         >
@@ -1792,7 +1937,7 @@ export function ActionsCard() {
                         </select>
                       </div>
                     )}
-                    <Label htmlFor="region" className="text-slate-900 font-bold">Region</Label>
+                    <Label htmlFor="region" className="text-[#141619] font-medium">Site Location / County</Label>
                     <Input id="region" name="region" placeholder="e.g., Nairobi, Kenya" required/>
                     {quoteState?.error && <p className="text-sm text-destructive mt-1">{quoteState.error}</p>}
                   </div>
@@ -1801,7 +1946,7 @@ export function ActionsCard() {
                   <input type="hidden" name="brcRolls" value={activeQuoteTotals.brc.rollsNeeded} />
                   <DialogFooter>
                      <DialogClose asChild><Button type="button" variant="secondary">Cancel</Button></DialogClose>
-                     <SubmitButton className="bg-primary hover:bg-primary/90 text-white"><Wand2/> Generate</SubmitButton>
+                     <SubmitButton className="bg-[#095388] hover:bg-[#073F68] text-white">Generate Summary</SubmitButton>
                   </DialogFooter>
                </form>
             </DialogContent>

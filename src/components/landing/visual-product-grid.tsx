@@ -2,114 +2,122 @@
 
 import React from 'react';
 import Image from 'next/image';
-import { Layers, Box, Building2, Compass } from 'lucide-react';
+import Link from 'next/link';
+import { ArrowRight, ArrowUpRight } from 'lucide-react';
 
 const PRODUCTS = [
   {
-    title: 'PRECAST RIBBED T-BEAMS',
-    caption: 'Prestressed steel beams custom cast up to 6.5 meters.',
-    icon: Layers,
-    image: '/hero-tbeams/tbeam-hero-3.webp',
-    whatsappMessage: 'Hello SI-LATECH, I want to inquire about Precast Ribbed T-Beams for my building project.',
+    spec: 'Spans up to 6.5m · Self-Supporting',
+    title: 'Prestressed Inverted T-Beams',
+    caption: 'Heavy-duty factory-cast structural ribs eliminating timber propping on wide spans.',
+    image: '/visuals/product-tbeams.jpg',
+    whatsappMessage: 'Hello SI-LATECH, I would like to inquire about Prestressed Inverted T-Beams.',
   },
   {
-    title: 'HOLLOW INFILL ECOSLAB BLOCKS',
-    caption: 'Lightweight high-density aggregate blocks for thermal slab insulation.',
-    icon: Box,
-    image: '/hero-tbeams/tbeam-hero-4.webp',
-    whatsappMessage: 'Hello SI-LATECH, I want to inquire about Hollow Infill EcoSlab Blocks.',
+    spec: 'Spans up to 4.0m · Manual Placement',
+    title: 'Flat Precast Concrete Beams',
+    caption: 'Lightweight prestressed residential beams designed for crane-free handling.',
+    image: '/visuals/product-flat-beams.jpg',
+    whatsappMessage: 'Hello SI-LATECH, I would like to inquire about Flat Precast Concrete Beams.',
   },
   {
-    title: 'PRECAST COLUMNS & BEAMS',
-    caption: 'Factory steam-cured heavy structural columns ready for installation.',
-    icon: Building2,
-    image: '/beam-block-finished.jpg',
-    whatsappMessage: 'Hello SI-LATECH, I want to inquire about Precast Structural Columns & Beams.',
+    spec: 'Thermal & Acoustic Core · EcoSlab',
+    title: 'Hollow Concrete Infill Blocks',
+    caption: 'Precision-molded aggregate blocks spanning cleanly between precast beam ribs.',
+    image: '/visuals/product-hollow-blocks.jpg',
+    whatsappMessage: 'Hello SI-LATECH, I would like to inquire about Hollow Concrete Infill Blocks.',
   },
   {
-    title: 'PRECAST BALCONIES & CANTILEVERS',
-    caption: 'Custom trapezoid tapering cantilever slabs engineered with precision.',
-    icon: Compass,
-    image: '/beam-block-real.jpg',
-    whatsappMessage: 'Hello SI-LATECH, I want to inquire about Precast Balconies & Cantilever Slabs.',
+    spec: 'Supply, Layout & Site Supervision',
+    title: 'Turnkey Suspended Slab Systems',
+    caption: 'Complete floor package including beam schedules, delivery, and engineer sign-off.',
+    image: '/visuals/product-completed-slab.jpg',
+    whatsappMessage: 'Hello SI-LATECH, I would like to inquire about a complete Turnkey Precast Slab System.',
   },
 ];
 
 export function VisualProductGrid() {
   return (
-    <section id="products" className="w-full bg-[#0a0d14] py-20 px-4 sm:px-6 lg:px-8 scroll-mt-[60px]">
-      <div className="max-w-7xl mx-auto space-y-12">
-        
-        {/* Section Heading */}
-        <div className="text-center space-y-2">
-          <h2 className="text-3xl sm:text-5xl font-black uppercase tracking-tight text-white">
-            CORE STRUCTURAL PRODUCTS
-          </h2>
-          <p className="text-sm sm:text-base font-bold uppercase italic tracking-widest text-slate-400">
-            ENGINEERED CONCRETE SYSTEMS DELIVERED ACROSS KENYA
-          </p>
+    <section id="products" className="w-full bg-[#F6F5F2] py-20 sm:py-24 lg:py-28 scroll-mt-[76px]">
+      <div className="max-w-7xl mx-auto px-5 sm:px-8 space-y-12">
+        {/* Editorial Section Header */}
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 border-b border-[#E4E2DC] pb-8">
+          <div className="space-y-2.5 max-w-2xl">
+            <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-[#095388]">
+              Precast Systems
+            </p>
+            <h2 className="text-3xl sm:text-4xl font-semibold tracking-[-0.02em] text-[#141619]">
+              Core Structural Components
+            </h2>
+          </div>
+
+          <Link
+            href="/products"
+            className="inline-flex items-center gap-2 text-[13.5px] font-medium text-[#141619] hover:text-[#095388] transition-colors shrink-0"
+          >
+            <span>View Full Product Catalog</span>
+            <ArrowRight className="h-4 w-4" strokeWidth={1.75} />
+          </Link>
         </div>
 
-        {/* 2x2 Visual Product Cards Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 lg:gap-8">
+        {/* 2x2 Architectural Editorial Grid */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-8 lg:gap-10">
           {PRODUCTS.map((prod, idx) => {
-            const Icon = prod.icon;
             const waUrl = `https://wa.me/254185218251?text=${encodeURIComponent(prod.whatsappMessage)}`;
 
             return (
-              <div
+              <article
                 key={idx}
-                className="relative h-[420px] rounded-2xl overflow-hidden group shadow-2xl transition-transform duration-500 hover:-translate-y-1.5"
+                className="bg-white border border-[#E4E2DC] rounded-[4px] overflow-hidden group flex flex-col"
               >
-                {/* Full-Bleed Product Photo */}
-                <Image
-                  src={prod.image}
-                  alt={prod.title}
-                  fill
-                  sizes="(max-width: 768px) 100vw, 50vw"
-                  className="object-cover object-center transition-transform duration-700 ease-out group-hover:scale-108"
-                />
+                {/* Clean Full-Bleed Photograph */}
+                <div className="relative aspect-[16/10] w-full overflow-hidden bg-[#ECEAE4]">
+                  <Image
+                    src={prod.image}
+                    alt={prod.title}
+                    fill
+                    sizes="(max-width: 768px) 100vw, 50vw"
+                    className="object-cover object-center transition-transform duration-700 ease-out group-hover:scale-[1.03]"
+                  />
+                </div>
 
-                {/* Smooth Bottom Dark Gradient */}
-                <div className="absolute inset-0 bg-gradient-to-t from-black via-black/45 to-transparent" />
-                <div className="absolute inset-0 bg-black/20 group-hover:bg-black/10 transition-colors duration-500" />
-
-                {/* Only 4 Elements Anchored to the Bottom-Left */}
-                <div className="absolute bottom-0 left-0 right-0 p-6 sm:p-8 space-y-3 z-10">
-                  
-                  {/* 1. Circular Outline Icon */}
-                  <div className="w-12 h-12 rounded-full border border-white/80 flex items-center justify-center text-white bg-black/30 backdrop-blur-xs transition-colors duration-300 group-hover:border-amber-400 group-hover:text-amber-400">
-                    <Icon className="w-5 h-5 stroke-[1.8]" />
+                {/* Crisp Editorial Caption Below */}
+                <div className="p-6 sm:p-7 flex flex-col flex-1 justify-between space-y-5">
+                  <div className="space-y-2">
+                    <p className="font-code text-[11px] uppercase tracking-[0.1em] text-[#6E7480]">
+                      {prod.spec}
+                    </p>
+                    <h3 className="text-xl font-semibold tracking-[-0.015em] text-[#141619]">
+                      {prod.title}
+                    </h3>
+                    <p className="text-[13.5px] leading-relaxed text-[#4B5262]">
+                      {prod.caption}
+                    </p>
                   </div>
 
-                  {/* 2. Bold Product Title */}
-                  <h3 className="text-xl sm:text-2xl font-black uppercase tracking-tight text-white leading-tight">
-                    {prod.title}
-                  </h3>
-
-                  {/* 3. Single 1-Line Caption (Max 10 Words) */}
-                  <p className="text-xs sm:text-sm font-medium text-slate-300 line-clamp-1">
-                    {prod.caption}
-                  </p>
-
-                  {/* 4. Pill Action Button */}
-                  <div className="pt-1">
+                  <div className="pt-4 border-t border-[#E4E2DC] flex items-center justify-between gap-4">
                     <a
                       href={waUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center justify-center px-6 py-2.5 rounded-full border border-white bg-transparent text-white text-xs font-black uppercase tracking-widest transition-all duration-300 hover:bg-white hover:text-black hover:scale-105 active:scale-95 shadow-md"
+                      className="inline-flex items-center gap-1.5 text-[13px] font-medium text-[#095388] hover:text-[#073F68] transition-colors"
                     >
-                      Inquire Now
+                      <span>Inquire via WhatsApp</span>
+                      <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={1.75} />
+                    </a>
+
+                    <a
+                      href="#calculator"
+                      className="text-[13px] font-medium text-[#6E7480] hover:text-[#141619] transition-colors"
+                    >
+                      Estimate Cost &rarr;
                     </a>
                   </div>
-
                 </div>
-              </div>
+              </article>
             );
           })}
         </div>
-
       </div>
     </section>
   );

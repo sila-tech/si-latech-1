@@ -22,8 +22,6 @@ export default function StaffLoginPage() {
     const firestore = useFirestore();
 
     useEffect(() => {
-        const storedSales = sessionStorage.getItem('sila-sales-auth');
-        if (storedSales) { router.push('/sales'); return; }
         const storedUser = sessionStorage.getItem(STAFF_SESSION_KEY);
         if (storedUser) {
             router.push('/staff');
@@ -33,14 +31,14 @@ export default function StaffLoginPage() {
     const handleLogin = async () => {
         setIsLoading(true);
         setError('');
-        
+
         try {
-            if (!firestore) throw new Error("Database offline");
-            
+            if (!firestore) throw new Error('Database offline');
+
             const staffRef = collection(firestore, 'staff');
             const q = query(staffRef, where('username', '==', username.toLowerCase().trim()), where('pin', '==', pin));
             const snapshot = await getDocs(q);
-            
+
             if (!snapshot.empty) {
                 const userData = snapshot.docs[0].data();
                 const sessionData = {
@@ -49,13 +47,10 @@ export default function StaffLoginPage() {
                     name: userData.name,
                     role: userData.role || 'staff'
                 };
-                
+
                 if (sessionData.role === 'admin') {
                     sessionStorage.setItem('sila-admin-auth', JSON.stringify(sessionData));
                     router.push('/admin');
-                } else if (sessionData.role === 'sales') {
-                    sessionStorage.setItem('sila-sales-auth', JSON.stringify(sessionData));
-                    router.push('/sales');
                 } else {
                     sessionStorage.setItem(STAFF_SESSION_KEY, JSON.stringify(sessionData));
                     router.push('/staff');
@@ -114,7 +109,7 @@ export default function StaffLoginPage() {
                             {error && <p className="text-sm text-destructive text-center font-medium mt-2">{error}</p>}
                         </div>
                         <Button onClick={handleLogin} className="w-full h-11 bg-slate-900 hover:bg-slate-800" disabled={isLoading || !username || !pin}>
-                            {isLoading ? <Loader2 className="animate-spin" /> : <Shield className="mr-2" />}
+                            {isLoading ? <Loader2 className="animate-spin mr-2" /> : <Shield className="mr-2" />}
                             {isLoading ? 'Verifying...' : 'Secure Login'}
                         </Button>
                     </CardContent>

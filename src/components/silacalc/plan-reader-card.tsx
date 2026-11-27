@@ -24,7 +24,6 @@ import {
   HardHat, 
   Loader2, 
   UploadCloud, 
-  Wand2, 
   Eye, 
   Trash2, 
   Plus, 
@@ -32,7 +31,6 @@ import {
   Ruler, 
   AlertTriangle, 
   CheckCircle2, 
-  Sparkles, 
   Scale,
   RefreshCw,
   AlertCircle,
@@ -227,7 +225,7 @@ export function PlanReaderCard() {
     setIsCalibrating(false);
     toast({
       title: 'Calibration Reset',
-      description: 'Scale reverted to automatic AI detection mode.',
+      description: 'Scale reverted to automatic drawing detection.',
     });
   };
 
@@ -243,11 +241,11 @@ export function PlanReaderCard() {
 
     setIsProcessing(true);
     setAnalysisError(null);
-    setProcessingStatus('Running Autonomous Local Analysis...');
+    setProcessingStatus('Extracting room dimensions...');
 
     toast({
-      title: 'Autonomous Local Analysis',
-      description: 'Analyzing CAD geometry and room schedules on-device (100% offline, $0 APIs).',
+      title: 'Reading Floor Plan',
+      description: 'Extracting room spans and dimensions from your architectural drawing.',
     });
 
     try {
@@ -283,8 +281,8 @@ export function PlanReaderCard() {
 
         setIsReviewOpen(true);
         toast({
-          title: 'Plan Analyzed Autonomously (100% Local)',
-          description: `Extracted ${localResult.rooms.length} rooms & balconies without external APIs. Reviewing layout.`,
+          title: 'Floor Plan Extracted',
+          description: `Identified ${localResult.rooms.length} room spaces ready for review.`,
         });
         return;
       } else {
@@ -456,39 +454,35 @@ export function PlanReaderCard() {
 
   return (
     <>
-      <Card className="border-none shadow-xl bg-gradient-to-br from-slate-900 to-slate-950 text-white rounded-2xl overflow-hidden relative transition-all duration-300 hover:shadow-2xl hover:scale-[1.01]">
-        <div className="absolute -top-12 -right-12 w-32 h-32 bg-sky-500/20 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute -bottom-12 -left-12 w-32 h-32 bg-indigo-500/20 rounded-full blur-3xl pointer-events-none" />
-
-        <CardHeader className="pb-3 relative z-10">
-          <div className="flex items-center justify-between">
-            <CardTitle className="font-headline text-2xl text-slate-100 flex items-center gap-3">
-              <div className="p-2 bg-sky-500/10 border border-sky-500/30 rounded-xl text-sky-400">
-                <UploadCloud size={24} className={isProcessing ? 'animate-bounce' : ''} />
+      <Card className="border border-[#E4E2DC] shadow-none bg-white text-[#141619] rounded-[6px] overflow-hidden">
+        <CardHeader className="pb-4 border-b border-[#E4E2DC] bg-[#FAF9F7]">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <CardTitle className="font-headline text-lg font-semibold text-[#141619] flex items-center gap-2.5">
+              <div className="p-2 bg-white border border-[#E4E2DC] rounded-[4px] text-[#095388]">
+                <UploadCloud size={18} strokeWidth={1.75} />
               </div>
-              AI Plan Reader
+              <span>Blueprint Plan Upload</span>
             </CardTitle>
-            <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-sky-500/10 border border-sky-500/20 text-sky-300 text-xs font-bold">
-              <Sparkles size={13} className="text-sky-400" />
-              <span>Multi-Stage Vision</span>
-            </div>
+            <span className="font-code px-2.5 py-1 rounded-[4px] bg-white border border-[#E4E2DC] text-[#6E7480] text-[11px] font-medium">
+              PDF &middot; PNG &middot; JPG
+            </span>
           </div>
-          <CardDescription className="text-slate-400 text-sm mt-2 leading-relaxed">
-            Upload any house plan, CAD drawing, or blueprint (PDF, JPG, PNG). Our neural model extracts room spans, checks beam orientations, and applies geometric constraint verification.
+          <CardDescription className="text-[#4B5262] text-[13px] mt-1.5 leading-relaxed">
+            Upload an architectural floor plan or CAD drawing to extract room dimensions and beam spans automatically for review.
           </CardDescription>
         </CardHeader>
         
-        <CardContent className="space-y-3 relative z-10">
+        <CardContent className="space-y-4 pt-5">
           <div className="space-y-1.5">
-            <Label htmlFor="plan-file" className="font-bold text-slate-300 text-sm flex justify-between items-center">
-              <span>Blueprint File (PDF / PNG / JPG)</span>
-              {file && <span className="text-xs text-sky-400 font-semibold truncate max-w-[200px]">{file.name}</span>}
+            <Label htmlFor="plan-file" className="font-medium text-[#141619] text-xs flex justify-between items-center">
+              <span>Architectural Drawing File</span>
+              {file && <span className="text-xs text-[#095388] font-medium truncate max-w-[220px]">{file.name}</span>}
             </Label>
-            <div className="relative group/input">
+            <div className="relative">
               <Input
                 id="plan-file"
                 type="file"
-                className="bg-slate-800/50 border border-slate-700/80 text-slate-200 placeholder-slate-500 shadow-inner rounded-xl h-11 flex items-center px-4 file:bg-sky-500 file:text-white file:border-none file:px-3 file:py-1 file:rounded-md file:mr-3 file:font-semibold file:cursor-pointer hover:border-slate-600 transition-colors duration-200 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                className="bg-white border border-[#D8D5CD] text-[#141619] shadow-none rounded-[4px] h-11 flex items-center px-3 file:bg-[#095388] file:text-white file:border-none file:px-3 file:py-1 file:rounded-[3px] file:mr-3 file:text-xs file:font-medium file:cursor-pointer hover:border-[#095388] transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 onChange={handleFileChange}
                 accept="image/jpeg,image/png,application/pdf"
                 disabled={isProcessing}
@@ -498,7 +492,7 @@ export function PlanReaderCard() {
 
           {/* Interactive Scale Calibrator & Context Notes bar */}
           {imageUri && (
-            <div className="p-3 bg-slate-800/60 border border-slate-700/60 rounded-xl space-y-2.5">
+            <div className="p-3.5 bg-[#FAF9F7] border border-[#E4E2DC] rounded-[4px] space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <Button
@@ -509,37 +503,37 @@ export function PlanReaderCard() {
                       setIsCalibrating(!isCalibrating);
                       setCalibPoints([]);
                     }}
-                    className={`h-8 text-xs font-bold rounded-lg flex items-center gap-1.5 ${
+                    className={`h-8 text-xs font-medium rounded-[4px] flex items-center gap-1.5 ${
                       isCalibrating 
-                        ? 'bg-amber-500 hover:bg-amber-600 text-slate-950 font-black' 
-                        : 'border-slate-600 bg-slate-700/40 text-slate-200 hover:bg-slate-700'
+                        ? 'bg-[#095388] hover:bg-[#073F68] text-white' 
+                        : 'border-[#D8D5CD] bg-white text-[#141619] hover:bg-[#F6F5F2]'
                     }`}
                   >
                     <Ruler size={13} />
-                    {isCalibrating ? 'Click 2 Points on Blueprint' : 'Calibrate Scale (2-Point)'}
+                    {isCalibrating ? 'Click 2 Points on Drawing' : 'Calibrate Scale (2-Point)'}
                   </Button>
                   
                   {calibrationScale ? (
-                    <span className="text-[11px] font-bold text-emerald-400 flex items-center gap-1 bg-emerald-950/40 border border-emerald-500/30 px-2 py-0.5 rounded-md">
-                      <CheckCircle2 size={11} /> 1m ≈ {calibrationScale}px
-                      <button onClick={resetCalibration} title="Reset scale" className="text-slate-400 hover:text-red-400 ml-1">
+                    <span className="text-[11px] font-medium text-[#095388] flex items-center gap-1 bg-[#EEF5FA] border border-[#095388]/20 px-2 py-0.5 rounded-[4px]">
+                      <CheckCircle2 size={11} /> 1m &approx; {calibrationScale}px
+                      <button onClick={resetCalibration} title="Reset scale" className="text-[#6E7480] hover:text-red-600 ml-1">
                         <RefreshCw size={10} />
                       </button>
                     </span>
                   ) : (
-                    <span className="text-[11px] text-slate-400 font-medium">Auto-detecting scale</span>
+                    <span className="text-[11px] text-[#6E7480]">Automatic scale detection</span>
                   )}
                 </div>
 
                 {isCalibrating && (
-                  <div className="flex items-center gap-1.5 text-xs text-amber-300">
+                  <div className="flex items-center gap-1.5 text-xs text-[#141619]">
                     <span>Span:</span>
                     <input
                       type="number"
                       step="0.1"
                       value={calibDistanceM}
                       onChange={(e) => setCalibDistanceM(parseFloat(e.target.value) || 0.9)}
-                      className="w-16 h-6 px-1.5 bg-slate-900 border border-amber-500/60 rounded text-center text-xs font-bold text-amber-300"
+                      className="w-16 h-7 px-1.5 bg-white border border-[#095388] rounded-[4px] text-center text-xs font-semibold text-[#141619]"
                     />
                     <span>m</span>
                   </div>
@@ -551,13 +545,13 @@ export function PlanReaderCard() {
                 <div 
                   ref={imageContainerRef}
                   onClick={handleImageClick}
-                  className="relative w-full h-48 bg-slate-950 rounded-lg overflow-hidden border border-amber-500/40 flex items-center justify-center cursor-crosshair select-none"
+                  className="relative w-full h-48 bg-[#141619] rounded-[4px] overflow-hidden border border-[#E4E2DC] flex items-center justify-center cursor-crosshair select-none"
                 >
                   <img src={imageUri} alt="Calibrate blueprint" className="max-w-full max-h-full object-contain pointer-events-none" />
                   <svg className="absolute inset-0 w-full h-full pointer-events-none" viewBox="0 0 1000 1000" preserveAspectRatio="none">
                     {calibPoints.map((pt, idx) => (
                       <g key={idx}>
-                        <circle cx={pt.x} cy={pt.y} r="12" fill={idx === 0 ? "#ef4444" : "#3b82f6"} stroke="#ffffff" strokeWidth="2" />
+                        <circle cx={pt.x} cy={pt.y} r="12" fill={idx === 0 ? "#ef4444" : "#095388"} stroke="#ffffff" strokeWidth="2" />
                         <text x={pt.x + 14} y={pt.y + 5} fill="#ffffff" fontSize="24" fontWeight="bold">P{idx + 1}</text>
                       </g>
                     ))}
@@ -567,13 +561,13 @@ export function PlanReaderCard() {
                         y1={calibPoints[0].y}
                         x2={calibPoints[1].x}
                         y2={calibPoints[1].y}
-                        stroke="#f59e0b"
+                        stroke="#095388"
                         strokeWidth="4"
                         strokeDasharray="8 4"
                       />
                     )}
                   </svg>
-                  <div className="absolute top-2 left-2 px-2 py-1 bg-slate-900/90 border border-amber-500/40 rounded text-[10px] text-amber-300 font-bold">
+                  <div className="absolute top-2 left-2 px-2 py-1 bg-white/95 border border-[#E4E2DC] rounded-[3px] text-[10px] text-[#141619] font-medium">
                     {calibPoints.length === 0 ? 'Click Start Point (e.g. Door Left Edge)' : 'Click End Point (e.g. Door Right Edge)'}
                   </div>
                 </div>
@@ -581,13 +575,13 @@ export function PlanReaderCard() {
 
               {/* User Context Hint */}
               <div className="flex items-center gap-2 pt-1">
-                <span className="text-[11px] font-semibold text-slate-400 shrink-0">Note:</span>
+                <span className="text-[11px] font-medium text-[#6E7480] shrink-0">Note:</span>
                 <input
                   type="text"
                   value={customNote}
                   onChange={(e) => setCustomNote(e.target.value)}
                   placeholder="Optional hint (e.g. '3-bedroom bungalow ground floor')"
-                  className="bg-slate-900/60 border border-slate-700/60 text-slate-200 text-xs px-2.5 py-1 rounded-md w-full focus:outline-none focus:border-sky-500 placeholder-slate-500"
+                  className="bg-white border border-[#D8D5CD] text-[#141619] text-xs px-2.5 py-1.5 rounded-[4px] w-full focus:outline-none focus:border-[#095388] placeholder-[#9CA3AF]"
                 />
               </div>
             </div>
@@ -595,47 +589,37 @@ export function PlanReaderCard() {
 
           {/* Analysis Notice / Error Alert */}
           {analysisError && (
-            <div className="p-3 bg-red-950/60 border border-red-500/40 rounded-xl space-y-1.5 text-xs text-red-200 animate-in fade-in duration-200">
+            <div className="p-3 bg-red-50 border border-red-200 rounded-[4px] space-y-1 text-xs text-red-800">
               <div className="flex items-start gap-2">
-                <AlertCircle className="h-4 w-4 text-red-400 shrink-0 mt-0.5" />
+                <AlertCircle className="h-4 w-4 text-red-600 shrink-0 mt-0.5" />
                 <div className="space-y-1">
-                  <p className="font-bold text-red-300">Blueprint Analysis Notice</p>
-                  <p className="leading-relaxed text-red-200/90">{analysisError}</p>
-                  {analysisError.includes('aistudio.google.com') && (
-                    <a 
-                      href="https://aistudio.google.com/" 
-                      target="_blank" 
-                      rel="noopener noreferrer" 
-                      className="inline-flex items-center gap-1 font-bold text-sky-400 hover:text-sky-300 underline mt-1"
-                    >
-                      Open Google AI Studio &rarr;
-                    </a>
-                  )}
+                  <p className="font-semibold text-red-900">Blueprint Reading Notice</p>
+                  <p className="leading-relaxed text-red-700">{analysisError}</p>
                 </div>
               </div>
             </div>
           )}
         </CardContent>
 
-        <CardFooter className="pt-2 relative z-10 flex flex-col sm:flex-row gap-3">
+        <CardFooter className="pt-0 pb-5 flex flex-col sm:flex-row gap-3">
           <Button 
             onClick={handleAnalyze} 
             disabled={isProcessing || !file}
-            className={`flex-1 font-bold h-12 shadow-lg rounded-xl transition-all duration-300 flex items-center justify-center gap-2 ${
+            className={`flex-1 font-medium h-11 rounded-[4px] shadow-none transition-colors flex items-center justify-center gap-2 ${
               file 
-                ? 'bg-gradient-to-r from-sky-500 to-indigo-600 hover:from-sky-400 hover:to-indigo-500 text-white transform active:scale-[0.98]' 
-                : 'bg-slate-800 text-slate-500 cursor-not-allowed border border-slate-700/40'
+                ? 'bg-[#095388] hover:bg-[#073F68] text-white' 
+                : 'bg-[#F6F5F2] text-[#9CA3AF] cursor-not-allowed border border-[#E4E2DC]'
             }`}
           >
             {isProcessing ? (
               <>
-                <Loader2 className="animate-spin text-sky-200" size={20} />
+                <Loader2 className="animate-spin text-white" size={16} />
                 <span className="truncate max-w-[280px] sm:max-w-none">{processingStatus}</span>
               </>
             ) : (
               <>
-                <Wand2 size={20} />
-                <span>Extract &amp; Review Blueprint</span>
+                <Ruler size={16} />
+                <span>Extract &amp; Review Rooms</span>
               </>
             )}
           </Button>
@@ -644,9 +628,9 @@ export function PlanReaderCard() {
               type="button"
               variant="outline"
               onClick={() => setIsReviewOpen(true)}
-              className="h-12 px-4 border-sky-500/40 bg-sky-500/10 text-sky-300 hover:bg-sky-500/20 font-bold rounded-xl flex items-center gap-2"
+              className="h-11 px-4 border-[#D8D5CD] bg-white text-[#141619] hover:bg-[#F6F5F2] font-medium rounded-[4px] flex items-center gap-2"
             >
-              <Eye size={18} />
+              <Eye size={16} />
               <span>View Saved ({parsedRooms.length} Rooms)</span>
             </Button>
           )}
@@ -655,12 +639,12 @@ export function PlanReaderCard() {
 
       {/* Blueprint Parsing Review Modal */}
       <Dialog open={isReviewOpen} onOpenChange={setIsReviewOpen}>
-        <DialogContent className="max-w-5xl w-[95vw] h-[90vh] flex flex-col p-6 rounded-2xl overflow-hidden border-slate-200 bg-white">
-          <DialogHeader className="pb-3 border-b border-slate-100 shrink-0">
+        <DialogContent className="max-w-5xl w-[95vw] h-[90vh] flex flex-col p-6 rounded-[6px] overflow-hidden border-[#E4E2DC] bg-white">
+          <DialogHeader className="pb-3 border-b border-[#E4E2DC] shrink-0">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <DialogTitle className="font-headline text-2xl font-black text-slate-900 flex items-center gap-2">
-                <HardHat className="text-primary" size={22} />
-                AI Blueprint Review Window
+              <DialogTitle className="font-headline text-xl font-semibold text-[#141619] flex items-center gap-2">
+                <HardHat className="text-[#095388]" size={20} />
+                Floor Plan Schedule Review
               </DialogTitle>
               <div className="flex items-center gap-2">
                 {detectedScale && (

@@ -407,12 +407,12 @@ export function QuickQuoteCard() {
         <Button
           type="button"
           onClick={() => handleApplyEstimate(selectedBeamType)}
-          className="w-full bg-slate-900 hover:bg-slate-800 text-white font-bold h-12 shadow-md flex items-center justify-center gap-2"
+          className="w-full bg-[#095388] hover:bg-[#073F68] text-white font-medium h-11 rounded-[4px] shadow-none flex items-center justify-center gap-2"
         >
-          <Wand2 size={18} />
+          <Calculator size={16} />
           {generatedRooms.length > 0
             ? `Apply ${selectedBeamType === 'tbeam' ? 'T-Beam' : 'Flat Beam'} Estimate (${generatedRooms.length} Bays)`
-            : 'Generate Estimate'}
+            : 'Apply Estimate'}
         </Button>
       </CardFooter>
     </Card>

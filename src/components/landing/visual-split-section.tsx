@@ -5,60 +5,74 @@ import Image from 'next/image';
 
 export function VisualSplitSection() {
   return (
-    <section id="comparison" className="w-full min-h-[70vh] grid grid-cols-1 md:grid-cols-2 scroll-mt-[60px] bg-black">
-      
-      {/* Panel 1: Conventional Slab (Before / Traditional) */}
-      <div className="relative min-h-[50vh] md:min-h-[70vh] overflow-hidden group">
-        <Image
-          src="/hero-tbeams/tbeam-hero-2.webp"
-          alt="Conventional Timber Shuttered Slab Construction"
-          fill
-          sizes="(max-width: 768px) 100vw, 50vw"
-          className="object-cover object-center grayscale contrast-125 transition-transform duration-700 group-hover:scale-105"
-        />
-        {/* Dark Gradient Overlay */}
-        <div className="absolute inset-0 bg-gradient-to-b from-black/85 via-black/45 to-black/85" />
-
-        {/* Top-Left Overlay (Mode label, Headline, 1 Short Sentence) */}
-        <div className="absolute top-10 left-8 sm:top-14 sm:left-12 max-w-md space-y-2.5 z-10">
-          <span className="text-[11px] font-black uppercase tracking-[0.25em] text-red-400 block">
-            CONVENTIONAL IN-SITU
-          </span>
-          <h3 className="text-2xl sm:text-4xl font-black uppercase tracking-tight text-white leading-tight">
-            WEEKS OF TIMBER PROPPING
-          </h3>
-          <p className="text-xs sm:text-sm font-medium text-slate-300 leading-relaxed">
-            Heavy timber wastage, sagging deflection risks, and 28-day curing delays.
+    <section id="comparison" className="w-full bg-white py-20 sm:py-24 lg:py-28 border-t border-[#E4E2DC] scroll-mt-[76px]">
+      <div className="max-w-7xl mx-auto px-5 sm:px-8 space-y-12">
+        {/* Section Header */}
+        <div className="max-w-2xl space-y-2.5">
+          <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-[#095388]">
+            Method Comparison
+          </p>
+          <h2 className="text-3xl sm:text-4xl font-semibold tracking-[-0.02em] text-[#141619]">
+            Conventional Shuttering vs. Precast Slabs
+          </h2>
+          <p className="text-[14.5px] text-[#4B5262] leading-relaxed">
+            A direct look at the workspace, timeline, and structural efficiency underneath your slab.
           </p>
         </div>
-      </div>
 
-      {/* Panel 2: SI-LATECH Precast Slab (After / Advanced) */}
-      <div className="relative min-h-[50vh] md:min-h-[70vh] overflow-hidden group border-t md:border-t-0 md:border-l border-white/10">
-        <Image
-          src="/hero-tbeams/tbeam-hero-1.webp"
-          alt="SI-LATECH Modern Precast Ribbed Slab Installation"
-          fill
-          sizes="(max-width: 768px) 100vw, 50vw"
-          className="object-cover object-center transition-transform duration-700 group-hover:scale-105"
-        />
-        {/* Vibrant Gradient Overlay */}
-        <div className="absolute inset-0 bg-gradient-to-b from-black/85 via-black/40 to-black/85" />
+        {/* 2-Column Editorial Photo Comparison */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-8 lg:gap-10">
+          {/* Panel 1: Traditional In-Situ Timber Slab */}
+          <div className="space-y-4">
+            <div className="relative aspect-[4/3] w-full overflow-hidden rounded-[4px] border border-[#E4E2DC] bg-[#ECEAE4]">
+              <Image
+                src="/visuals/compare-timber.jpg"
+                alt="Conventional in-situ concrete slab with dense timber props and shuttering"
+                fill
+                sizes="(max-width: 768px) 100vw, 50vw"
+                className="object-cover object-center"
+              />
+            </div>
 
-        {/* Top-Left Overlay (Mode label, Headline, 1 Short Sentence) */}
-        <div className="absolute top-10 left-8 sm:top-14 sm:left-12 max-w-md space-y-2.5 z-10">
-          <span className="text-[11px] font-black uppercase tracking-[0.25em] text-emerald-400 block">
-            SI-LATECH PRECAST SYSTEM
-          </span>
-          <h3 className="text-2xl sm:text-4xl font-black uppercase tracking-tight text-white leading-tight">
-            SAME-DAY WALKABLE SLAB
-          </h3>
-          <p className="text-xs sm:text-sm font-medium text-amber-300/90 leading-relaxed">
-            Zero timber shuttering, immediate working deck, and 40% overall cost savings.
-          </p>
+            <div className="space-y-1.5 pt-1">
+              <p className="font-code text-[11px] uppercase tracking-[0.12em] text-[#6E7480]">
+                Traditional In-Situ Method
+              </p>
+              <h3 className="text-xl font-semibold tracking-[-0.015em] text-[#141619]">
+                Timber Propping &amp; 28-Day Delays
+              </h3>
+              <p className="text-[13.5px] text-[#4B5262] leading-relaxed">
+                Requires dense eucalyptus propping, costly plywood shuttering, heavy site steel fixing, and weeks of curing before internal finishing can begin.
+              </p>
+            </div>
+          </div>
+
+          {/* Panel 2: SI-LATECH Precast Beam & Block */}
+          <div className="space-y-4">
+            <div className="relative aspect-[4/3] w-full overflow-hidden rounded-[4px] border border-[#E4E2DC] bg-[#ECEAE4]">
+              <Image
+                src="/visuals/compare-precast.jpg"
+                alt="Open unobstructed interior space beneath a SI-LATECH precast beam and block slab"
+                fill
+                sizes="(max-width: 768px) 100vw, 50vw"
+                className="object-cover object-center"
+              />
+            </div>
+
+            <div className="space-y-1.5 pt-1">
+              <p className="font-code text-[11px] uppercase tracking-[0.12em] text-[#095388]">
+                SI-LATECH Precast System
+              </p>
+              <h3 className="text-xl font-semibold tracking-[-0.015em] text-[#141619]">
+                Clear Span &amp; Immediate Working Deck
+              </h3>
+              <p className="text-[13.5px] text-[#4B5262] leading-relaxed">
+                Eliminates timber deck formwork, leaves floor space unobstructed below, reduces wet concrete volume by 30%, and accelerates plastering and MEP trades.
+              </p>
+            </div>
+          </div>
         </div>
       </div>
-
     </section>
   );
 }

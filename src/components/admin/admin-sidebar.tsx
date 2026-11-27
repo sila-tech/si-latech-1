@@ -42,7 +42,6 @@ export type AdminSection =
     | 'marketing_ai'
     | 'products'
     | 'partners'
-    | 'sales'
     | 'team';
 
 interface NavItem {
@@ -65,7 +64,6 @@ const NAV_ITEMS: NavItem[] = [
     { id: 'marketing_ai', label: 'Marketing AI', icon: Megaphone,       activeBg: 'bg-rose-600',    activeText: 'text-white font-bold',    iconColor: 'text-white' },
     { id: 'products',     label: 'Products',     icon: Package,         activeBg: 'bg-amber-600',   activeText: 'text-white font-bold',    iconColor: 'text-white' },
     { id: 'partners',     label: 'Partners',     icon: Building2,       activeBg: 'bg-teal-600',    activeText: 'text-white font-bold',    iconColor: 'text-white' },
-    { id: 'sales',        label: 'Sales & Reps', icon: Target,         activeBg: 'bg-emerald-600', activeText: 'text-white font-bold',    iconColor: 'text-white' },
     { id: 'team',         label: 'Team',         icon: Users,           activeBg: 'bg-indigo-600',  activeText: 'text-white font-bold',  iconColor: 'text-white', superAdminOnly: true },
 ];
 

@@ -118,13 +118,19 @@ type ProjectTotals = {
     totalProps: number;
   };
   lintelSteel: LintelSteelCalculation;
+  beamType?: 'flat' | 'tbeam' | 'hybrid';
+  isHybrid?: boolean;
+  beamsTonnage?: number;
+  blocksTonnage?: number;
+  totalTonnage?: number;
+  hybridBreakdown?: any;
 };
 
 interface CalculatorContextType {
   rooms: Room[];
   setRooms: (rooms: Room[]) => void;
   addRoom: () => void;
-  updateRoom: (id: string, keyOrUpdates: 'name' | 'length' | 'width' | 'shape' | 'trapezium' | Partial<Room>, value?: any) => void;
+  updateRoom: (id: string, keyOrUpdates: 'name' | 'length' | 'width' | 'shape' | 'trapezium' | 'beamType' | 'singleBeamOnly' | Partial<Room>, value?: any) => void;
   deleteRoom: (id: string) => void;
   settings: CalculationDefaults;
   setSettings: React.Dispatch<React.SetStateAction<CalculationDefaults>>;
@@ -220,9 +226,9 @@ export type PricingRates = {
 };
 
 const DEFAULT_PRICING_RATES: PricingRates = {
-  beamFlatRate: 545,
+  beamFlatRate: 520,
   beamTbeamRate: 1200,
-  blockFlatRate: 90,
+  blockFlatRate: 85,
   blockTbeamRate: 100,
   cementRate: 800,
   sandRate: 3000,
@@ -254,20 +260,20 @@ export const CalculatorProvider = ({ children }: { children: ReactNode }) => {
   const [logoUrl, setLogoUrlState] = useState<string | null>(null);
   const [displayUnit, setDisplayUnit] = useState<'m' | 'ft'>('m');
   const [costEstimationEnabled, setCostEstimationEnabled] = useState<boolean>(false);
-  const [pricingRates, setPricingRates] = useState<PricingRates>(() => {
-    if (typeof window !== 'undefined') {
-      try {
-        const cached = localStorage.getItem('sila-pricing-rates');
-        if (cached) {
-          return {
-            ...DEFAULT_PRICING_RATES,
-            ...JSON.parse(cached),
-          };
-        }
-      } catch (e) {}
-    }
-    return DEFAULT_PRICING_RATES;
-  });
+  const [pricingRates, setPricingRates] = useState<PricingRates>(DEFAULT_PRICING_RATES);
+
+  // Hydrate cached pricing rates client-side after mount to prevent SSR hydration mismatch
+  useEffect(() => {
+    try {
+      const cached = localStorage.getItem('sila-pricing-rates');
+      if (cached) {
+        setPricingRates((prev) => ({
+          ...prev,
+          ...JSON.parse(cached),
+        }));
+      }
+    } catch (e) {}
+  }, []);
   const { toast } = useToast();
   const { firestore } = useFirebase();
 
@@ -603,7 +609,7 @@ export const CalculatorProvider = ({ children }: { children: ReactNode }) => {
     ]);
   };
 
-  const updateRoom = (id: string, keyOrUpdates: 'name' | 'length' | 'width' | 'shape' | 'trapezium' | Partial<Room>, value?: any) => {
+  const updateRoom = (id: string, keyOrUpdates: 'name' | 'length' | 'width' | 'shape' | 'trapezium' | 'beamType' | 'singleBeamOnly' | Partial<Room>, value?: any) => {
     setRooms(
       rooms.map((room) => {
         if (room.id !== id) return room;
@@ -628,25 +634,42 @@ export const CalculatorProvider = ({ children }: { children: ReactNode }) => {
   };
   
 
+  const effectiveSettings: CalculationDefaults = useMemo(() => ({
+    ...settings,
+    beamFlatRate: pricingRates.beamFlatRate || settings.beamFlatRate || 520,
+    beamTbeamRate: pricingRates.beamTbeamRate || settings.beamTbeamRate || 1200,
+    blockFlatRate: pricingRates.blockFlatRate || settings.blockFlatRate || 85,
+    blockTbeamRate: pricingRates.blockTbeamRate || settings.blockTbeamRate || 100,
+    noDoubleOnBalconies: settings.noDoubleOnBalconies !== false,
+  }), [settings, pricingRates]);
+
   const perRoomCalculations: PerRoomCalculation[] = useMemo(() => {
-    const BEAM_PRICE_PER_METER = settings.beamType === 'tbeam' ? (pricingRates.beamTbeamRate || 1200) : (pricingRates.beamFlatRate || 545); 
     return rooms.map((r) => {
-      const roomCalcs = calcRoomBlocksAndBeams(r.length, r.width, settings, BEAM_PRICE_PER_METER, r.name, true, r.trapezium);
-      const concreteCalcs = calcConcrete(roomCalcs, settings);
-      const brcCalcs = calcBRC(concreteCalcs.area, settings);
-      const timberCalcs = calcTimberAndProps(r, settings);
+      const roomBeamType: 'flat' | 'tbeam' = r.beamType || effectiveSettings.beamType || 'flat';
+      const roomSettings: CalculationDefaults = {
+        ...effectiveSettings,
+        beamType: roomBeamType,
+        singleBeamsOnly: !!(r.singleBeamOnly || effectiveSettings.singleBeamsOnly || effectiveSettings.forceSingleBeams),
+      };
+      const beamPrice = roomBeamType === 'tbeam'
+        ? (effectiveSettings.beamTbeamRate || 1200)
+        : (effectiveSettings.beamFlatRate || 520);
+      const roomCalcs = calcRoomBlocksAndBeams(r.length, r.width, roomSettings, beamPrice, r.name, true, r.trapezium);
+      const concreteCalcs = calcConcrete(roomCalcs, roomSettings);
+      const brcCalcs = calcBRC(concreteCalcs.area, roomSettings);
+      const timberCalcs = calcTimberAndProps(r, roomSettings);
       return { room: r, roomCalcs, concreteCalcs, brcCalcs, timberCalcs };
     });
-  }, [rooms, settings]);
+  }, [rooms, effectiveSettings]);
 
   const aggregatedBreakdown: AggregatedRoomGroup[] = useMemo(() => {
-    return getAggregatedRoomBreakdown(rooms, settings);
-  }, [rooms, settings]);
+    return getAggregatedRoomBreakdown(rooms, effectiveSettings);
+  }, [rooms, effectiveSettings]);
 
 
   const totals: ProjectTotals = useMemo(() => {
-    return calculateProjectTotals(rooms, settings, lintelLength, true, buildingBlocks);
-  }, [rooms, settings, lintelLength, buildingBlocks]);
+    return calculateProjectTotals(rooms, effectiveSettings, lintelLength, true, buildingBlocks);
+  }, [rooms, effectiveSettings, lintelLength, buildingBlocks]);
   
   return (
     <CalculatorContext.Provider

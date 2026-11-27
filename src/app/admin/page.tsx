@@ -51,7 +51,6 @@ import { PortfolioManagement } from '@/components/admin/portfolio-management';
 import { ProductManagement } from '@/components/admin/product-management';
 import { PartnerManagement } from '@/components/admin/partner-management';
 import { MarketingAiManagement } from '@/components/admin/marketing-ai-management';
-import { SalesManagement } from '@/components/admin/sales-management';
 import { AdminSidebar, type AdminSection } from '@/components/admin/admin-sidebar';
 import { AdminProjectEditorModal } from '@/components/admin/admin-project-editor-modal';
 import { AdminOperationsAiModal } from '@/components/admin/admin-operations-ai-modal';
@@ -609,12 +608,6 @@ export default function AdminDashboardPage() {
                                                                         : 'Date N/A'}
                                                                 </span>
                                                             </div>
-                                                            {proj.salesRep && (
-                                                                <div className={`flex items-center gap-2 text-xs font-semibold ${isAmber ? 'text-slate-950 font-bold' : 'text-white font-bold'}`}>
-                                                                    <User size={13} className="shrink-0 opacity-80" />
-                                                                    <span>Rep: {proj.salesRepName || proj.salesRep}</span>
-                                                                </div>
-                                                            )}
                                                         </CardContent>
                                                     </div>
 
@@ -796,7 +789,6 @@ export default function AdminDashboardPage() {
             case 'marketing_ai': return <MarketingAiManagement />;
             case 'products': return <ProductManagement />;
             case 'partners': return <PartnerManagement />;
-            case 'sales': return <SalesManagement />;
             case 'team': return isSuperAdmin ? <StaffManagement /> : null;
             default: return null;
         }
