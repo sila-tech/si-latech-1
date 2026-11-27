@@ -41,6 +41,7 @@ import { useToast } from '@/hooks/use-toast';
 import { useFirebase } from '@/firebase';
 import { doc, setDoc, addDoc, updateDoc, collection, query, where, getDocs, serverTimestamp } from 'firebase/firestore';
 import { calculatePromaxSettlement } from '@/lib/promax-settlement';
+import { syncRunningProjectToFinances } from '@/lib/project-finance-sync';
 import { analyzePlan } from '@/ai/flows/analyze-plan-flow';
 import { analyzePlanLocally } from '@/lib/local-plan-analyzer';
 import type { Room, CalculationDefaults } from '@/lib/calculator';
@@ -450,6 +451,16 @@ export function AdminProjectEditorModal({
           createdAt: serverTimestamp()
         });
         currentProjId = newDocRef.id;
+      }
+
+      // Automatically upload/update Finances ledger when project is set to Running (or updated while Running)
+      if (currentProjId && (status === 'running' || (status === 'finished' && project?.status === 'running'))) {
+        await syncRunningProjectToFinances(
+          firestore,
+          { ...projectPayload, id: currentProjId },
+          pricingRates,
+          liveSettlement
+        );
       }
 
       const quoteNumber =

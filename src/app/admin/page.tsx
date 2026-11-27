@@ -37,6 +37,7 @@ import {
     MoreVertical,
     BarChart3,
     Sparkles,
+    PlayCircle,
 } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { format, isToday, isYesterday, isThisWeek } from 'date-fns';
@@ -44,6 +45,7 @@ import { useCalculator } from '@/context/calculator-context';
 import { generateQuotePdf, generatePromaxPdf, generateProfitRequestPdf, generateMaterialSchedulePdf, generateTechnicalLayoutPdf, exportLayoutSheetToPdf } from '@/lib/pdf-utils';
 import { calcRoomBlocksAndBeams, calculateProjectTotals, calcBilledBlocks, DEFAULTS } from '@/lib/calculator';
 import { calculatePromaxSettlement } from '@/lib/promax-settlement';
+import { markProjectAsRunning } from '@/lib/project-finance-sync';
 import { PromaxSettlementPanel } from '@/components/admin/promax-settlement-panel';
 import { RoomLayoutVisualizer } from '@/components/silacalc/room-layout-visualizer';
 import { StaffManagement } from '@/components/admin/staff-management';
@@ -257,6 +259,29 @@ export default function AdminDashboardPage() {
         }).sort((a: any, b: any) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
     }, [projects, searchQuery, projectStatusFilter]);
 
+    const handleMarkProjectRunning = async (proj: any) => {
+        if (!firestore || !proj?.id) return;
+        try {
+            const { settlement } = await markProjectAsRunning(firestore, proj, pricingRates);
+            setSelectedProject((prev: any) =>
+                prev && prev.id === proj.id
+                    ? { ...prev, status: 'running', profit: Number(settlement.totalNetDue.toFixed(2)) }
+                    : prev
+            );
+            toast({
+                title: 'Project Marked Running & Finances Uploaded',
+                description: `"${getProjectName(proj)}" is now Running. KES ${settlement.totalNetDue.toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} automatically added to Finances.`,
+            });
+        } catch (err) {
+            console.error('Failed to mark project running:', err);
+            toast({
+                title: 'Error',
+                description: 'Could not mark project as running or upload finances.',
+                variant: 'destructive',
+            });
+        }
+    };
+
     const handleDeleteProject = async () => {
         if (!deletingProject) return;
         setIsDeleting(true);
@@ -305,25 +330,21 @@ export default function AdminDashboardPage() {
         const finishedProjectsList = all.filter((p: any) => (p.status || 'pending') === 'finished' || (p.status || 'pending') === 'paid');
         const finished = finishedProjectsList.length;
         
-        // Total Revenue is already paid profits from all paid/finished projects
-        const totalRevenue = finishedProjectsList.reduce((sum: number, p: any) => {
-            let pProfit = Number(p.profit) || 0;
-            if (!pProfit && p.rooms && p.rooms.length > 0) {
-                try {
-                    const calcs = calculateProjectTotals(p.rooms, p.settings || { beamSpacing: 0.55, blockWidth: 0.2, wastagePercentage: 10 });
-                    pProfit = calcs.totalProjectProfit || 0;
-                } catch (e) {}
-            }
-            return sum + pProfit;
+        // Total Revenue reads directly from the live Finances ledger (clean slate starting from running projects)
+        const totalRevenue = (finances || []).reduce((sum: number, f: any) => {
+            const amt = Number(f.amount) || 0;
+            if (f.type === 'income') return sum + amt;
+            if (f.type === 'loan_repayment' && f.status === 'approved') return sum + amt;
+            return sum;
         }, 0);
 
         const invList = invoices || [];
         const totalQuotesValue = invList.reduce((sum: number, inv: any) => sum + (inv.grandTotal || 0), 0);
         const avgProjectValue = invList.length > 0 ? totalQuotesValue / invList.length : 0;
 
-        // Track Promax settlement balances across projects with settlements or running/expected/finished status
+        // Track Promax settlement balances across projects with settlements or running status
         const promaxReceivables = all
-            .filter((p: any) => p.promaxSettlement || p.status === 'running' || p.status === 'expected')
+            .filter((p: any) => p.promaxSettlement || p.status === 'running')
             .map((p: any) => {
                 const s = calculatePromaxSettlement(p, pricingRates);
                 return { project: p, settlement: s };
@@ -347,7 +368,7 @@ export default function AdminDashboardPage() {
             promaxReceivables,
             totalPromaxOwed,
         };
-    }, [projects, invoices, pricingRates]);
+    }, [projects, invoices, finances, pricingRates]);
 
     if (projectsLoading || invoicesLoading) {
         return (
@@ -381,7 +402,7 @@ export default function AdminDashboardPage() {
                         </CardTitle>
                     </CardHeader>
                     <CardContent>
-                        <p className="text-xs text-emerald-100/90 font-medium">Accumulated profit from finished &amp; paid projects</p>
+                        <p className="text-xs text-emerald-100/90 font-medium">Live income from running projects &amp; finances ledger</p>
                     </CardContent>
                 </Card>
 
@@ -714,6 +735,16 @@ export default function AdminDashboardPage() {
                                                         >
                                                             <Edit size={12} className="mr-1 text-sky-600" /> Edit
                                                         </Button>
+                                                        {status !== 'running' && status !== 'finished' && (
+                                                            <Button
+                                                                size="sm"
+                                                                className="bg-blue-600 hover:bg-blue-700 text-white font-bold text-[11px] h-8 px-2.5"
+                                                                onClick={() => handleMarkProjectRunning(proj)}
+                                                                title="Mark as Running & Auto-Upload Finances"
+                                                            >
+                                                                <PlayCircle size={12} className="mr-1" /> Running
+                                                            </Button>
+                                                        )}
                                                         <DropdownMenu>
                                                             <DropdownMenuTrigger asChild>
                                                                 <Button
@@ -725,7 +756,26 @@ export default function AdminDashboardPage() {
                                                                     <MoreVertical size={14} />
                                                                 </Button>
                                                             </DropdownMenuTrigger>
-                                                            <DropdownMenuContent align="end" className="w-44 bg-white border border-slate-200">
+                                                            <DropdownMenuContent align="end" className="w-52 bg-white border border-slate-200">
+                                                                {status !== 'running' && (
+                                                                    <DropdownMenuItem
+                                                                        className="text-xs cursor-pointer hover:bg-blue-50 text-blue-700 font-bold"
+                                                                        onClick={() => handleMarkProjectRunning(proj)}
+                                                                    >
+                                                                        <PlayCircle size={13} className="mr-2 text-blue-600" /> Mark Running (+ Finances)
+                                                                    </DropdownMenuItem>
+                                                                )}
+                                                                {status === 'running' && (
+                                                                    <DropdownMenuItem
+                                                                        className="text-xs cursor-pointer hover:bg-emerald-50 text-emerald-700 font-semibold"
+                                                                        onClick={async () => {
+                                                                            await updateDoc(doc(firestore, 'projects', proj.id), { status: 'finished', updatedAt: serverTimestamp() });
+                                                                            toast({ title: 'Project Finished', description: `"${name}" marked as Finished.` });
+                                                                        }}
+                                                                    >
+                                                                        <Check size={13} className="mr-2 text-emerald-600" /> Mark as Finished
+                                                                    </DropdownMenuItem>
+                                                                )}
                                                                 <DropdownMenuItem
                                                                     className="text-xs cursor-pointer hover:bg-slate-50 font-medium"
                                                                     onClick={() => handleDownloadPromax(proj)}
@@ -1114,8 +1164,25 @@ export default function AdminDashboardPage() {
                         return (
                             <>
                                 <DialogHeader>
-                                    <DialogTitle className="text-2xl font-black text-primary">{getProjectName(selectedProject)}</DialogTitle>
-                                    <p className="text-sm text-slate-500">{selectedProject?.clientName || 'No Client'} — {getProjectLocation(selectedProject)}</p>
+                                    <div className="flex flex-wrap items-start justify-between gap-3 pr-6">
+                                        <div>
+                                            <DialogTitle className="text-2xl font-black text-primary">{getProjectName(selectedProject)}</DialogTitle>
+                                            <p className="text-sm text-slate-500">{selectedProject?.clientName || 'No Client'} — {getProjectLocation(selectedProject)}</p>
+                                        </div>
+                                        {selectedProject.status === 'running' ? (
+                                            <Badge className="bg-blue-600 text-white border-0 text-xs font-bold px-3 py-1.5">
+                                                Running &middot; Synced to Finances
+                                            </Badge>
+                                        ) : (
+                                            <Button
+                                                size="sm"
+                                                onClick={() => handleMarkProjectRunning(selectedProject)}
+                                                className="bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs h-9 px-4 rounded-xl gap-1.5"
+                                            >
+                                                <PlayCircle size={15} /> Mark Running &amp; Upload Finances
+                                            </Button>
+                                        )}
+                                    </div>
                                 </DialogHeader>
                                 <div className="space-y-6 py-4">
                                     {/* Compact Technical Summary Strip */}

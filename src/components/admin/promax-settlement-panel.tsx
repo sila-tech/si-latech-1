@@ -28,6 +28,7 @@ import {
   calculatePromaxSettlement,
   type PromaxPaymentRecord,
 } from '@/lib/promax-settlement';
+import { syncRunningProjectToFinances } from '@/lib/project-finance-sync';
 import { generateQuotePdf, generatePromaxSettlementPdf } from '@/lib/pdf-utils';
 import { useFirestore } from '@/firebase';
 import {
@@ -243,6 +244,16 @@ export function PromaxSettlementPanel({
       };
 
       await updateDoc(doc(firestore, 'projects', project.id), projectPatch);
+
+      // If this project is already running (or finished), keep its Finances ledger entry synced automatically
+      if (project.status === 'running' || project.status === 'finished') {
+        await syncRunningProjectToFinances(
+          firestore,
+          { ...project, ...projectPatch },
+          pricingRates,
+          nextSettlement
+        );
+      }
 
       // Also sync the latest linked quote in `quotes` collection (or create one)
       const quotesCol = collection(firestore, 'quotes');
