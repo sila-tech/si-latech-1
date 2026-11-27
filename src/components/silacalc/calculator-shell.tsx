@@ -199,13 +199,13 @@ export function CalculatorShell({ initialProjectData }: { initialProjectData?: P
                           <span>Save up to 40% vs Solid Slab</span>
                         </div>
                         <h4 className="font-black text-slate-950 text-xl">Flat Beam System</h4>
-                        <p className="text-xs text-slate-500 font-bold mt-0.5">KES {(pricingRates?.beamFlatRate || 545).toLocaleString()}/m • KES {(pricingRates?.blockFlatRate || 90).toLocaleString()} Infill Blocks</p>
+                        <p className="text-xs text-slate-500 font-bold mt-0.5">KES {(pricingRates?.beamFlatRate || 520).toLocaleString()}/m • KES {(pricingRates?.blockFlatRate || 85).toLocaleString()} Infill Blocks</p>
                       </div>
                       {settings.beamType !== 'tbeam' && (
                         <span className="bg-emerald-600 text-white text-[10px] font-black px-3 py-1 rounded-full tracking-wider shadow-xs">SELECTED</span>
                       )}
                     </div>
-                    <p className="text-xs text-slate-600 leading-relaxed font-normal">Most economical choice for residential homes, bungalows, and spans ≤ 4.0m. Crane-free manual placement.</p>
+                    <p className="text-xs text-slate-600 leading-relaxed font-normal">Light propping formwork — eliminates trappers completely with far fewer props than traditional slabs. Ideal for spans ≤ 4.0m.</p>
                   </div>
 
                   {/* T-Beam Option */}
@@ -220,7 +220,7 @@ export function CalculatorShell({ initialProjectData }: { initialProjectData?: P
                     <div className="flex justify-between items-start mb-3">
                       <div>
                         <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-amber-100 text-amber-900 mb-1.5">
-                          <span>NO Formwork Needed</span>
+                          <span>Zero Formwork Needed</span>
                         </div>
                         <h4 className="font-black text-slate-950 text-xl">T-Beam System</h4>
                         <p className="text-xs text-amber-700 font-bold mt-0.5">KES {(pricingRates?.beamTbeamRate || 1200).toLocaleString()}/m • KES {(pricingRates?.blockTbeamRate || 100).toLocaleString()} Blocks • 2,800-3,500/m²</p>
@@ -229,7 +229,7 @@ export function CalculatorShell({ initialProjectData }: { initialProjectData?: P
                         <span className="bg-amber-500 text-slate-950 text-[10px] font-black px-3 py-1 rounded-full tracking-wider shadow-xs">SELECTED</span>
                       )}
                     </div>
-                    <p className="text-xs text-slate-600 leading-relaxed font-normal">Heavy-duty inverted T prestressed beams. Self-supporting with zero timber deck shuttering or timber formwork required.</p>
+                    <p className="text-xs text-slate-600 leading-relaxed font-normal">Heavy-duty prestressed inverted T-beams. 100% self-supporting with zero formwork, zero trappers, and zero deck props required.</p>
                   </div>
                 </div>
 
@@ -407,7 +407,7 @@ export function CalculatorShell({ initialProjectData }: { initialProjectData?: P
                     </span>
                   ) : (
                     <span className="hidden sm:inline-flex items-center px-2.5 py-1 rounded-[4px] text-[11px] font-medium bg-[#EEF5FA] text-[#095388]">
-                      Up to 40% savings vs. solid slab
+                      Save up to 30% vs. solid slab
                     </span>
                   )}
                 </div>
@@ -426,7 +426,7 @@ export function CalculatorShell({ initialProjectData }: { initialProjectData?: P
                     <div className="flex justify-between items-start mb-2">
                       <div>
                         <span className="font-code text-[10px] uppercase tracking-[0.08em] text-[#6E7480] block mb-1">
-                          Spans ≤ 4.0m &middot; Economical
+                          Spans ≤ 4.0m &middot; No Trappers &middot; Fewer Props
                         </span>
                         <h3 className="font-semibold text-[#141619] text-base">Flat Beam System</h3>
                         <p className="text-xs text-[#095388] font-medium mt-1">KES {(pricingRates?.beamFlatRate || 520).toLocaleString()}/m &middot; KES {(pricingRates?.blockFlatRate || 85).toLocaleString()} Blocks</p>
@@ -435,7 +435,7 @@ export function CalculatorShell({ initialProjectData }: { initialProjectData?: P
                         <span className="bg-[#095388] text-white text-[10px] font-medium px-2 py-0.5 rounded-[3px]">Selected</span>
                       )}
                     </div>
-                    <p className="text-xs text-[#4B5262] leading-relaxed">Ideal for residential homes and bungalows with manual, crane-free placement.</p>
+                    <p className="text-xs text-[#4B5262] leading-relaxed">Light propping formwork only — eliminates trappers with far fewer props than traditional slabs and gives a level ceiling.</p>
                   </div>
 
                   {/* T-Beam Option */}
@@ -459,7 +459,7 @@ export function CalculatorShell({ initialProjectData }: { initialProjectData?: P
                         <span className="bg-[#095388] text-white text-[10px] font-medium px-2 py-0.5 rounded-[3px]">Selected</span>
                       )}
                     </div>
-                    <p className="text-xs text-[#4B5262] leading-relaxed">Prestressed inverted-T profile. Self-supporting with zero timber deck propping.</p>
+                    <p className="text-xs text-[#4B5262] leading-relaxed">Prestressed inverted-T profile. 100% self-supporting — zero formwork, zero trappers, and zero deck props required.</p>
                   </div>
                 </div>
 

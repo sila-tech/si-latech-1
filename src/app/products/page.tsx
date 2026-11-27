@@ -27,9 +27,9 @@ export default function ProductsPage() {
   const firestore = useFirestore();
   const { pricingRates } = useCalculator();
 
-  const flatBeamRate = pricingRates?.beamFlatRate || 545;
+  const flatBeamRate = pricingRates?.beamFlatRate || 520;
   const tBeamRate = pricingRates?.beamTbeamRate || 1200;
-  const flatBlockRate = pricingRates?.blockFlatRate || 90;
+  const flatBlockRate = pricingRates?.blockFlatRate || 85;
   const tBlockRate = pricingRates?.blockTbeamRate || 100;
 
   const productsQuery = useMemoFirebase(
@@ -126,7 +126,7 @@ export default function ProductsPage() {
                     Precast Concrete Flat Beam System
                   </h2>
                   <p className="text-[14.5px] text-[#4B5262] leading-relaxed">
-                    Engineered for residential bungalows, maisonettes, and apartments with clear spans up to 4.0 meters. Lightweight ribs allow manual placement without cranes.
+                    Engineered for residential bungalows, maisonettes, and apartments with clear spans up to 4.0 meters. Uses light propping formwork with zero trappers and far fewer props than traditional solid slabbing.
                   </p>
                 </div>
 
@@ -176,15 +176,15 @@ export default function ProductsPage() {
                 <ul className="space-y-2 text-[13.5px] text-[#4B5262]">
                   <li className="flex items-start gap-2.5">
                     <Check className="h-4 w-4 text-[#095388] shrink-0 mt-0.5" strokeWidth={2} />
-                    <span>Minimal propping at 0.6m centers during structural screed placement.</span>
+                    <span>Light propping formwork — eliminates trappers completely and uses far fewer props than traditional slabbing.</span>
                   </li>
                   <li className="flex items-start gap-2.5">
                     <Check className="h-4 w-4 text-[#095388] shrink-0 mt-0.5" strokeWidth={2} />
-                    <span>Uniform ceiling soffit ready for direct plaster skimming.</span>
+                    <span>Level ceiling soffit, sound &amp; vibration proof, with reduced steel bar quantities.</span>
                   </li>
                   <li className="flex items-start gap-2.5">
                     <Check className="h-4 w-4 text-[#095388] shrink-0 mt-0.5" strokeWidth={2} />
-                    <span>Manual placement by 2–3 site workers with no crane hire required.</span>
+                    <span>Fast manual installation with minimum site labour — conforms to BS standards.</span>
                   </li>
                 </ul>
 
@@ -201,8 +201,8 @@ export default function ProductsPage() {
               <div className="lg:col-span-6">
                 <div className="relative aspect-[4/3] rounded-[4px] overflow-hidden border border-[#E4E2DC] bg-[#ECEAE4]">
                   <Image
-                    src="/visuals/real-flatbeam-spec.jpg"
-                    alt="SilaPrecast & EcoSlabs precast flat concrete beams engineering spec"
+                    src="/visuals/flat-beam-site-1.jpg"
+                    alt="SilaPrecast & EcoSlabs flat precast concrete beams and hollow blocks installed without trappers"
                     fill
                     sizes="(max-width: 1024px) 100vw, 50vw"
                     className="object-cover object-center"
@@ -218,8 +218,8 @@ export default function ProductsPage() {
               <div className="lg:col-span-6 order-2 lg:order-1">
                 <div className="relative aspect-[4/3] rounded-[4px] overflow-hidden border border-[#E4E2DC] bg-[#ECEAE4]">
                   <Image
-                    src="/visuals/real-tbeam-system.jpg"
-                    alt="SilaPrecast & EcoSlabs prestressed concrete inverted T-beams on site"
+                    src="/visuals/tbeam-site-1.jpg"
+                    alt="SilaPrecast & EcoSlabs prestressed concrete inverted T-beams installed with zero formwork"
                     fill
                     sizes="(max-width: 1024px) 100vw, 50vw"
                     className="object-cover object-center"
@@ -442,7 +442,7 @@ export default function ProductsPage() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              <div className={`grid grid-cols-1 md:grid-cols-2 ${filteredProducts.length === 4 || filteredProducts.length === 2 ? '' : 'lg:grid-cols-3'} gap-6`}>
                 {filteredProducts.map((product) => {
                   const safeImg =
                     product.image && !product.image.includes('beam-block-system.png')
@@ -574,10 +574,10 @@ export default function ProductsPage() {
                       <td className="py-3.5 px-4 font-code text-[#6E7480]">KES 4,000 – 4,800 / m²</td>
                     </tr>
                     <tr>
-                      <td className="py-3.5 px-4 font-medium text-[#141619]">Formwork &amp; Timber</td>
-                      <td className="py-3.5 px-4">Minimal propping only</td>
+                      <td className="py-3.5 px-4 font-medium text-[#141619]">Formwork &amp; Propping</td>
+                      <td className="py-3.5 px-4">Light formwork — No trappers &amp; fewer props</td>
                       <td className="py-3.5 px-4 font-medium text-[#095388]">Zero formwork required</td>
-                      <td className="py-3.5 px-4 text-[#6E7480]">100% timber shuttering</td>
+                      <td className="py-3.5 px-4 text-[#6E7480]">Full trappers (plywood) + dense propping</td>
                     </tr>
                     <tr>
                       <td className="py-3.5 px-4 font-medium text-[#141619]">Installation Speed</td>

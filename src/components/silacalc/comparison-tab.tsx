@@ -420,7 +420,7 @@ export function ComparisonTab() {
     doc.setFontSize(8);
     doc.setTextColor(140);
     doc.text('Note: Material quantities and costs are estimates based on standard builder parameters and custom input unit rates.', 14, finalY + 12);
-    doc.text('SilaPrecast precast beam costs are calculated using retail billing counts which include standard waste markups and commissions.', 14, finalY + 16);
+    doc.text('SilaPrecast precast beam and block costs are calculated using standard billed supply lengths and current factory rates.', 14, finalY + 16);
 
     doc.save(`SilaPrecast-Savings-Report-${reportId}.pdf`);
   };
@@ -812,9 +812,9 @@ export function ComparisonTab() {
                   </div>
                   <Separator className="bg-emerald-200/50" />
                   <ul className="space-y-1 font-medium list-disc pl-4 text-[11px]">
-                    <li>Plywood Sheets: **Save 100%** (no marine plywood needed)</li>
-                    <li>Support Props: **Save {comparisonData.savings.props} props**</li>
-                    <li>Saves environment and timber costs dramatically.</li>
+                    <li>Trappers (Plywood Deck): <strong>Eliminated 100%</strong> on both Flat Beams &amp; T-Beams</li>
+                    <li>Support Props: <strong>Save {comparisonData.savings.props} props</strong> (fewer props on Flat Beams; zero formwork on T-Beams)</li>
+                    <li>Faster installation with minimum carpentry labour on site.</li>
                   </ul>
                 </div>
               </CardContent>
@@ -1004,7 +1004,7 @@ export function ComparisonTab() {
             <CardFooter className="bg-slate-50 border-t border-slate-100/60 p-4 flex gap-1.5 text-[10px] text-slate-400 font-medium">
               <AlertCircle size={12} className="text-slate-500 mt-0.5" />
               <span>
-                Note: All prices shown for the SilaPrecast system are calculated using invoice values which automatically include standard waste markups and commissions.
+                Note: All SilaPrecast figures are estimates based on standard supply dimensions and current factory rates.
               </span>
             </CardFooter>
           </Card>

@@ -7,32 +7,32 @@ import { ArrowRight, ArrowUpRight } from 'lucide-react';
 
 const PRODUCTS = [
   {
-    spec: 'Spans up to 6.5m · Self-Supporting',
+    spec: 'Spans up to 6.5m · Zero Formwork Required',
     title: 'Prestressed Inverted T-Beams',
-    caption: 'Heavy-duty factory-cast structural ribs eliminating timber propping on wide spans.',
-    image: '/visuals/real-tbeam-system.jpg',
-    whatsappMessage: 'Hello SilaPrecast & EcoSlabs, I would like to inquire about Prestressed Inverted T-Beams.',
+    caption: 'Heavy-duty self-supporting structural ribs requiring zero formwork, zero trappers, and zero deck propping on residential and commercial spans.',
+    image: '/visuals/tbeam-site-2.jpg',
+    whatsappMessage: 'Hello SilaPrecast & EcoSlabs, I would like to inquire about Prestressed Inverted T-Beams (Zero Formwork).',
   },
   {
-    spec: 'Spans up to 4.0m · Manual Placement',
+    spec: 'Spans up to 4.0m · No Trappers · Fewer Props',
     title: 'Flat Precast Concrete Beams',
-    caption: 'Lightweight prestressed residential beams designed for crane-free handling.',
-    image: '/visuals/real-flatbeam-spec.jpg',
+    caption: 'Economical residential beams with a level ceiling finish. Uses light propping formwork with zero trappers and far fewer props than traditional solid slabbing.',
+    image: '/visuals/flat-beam-site-1.jpg',
     whatsappMessage: 'Hello SilaPrecast & EcoSlabs, I would like to inquire about Flat Precast Concrete Beams.',
   },
   {
-    spec: 'Thermal & Acoustic Core · EcoSlab',
+    spec: 'Sound & Vibration Proof · 120mm & 150mm',
     title: 'Hollow Concrete Infill Blocks',
-    caption: 'Precision-molded aggregate blocks spanning cleanly between precast beam ribs.',
-    image: '/visuals/real-hollow-blocks.jpg',
+    caption: 'Precision-molded hollow blocks seated cleanly between T-Beams or Flat Beams to reduce structural weight, dampen sound and vibration, and save wet concrete.',
+    image: '/visuals/tbeam-cross-section.jpg',
     whatsappMessage: 'Hello SilaPrecast & EcoSlabs, I would like to inquire about Hollow Concrete Infill Blocks.',
   },
   {
-    spec: 'Supply, Layout & Site Supervision',
-    title: 'Turnkey Suspended Slab Systems',
-    caption: 'Complete floor package including beam schedules, delivery, and engineer sign-off.',
-    image: '/visuals/real-turnkey-slab.jpg',
-    whatsappMessage: 'Hello SilaPrecast & EcoSlabs, I would like to inquire about a complete Turnkey Precast Slab System.',
+    spec: 'Up to 30% Savings · Conforms to BS Standard',
+    title: 'Turnkey EcoSlab Floor Systems',
+    caption: 'Complete T-Beam, Flat Beam, or Hybrid floor packages with reduced steel bar quantities, factory-cut schedules, delivery, and technical supervision.',
+    image: '/visuals/flat-beam-site-2.jpg',
+    whatsappMessage: 'Hello SilaPrecast & EcoSlabs, I would like to inquire about a complete Turnkey EcoSlab System.',
   },
 ];
 
@@ -44,10 +44,10 @@ export function VisualProductGrid() {
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 border-b border-[#E4E2DC] pb-8">
           <div className="space-y-2.5 max-w-2xl">
             <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-[#095388]">
-              Precast Systems
+              Precast EcoSlabs Systems
             </p>
             <h2 className="text-3xl sm:text-4xl font-semibold tracking-[-0.02em] text-[#141619]">
-              Core Structural Components
+              Both T-Beam &amp; Flat Beam Systems
             </h2>
           </div>
 
@@ -84,7 +84,7 @@ export function VisualProductGrid() {
                 {/* Crisp Editorial Caption Below */}
                 <div className="p-6 sm:p-7 flex flex-col flex-1 justify-between space-y-5">
                   <div className="space-y-2">
-                    <p className="font-code text-[11px] uppercase tracking-[0.1em] text-[#6E7480]">
+                    <p className="font-code text-[11px] uppercase tracking-[0.1em] text-[#095388]">
                       {prod.spec}
                     </p>
                     <h3 className="text-xl font-semibold tracking-[-0.015em] text-[#141619]">

@@ -7,22 +7,22 @@ import { ArrowRight } from 'lucide-react';
 
 const FIELD_INSTALLATIONS = [
   {
-    src: '/hero-tbeams/tbeam-hero-1.webp',
-    title: 'Multi-Bay T-Beam Deck',
-    location: 'Kiambu County',
+    src: '/visuals/flat-beam-site-1.jpg',
+    title: 'Flat Beam Slab — No Trappers, Fewer Props',
+    location: 'Residential Installation',
     position: 'object-center',
   },
   {
-    src: '/beam-block-finished.jpg',
-    title: 'Commercial Apartment Floor',
-    location: 'Nairobi Metro',
-    position: 'object-bottom',
+    src: '/visuals/tbeam-site-1.jpg',
+    title: 'Prestressed T-Beam Deck — Zero Formwork',
+    location: 'Multi-Bay Structure',
+    position: 'object-center',
   },
   {
-    src: '/beam-block-real.jpg',
-    title: 'Residential Slab Assembly',
-    location: 'Ruiru, Kenya',
-    position: 'object-bottom',
+    src: '/visuals/flat-beam-site-2.jpg',
+    title: 'Flat Beam & Ring Beam Integration',
+    location: 'Reduced Steel · BS Standard',
+    position: 'object-center',
   },
 ];
 
@@ -37,7 +37,7 @@ export function SmartFeatureBanner() {
               On Site Across Kenya
             </p>
             <h2 className="text-2xl sm:text-3xl font-semibold tracking-[-0.02em] text-[#141619]">
-              Recent Field Installations
+              Recent Flat Beam &amp; T-Beam Installations
             </h2>
           </div>
 
@@ -57,7 +57,7 @@ export function SmartFeatureBanner() {
               <div className="relative aspect-[4/3] w-full overflow-hidden rounded-[4px] border border-[#E4E2DC] bg-[#ECEAE4]">
                 <Image
                   src={site.src}
-                  alt={`${site.title} in ${site.location}`}
+                  alt={`${site.title} — ${site.location}`}
                   fill
                   sizes="(max-width: 768px) 100vw, 33vw"
                   className={`object-cover ${site.position} transition-transform duration-700 ease-out group-hover:scale-[1.03]`}
@@ -67,7 +67,7 @@ export function SmartFeatureBanner() {
                 <span className="text-[14px] font-semibold text-[#141619]">
                   {site.title}
                 </span>
-                <span className="text-xs text-[#6E7480]">
+                <span className="text-xs text-[#6E7480] shrink-0">
                   {site.location}
                 </span>
               </figcaption>

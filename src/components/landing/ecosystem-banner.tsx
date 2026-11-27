@@ -4,24 +4,24 @@ import React from 'react';
 
 const HIGHLIGHTS = [
   {
-    metric: 'Up to 40%',
-    label: 'Lower Slab Cost',
-    detail: 'Savings on concrete, steel, formwork, and site labor vs. solid slabs.',
+    metric: 'Up to 30%',
+    label: 'Slab Cost Savings',
+    detail: 'Save up to 30% on total slab cost, steel bar quantities, and site labour vs. traditional slabs.',
   },
   {
-    metric: 'Zero Timber',
-    label: 'No Deck Shuttering',
-    detail: 'Precast beams and infill blocks form an immediate structural working deck.',
+    metric: 'Zero Formwork',
+    label: 'On T-Beam Systems',
+    detail: 'Prestressed inverted T-beams are self-supporting — no formwork, no trappers, and no deck props.',
   },
   {
-    metric: '1–2 Days',
-    label: 'Rapid Floor Laying',
-    detail: 'Cut weeks off your construction programme with factory-ready elements.',
+    metric: 'No Trappers',
+    label: 'Fewer Props on Flat Beams',
+    detail: 'Flat beams eliminate trappers completely and require far fewer props than traditional slabbing.',
   },
   {
-    metric: 'C35 – C50',
-    label: 'Factory Cured Grade',
-    detail: 'Consistent mix control and prestressing engineered to BS 8110.',
+    metric: 'BS Standard',
+    label: 'Sound & Vibration Proof',
+    detail: 'Level ceiling soffit, fast installation, and factory-cured C35–C50 engineered to BS 8110.',
   },
 ];
 
