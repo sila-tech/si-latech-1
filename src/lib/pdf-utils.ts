@@ -5,17 +5,25 @@ import { calculateProjectTotals, calcRoomBlocksAndBeams, calcBilledBlocks } from
 import type { PromaxSettlementResult } from './promax-settlement';
 
 export const addLogoToPdf = (doc: jsPDF, color: string) => {
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(18);
-    doc.setTextColor(color);
-    doc.text('SILAPRECAST & ECOSLABS', 35, 18);
     try {
         if (typeof window !== 'undefined') {
             const img = new window.Image();
             img.src = '/logo.png';
-            doc.addImage(img, 'PNG', 14, 5, 18, 18);
+            doc.addImage(img, 'PNG', 14, 7, 16, 16);
         }
     } catch (e) {}
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(13.5);
+    doc.setTextColor(color);
+    doc.text('SILAPRECAST & ECOSLABS', 33, 14);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8);
+    doc.setTextColor(100);
+    doc.text('Precast Concrete Beam & Block Systems', 33, 19.2);
+    doc.setFont('helvetica', 'italic');
+    doc.setFontSize(7.5);
+    doc.setTextColor(120);
+    doc.text('A better, simpler & cost-effective way to build.', 33, 24);
 };
 
 export const addPdfBackground = (doc: jsPDF) => {
@@ -248,54 +256,53 @@ export const generateQuotePdf = (data: {
     // --- Header ---
     if (isPartner && partnerCompanyInfo?.name) {
         doc.setFont('helvetica', 'bold');
-        doc.setFontSize(18);
+        doc.setFontSize(14);
         doc.setTextColor(primaryColor);
-        doc.text(partnerCompanyInfo.name.toUpperCase(), 14, 18);
+        doc.text(partnerCompanyInfo.name.toUpperCase(), 14, 15, { maxWidth: 100 });
 
         doc.setFont('helvetica', 'italic');
         doc.setFontSize(8);
         doc.setTextColor(100);
-        doc.text('Powered by SilaPrecast & EcoSlabs', 14, 24);
+        doc.text('Powered by SilaPrecast & EcoSlabs', 14, 21.5);
 
-        doc.setFont('helvetica', 'normal');
-        doc.setFontSize(9);
-        doc.setTextColor(100);
-        if (partnerCompanyInfo.phone) doc.text(`Tel: ${partnerCompanyInfo.phone}`, 140, 18);
-        if (partnerCompanyInfo.email) doc.text(`Email: ${partnerCompanyInfo.email}`, 140, 23);
-        doc.text('Official Quotation', 140, 28);
-    } else {
-        addLogoToPdf(doc, primaryColor);
         doc.setFont('helvetica', 'bold');
-        doc.setFontSize(15);
+        doc.setFontSize(11);
         doc.setTextColor(primaryColor);
-        doc.text('OFFICIAL QUOTE', 82, 18);
+        doc.text('OFFICIAL QUOTE', 196, 14, { align: 'right' });
 
         doc.setFont('helvetica', 'normal');
         doc.setFontSize(8.5);
         doc.setTextColor(100);
-        doc.text('Head Office: Ruiru, behind Rubis petrol station', 135, 16);
-        doc.text('Tel: +254 185 218 251', 135, 21);
-        doc.text('Email: sales@silaprecast.co.ke', 135, 26);
+        if (partnerCompanyInfo.phone) doc.text(`Tel: ${partnerCompanyInfo.phone}`, 196, 19.5, { align: 'right' });
+        if (partnerCompanyInfo.email) doc.text(`Email: ${partnerCompanyInfo.email}`, 196, 24.5, { align: 'right' });
+    } else {
+        addLogoToPdf(doc, primaryColor);
 
-        doc.setFont('helvetica', 'italic');
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(11.5);
+        doc.setTextColor(primaryColor);
+        doc.text('OFFICIAL QUOTE', 196, 13, { align: 'right' });
+
+        doc.setFont('helvetica', 'normal');
         doc.setFontSize(8);
-        doc.setTextColor(120);
-        doc.text('SilaPrecast & EcoSlabs — a better, simpler and cost effective way to build.', 14, 33);
+        doc.setTextColor(95);
+        doc.text('Ruiru, Behind Rubis Petrol Station', 196, 18, { align: 'right' });
+        doc.text('Tel: +254 185 218 251 | sales@silaprecast.co.ke', 196, 22.5, { align: 'right' });
+        doc.text('Web: silaprecast.co.ke', 196, 27, { align: 'right' });
     }
 
     doc.setDrawColor(220, 220, 220);
-    doc.line(14, 37, 196, 37);
+    doc.line(14, 31, 196, 31);
 
-    let currentY = 45;
     const invoiceToX = 14;
-    const shipToX = 112;
+    const shipToX = 110;
+    const colWidth = 86;
 
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(9.5);
     doc.setTextColor(primaryColor);
-    doc.text('QUOTE TO', invoiceToX, currentY);
-    doc.text('SITE & SPECIFICATION', shipToX, currentY);
-    currentY += 5.5;
+    doc.text('QUOTE TO', invoiceToX, 39);
+    doc.text('SITE & SPECIFICATION', shipToX, 39);
 
     const systemLabel = isHybrid
         ? 'Hybrid (T-Beams + Flat Beams)'
@@ -304,26 +311,40 @@ export const generateQuotePdf = (data: {
           : 'Prestressed Flat Beam System';
 
     doc.setFont('helvetica', 'normal');
-    doc.setFontSize(9);
+    doc.setFontSize(8.8);
     doc.setTextColor(50);
-    doc.text(`Client Name: ${clientInfo.clientName || 'N/A'}`, invoiceToX, currentY);
-    doc.text(`Site Location: ${clientInfo.projectLocation || 'N/A'}`, shipToX, currentY);
-    currentY += 5;
-    doc.text(`Project Name: ${clientInfo.projectName || 'N/A'}`, invoiceToX, currentY);
-    doc.text(`System: ${systemLabel}`, shipToX, currentY);
-    currentY += 5;
-    doc.text(`Contact: ${clientInfo.clientContact || 'N/A'}`, invoiceToX, currentY);
-    doc.text(`Total Slab Area: ${totalArea.toFixed(2)} m²`, shipToX, currentY);
-    currentY += 5;
-    doc.text(`Contact Person: ${clientInfo.contactPerson || 'N/A'}`, invoiceToX, currentY);
-    doc.text(`Quote No.: ${invoiceNumber}  |  Date: ${invoiceDate}`, shipToX, currentY);
 
-    const tableStartY = currentY + 8;
+    const drawColLines = (x: number, startY: number, items: string[]) => {
+        let y = startY;
+        items.forEach((line) => {
+            const wrapped = doc.splitTextToSize(line, colWidth);
+            doc.text(wrapped, x, y);
+            y += wrapped.length * 4.5 + 0.8;
+        });
+        return y;
+    };
+
+    const leftEndY = drawColLines(invoiceToX, 44.5, [
+        `Client Name: ${clientInfo.clientName || 'N/A'}`,
+        `Project Name: ${clientInfo.projectName || 'N/A'}`,
+        `Contact: ${clientInfo.clientContact || 'N/A'}`,
+        `Contact Person: ${clientInfo.contactPerson || 'N/A'}`,
+    ]);
+
+    const rightEndY = drawColLines(shipToX, 44.5, [
+        `Site Location: ${clientInfo.projectLocation || 'N/A'}`,
+        `System: ${systemLabel}`,
+        `Total Slab Area: ${totalArea.toFixed(2)} sq.m`,
+        `Quote No.: ${invoiceNumber} | Date: ${invoiceDate}`,
+    ]);
+
+    const tableStartY = Math.max(leftEndY, rightEndY) + 5;
 
     const tableOpts = {
         head: [['DESCRIPTION', 'QTY / MTRS', 'RATE (KES)', 'AMOUNT (KES)']],
         body: tableRows,
         startY: tableStartY,
+        margin: { left: 14, right: 14 },
         theme: 'grid' as const,
         headStyles: { fillColor: [9, 83, 136] as [number, number, number], textColor: 255, fontStyle: 'bold' as const },
         styles: { fontSize: 9, cellPadding: 3.5, fontStyle: 'bold' as const, textColor: 30 },
@@ -660,11 +681,13 @@ export const generatePromaxPdf = (data: {
 
     doc.setFontSize(9.5);
     doc.setTextColor(100);
-    doc.text('PROMAX MANUFACTURING ORDER', 125, 14);
-    doc.setFontSize(13);
+    doc.text('PROMAX MANUFACTURING ORDER', 196, 14, { align: 'right' });
+    doc.setFontSize(12);
     doc.setFont('helvetica', 'bold');
     doc.setTextColor(primaryColor);
-    doc.text(`#${reportNumber}`, 125, 21);
+    doc.text(`#${reportNumber}`, 196, 21, { align: 'right' });
+    doc.setDrawColor(220, 220, 220);
+    doc.line(14, 30, 196, 30);
 
     doc.setFontSize(9.5);
     doc.setFont('helvetica', 'bold');
@@ -999,10 +1022,13 @@ export const generateProfitRequestPdf = (data: {
 
     doc.setFontSize(10);
     doc.setTextColor(100);
-    doc.text('PROFIT FACILITATION REQUEST', 130, 14);
-    doc.setFontSize(14);
+    doc.text('PROFIT FACILITATION REQUEST', 196, 14, { align: 'right' });
+    doc.setFontSize(12);
+    doc.setFont('helvetica', 'bold');
     doc.setTextColor(primaryColor);
-    doc.text(`#${reqNumber}`, 130, 22);
+    doc.text(`#${reqNumber}`, 196, 21, { align: 'right' });
+    doc.setDrawColor(220, 220, 220);
+    doc.line(14, 30, 196, 30);
 
     doc.setFontSize(10);
     doc.setFont('helvetica', 'bold');
@@ -1065,10 +1091,13 @@ export const generateMaterialSchedulePdf = (data: {
 
     doc.setFontSize(10);
     doc.setTextColor(100);
-    doc.text('SITE MATERIAL SCHEDULE', 130, 14);
-    doc.setFontSize(14);
+    doc.text('SITE MATERIAL SCHEDULE', 196, 14, { align: 'right' });
+    doc.setFontSize(12);
+    doc.setFont('helvetica', 'bold');
     doc.setTextColor(primaryColor);
-    doc.text(`SCHEDULE-${String(Date.now()).slice(-6)}`, 130, 22);
+    doc.text(`SCHEDULE-${String(Date.now()).slice(-6)}`, 196, 21, { align: 'right' });
+    doc.setDrawColor(220, 220, 220);
+    doc.line(14, 30, 196, 30);
 
     doc.setFontSize(10);
     doc.setFont('helvetica', 'bold');
@@ -1147,11 +1176,13 @@ export const generateTechnicalLayoutPdf = (data: {
     
     doc.setFontSize(10);
     doc.setTextColor(100);
-    doc.text('TECHNICAL LAYOUT SHEET', 125, 14);
-    doc.setFontSize(14);
+    doc.text('TECHNICAL LAYOUT SHEET', 196, 14, { align: 'right' });
+    doc.setFontSize(12);
     doc.setFont('helvetica', 'bold');
     doc.setTextColor(primaryColor);
-    doc.text(`#${reportNumber}`, 125, 22);
+    doc.text(`#${reportNumber}`, 196, 21, { align: 'right' });
+    doc.setDrawColor(220, 220, 220);
+    doc.line(14, 30, 196, 30);
 
     doc.setFontSize(10);
     doc.setFont('helvetica', 'bold');
@@ -1409,14 +1440,14 @@ export const generatePromaxSettlementPdf = (data: {
     addLogoToPdf(doc, primaryColor);
 
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(13);
+    doc.setFontSize(11);
     doc.setTextColor(primaryColor);
-    doc.text('PROMAX SETTLEMENT STATEMENT', 196, 15, { align: 'right' });
+    doc.text('PROMAX SETTLEMENT STATEMENT', 196, 14, { align: 'right' });
     doc.setFont('helvetica', 'normal');
-    doc.setFontSize(8.5);
+    doc.setFontSize(8);
     doc.setTextColor(100);
-    doc.text(`Ref: ${stmtNo}   |   Date: ${reportDate}`, 196, 21, { align: 'right' });
-    doc.text('Internal Reconciliation — SI-LATECH / Promax Kenya Ltd', 196, 26, { align: 'right' });
+    doc.text(`Ref: ${stmtNo}  |  Date: ${reportDate}`, 196, 19.5, { align: 'right' });
+    doc.text('Internal Reconciliation - SilaPrecast / Promax Kenya Ltd', 196, 24.5, { align: 'right' });
 
     doc.setDrawColor(220, 220, 220);
     doc.line(14, 31, 196, 31);

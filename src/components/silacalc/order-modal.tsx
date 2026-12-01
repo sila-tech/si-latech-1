@@ -30,17 +30,20 @@ interface OrderModalProps {
 
 const addLogoToPdf = (doc: jsPDF, color: string) => {
     try {
-        doc.addImage('/logo.png', 'PNG', 14, 5, 18, 18);
-        doc.setFont('helvetica', 'bold');
-        doc.setFontSize(22);
-        doc.setTextColor(color);
-        doc.text('SilaPrecast & EcoSlabs', 35, 18);
-    } catch (e) {
-        doc.setFont('helvetica', 'bold');
-        doc.setFontSize(20);
-        doc.setTextColor(color);
-        doc.text('SilaPrecast & EcoSlabs', 14, 22);
-    }
+        doc.addImage('/logo.png', 'PNG', 14, 7, 16, 16);
+    } catch (e) {}
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(13.5);
+    doc.setTextColor(color);
+    doc.text('SILAPRECAST & ECOSLABS', 33, 14);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8);
+    doc.setTextColor(100);
+    doc.text('Precast Concrete Beam & Block Systems', 33, 19.2);
+    doc.setFont('helvetica', 'italic');
+    doc.setFontSize(7.5);
+    doc.setTextColor(120);
+    doc.text('A better, simpler & cost-effective way to build.', 33, 24);
 };
 
 let fadedLogoBase64 = '';
@@ -130,54 +133,61 @@ export function OrderModal({ open, onOpenChange }: OrderModalProps) {
 
     // --- Header ---
     addLogoToPdf(doc, primaryColor);
-    
+
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(16);
+    doc.setFontSize(11.5);
     doc.setTextColor(primaryColor);
-    doc.text('OFFICIAL QUOTE', 75, 22);
+    doc.text('OFFICIAL QUOTE', 196, 13, { align: 'right' });
 
     doc.setFont('helvetica', 'normal');
-    doc.setFontSize(9);
-    doc.setTextColor(100);
-    doc.text('Head Office: Ruiru, behind Rubis petrol station', 140, 22);
-    doc.text('Tel: +254 185 218 251', 140, 27);
-    doc.text('Email: sales@silaprecast.co.ke', 140, 32);
-
-    doc.setFont('helvetica', 'italic');
     doc.setFontSize(8);
-    doc.setTextColor(120);
-    doc.text('@SilaPrecast & EcoSlabs, a better simpler and cost effective way to build.', 14, 38);
+    doc.setTextColor(95);
+    doc.text('Ruiru, Behind Rubis Petrol Station', 196, 18, { align: 'right' });
+    doc.text('Tel: +254 185 218 251 | sales@silaprecast.co.ke', 196, 22.5, { align: 'right' });
+    doc.text('Web: silaprecast.co.ke', 196, 27, { align: 'right' });
 
-    let currentY = 60;
+    doc.setDrawColor(220, 220, 220);
+    doc.line(14, 31, 196, 31);
+
     const invoiceToX = 14;
     const shipToX = 110;
-    
+    const colW = 86;
+
     doc.setFont('helvetica', 'bold');
+    doc.setFontSize(9.5);
     doc.setTextColor(primaryColor);
-    doc.text('QUOTE TO', invoiceToX, currentY);
-    doc.text('SHIP / SITE TO', shipToX, currentY);
-    currentY += 6;
+    doc.text('QUOTE TO', invoiceToX, 39);
+    doc.text('SHIP / SITE TO', shipToX, 39);
 
     doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8.8);
     doc.setTextColor(50);
-    doc.text(`Client Name: ${clientInfo.name}`, invoiceToX, currentY);
-    doc.text(`Site Name: ${clientInfo.location}`, shipToX, currentY);
-    currentY += 5;
-    doc.text(`Project Name: ${clientInfo.notes || 'Slab Project'}`, invoiceToX, currentY);
-    doc.text(`Address: ${clientInfo.location}`, shipToX, currentY);
-    currentY += 5;
-    doc.text(`Location: ${clientInfo.location}`, invoiceToX, currentY);
-    doc.text(`Contact Person: ${clientInfo.name}`, shipToX, currentY);
-    currentY += 5;
-    doc.text(`Contact: ${clientInfo.phone}`, invoiceToX, currentY);
-    
-    const metaY = currentY + 10;
-    doc.text(`Quote No.:`, 14, metaY);
-    doc.text(`Date:`, 14, metaY + 5);
-    
-    doc.setFont('helvetica', 'bold');
-    doc.text(`${invoiceNumber}`, 44, metaY);
-    doc.text(`${invoiceDate}`, 44, metaY + 5);
+
+    const drawCol = (x: number, yStart: number, items: string[]) => {
+      let y = yStart;
+      items.forEach((line) => {
+        const wrapped = doc.splitTextToSize(line, colW);
+        doc.text(wrapped, x, y);
+        y += wrapped.length * 4.5 + 0.8;
+      });
+      return y;
+    };
+
+    const leftEndY = drawCol(invoiceToX, 44.5, [
+      `Client Name: ${clientInfo.name || 'N/A'}`,
+      `Project Name: ${clientInfo.notes || 'Slab Project'}`,
+      `Location: ${clientInfo.location || 'N/A'}`,
+      `Contact: ${clientInfo.phone || 'N/A'}`,
+    ]);
+
+    const rightEndY = drawCol(shipToX, 44.5, [
+      `Site Name: ${clientInfo.location || 'N/A'}`,
+      `System: ${settings.beamType === 'tbeam' ? 'Prestressed T-Beam System' : 'Prestressed Flat Beam System'}`,
+      `Total Slab Area: ${(totals.totalArea || 0).toFixed(2)} sq.m`,
+      `Quote No.: ${invoiceNumber} | Date: ${invoiceDate}`,
+    ]);
+
+    const tableStartY = Math.max(leftEndY, rightEndY) + 5;
 
     const tableRows = [
       [
@@ -195,44 +205,59 @@ export function OrderModal({ open, onOpenChange }: OrderModalProps) {
     ];
 
     (doc as any).autoTable({
-      head: [['DESCRIPTION', 'QTY / MTRS', 'RATE (KSH)', 'AMOUNT (KSH)']],
+      head: [['DESCRIPTION', 'QTY / MTRS', 'RATE (KES)', 'AMOUNT (KES)']],
       body: tableRows,
-      startY: metaY + 15,
+      startY: tableStartY,
+      margin: { left: 14, right: 14 },
       theme: 'grid',
-      headStyles: { fillColor: primaryColor, textColor: 255, fontStyle: 'bold' },
-      styles: { fontSize: 9, fontStyle: 'bold' },
+      headStyles: { fillColor: [9, 83, 136], textColor: 255, fontStyle: 'bold' },
+      styles: { fontSize: 9, cellPadding: 3.5, fontStyle: 'bold' },
       columnStyles: {
-        1: { halign: 'right' },
-        2: { halign: 'right' },
-        3: { halign: 'right' },
+        0: { cellWidth: 88 },
+        1: { halign: 'right', cellWidth: 30 },
+        2: { halign: 'right', cellWidth: 30 },
+        3: { halign: 'right', cellWidth: 34 },
       }
     });
 
-    let finalY = (doc as any).lastAutoTable.finalY || 160;
-    const totalsX = 145;
-    const totalsValueX = 200;
-    
-    finalY += 10;
-    doc.setFontSize(11);
+    let finalY = ((doc as any).lastAutoTable?.finalY || 140) + 9;
+    const beamsTonnage = (totals.totalInvoiceBeamLength * 18) / 1000;
+    const blocksTonnage = (totals.totalBlocks * 12) / 1000;
+    const approxTonnage = beamsTonnage + blocksTonnage;
+
+    // Clean Side-by-Side Tonnage & Balance Due Boxes
+    doc.setFillColor(246, 245, 242);
+    doc.setDrawColor(216, 213, 205);
+    doc.roundedRect(14, finalY, 84, 19, 2, 2, 'FD');
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(7.5);
+    doc.setTextColor(100, 106, 118);
+    doc.text('TOTAL ESTIMATED TONNAGE', 18, finalY + 5.5);
+    doc.setFontSize(12);
+    doc.setTextColor('#141619');
+    doc.text(`${approxTonnage.toFixed(2)} Tonnes`, 18, finalY + 12);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.5);
+    doc.setTextColor(90, 96, 108);
+    doc.text(`Beams: ${beamsTonnage.toFixed(2)} t   |   Blocks: ${blocksTonnage.toFixed(2)} t`, 18, finalY + 16.8);
+
+    doc.setFillColor(9, 83, 136);
+    doc.roundedRect(104, finalY, 92, 19, 2, 2, 'F');
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(7.5);
+    doc.setTextColor(210, 230, 245);
+    doc.text('BALANCE DUE (BEAMS & BLOCKS)', 192, finalY + 6, { align: 'right' });
+    doc.setFontSize(13);
+    doc.setTextColor(255, 255, 255);
+    doc.text(`KES ${grandTotal.toLocaleString('en-US', { minimumFractionDigits: 2 })}`, 192, finalY + 14, { align: 'right' });
+
+    finalY += 26;
+    doc.setFontSize(9.5);
     doc.setFont('helvetica', 'bold');
     doc.setTextColor('#D32F2F');
     doc.text('NB: Transportation of all materials is to be paid for by the customer.', 14, finalY);
 
-    finalY += 10;
-    doc.setFontSize(10);
-    doc.setFont('helvetica', 'bold');
-    doc.setTextColor(50);
-    doc.setFillColor(240,240,240);
-    doc.roundedRect(totalsX - 60, finalY - 1, 85, 10, 3, 3, 'F');
-    doc.text('BALANCE DUE: ', totalsX, finalY + 5, { align: 'right' });
-    doc.text(`Ksh ${grandTotal.toLocaleString('en-US', { minimumFractionDigits: 2 })}`, totalsValueX, finalY + 5, { align: 'right' });
-
-    const approxTonnage = ((totals.totalInvoiceBeamLength * 18) + (totals.totalBlocks * 12)) / 1000;
-    doc.text(`Approx. Weight: ~${approxTonnage.toFixed(2)} tonnes`, 14, finalY + 5);
-
-    finalY += 15;
-
-    let notesY = finalY + 15;
+    let notesY = finalY + 9;
     doc.setFont('helvetica', 'bold');
     doc.setTextColor(primaryColor);
     doc.text('NOTES', 14, notesY);

@@ -382,34 +382,39 @@ export function ConcreteCalculator() {
       } catch (e) {}
     }
 
-    // Header branding
+    // Header branding (clean 2-column A4 header, zero overlap)
     try {
-      doc.addImage('/logo.png', 'PNG', 14, 8, 18, 18);
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(22);
-      doc.setTextColor(primaryColor);
-      doc.text('SilaPrecast & EcoSlabs', 35, 20);
-    } catch (e) {
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(20);
-      doc.setTextColor(primaryColor);
-      doc.text('SilaPrecast & EcoSlabs', 14, 22);
-    }
-
-    // Contacts
+      doc.addImage('/logo.png', 'PNG', 14, 7, 16, 16);
+    } catch (e) {}
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(13.5);
+    doc.setTextColor(primaryColor);
+    doc.text('SILAPRECAST & ECOSLABS', 33, 14);
     doc.setFont('helvetica', 'normal');
-    doc.setFontSize(9);
-    doc.setTextColor(100);
-    doc.text('Head Office: Ruiru, behind Rubis petrol station', 140, 16);
-    doc.text('Tel: +254 185 218 251', 140, 21);
-    doc.text('Email: sales@silaprecast.co.ke', 140, 26);
-
-    doc.setFont('helvetica', 'italic');
     doc.setFontSize(8);
+    doc.setTextColor(100);
+    doc.text('Precast Concrete Beam & Block Systems', 33, 19.2);
+    doc.setFont('helvetica', 'italic');
+    doc.setFontSize(7.5);
     doc.setTextColor(120);
-    doc.text('SilaPrecast & EcoSlabs — a better, simpler and cost effective way to build.', 14, 34);
+    doc.text('A better, simpler & cost-effective way to build.', 33, 24);
 
-    let currentY = 46;
+    // Contacts (right-aligned)
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(11);
+    doc.setTextColor(primaryColor);
+    doc.text('CONCRETE ESTIMATE', 196, 13, { align: 'right' });
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8);
+    doc.setTextColor(95);
+    doc.text('Ruiru, Behind Rubis Petrol Station', 196, 18, { align: 'right' });
+    doc.text('Tel: +254 185 218 251 | sales@silaprecast.co.ke', 196, 22.5, { align: 'right' });
+    doc.text('Web: silaprecast.co.ke', 196, 27, { align: 'right' });
+
+    doc.setDrawColor(220, 220, 220);
+    doc.line(14, 31, 196, 31);
+
+    let currentY = 40;
 
     // Customer & Site details
     doc.setFont('helvetica', 'bold');

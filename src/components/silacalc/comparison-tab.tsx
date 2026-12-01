@@ -301,15 +301,25 @@ export function ComparisonTab() {
     const reportDate = new Date().toLocaleDateString('en-GB');
     const reportId = `SAVE-${String(Date.now()).slice(-6)}`;
 
-    // Draw branding header
+    // Draw branding header (clean 2-column layout, zero overlap)
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(22);
+    doc.setFontSize(15);
     doc.setTextColor(primaryColor);
-    doc.text('SilaPrecast', 14, 20);
+    doc.text('SILAPRECAST & ECOSLABS', 14, 16);
 
-    doc.setFontSize(14);
     doc.setFont('helvetica', 'normal');
-    doc.text('Slab Savings & Technology Comparison Report', 55, 20);
+    doc.setFontSize(8.5);
+    doc.setTextColor(100);
+    doc.text('Tel: +254 185 218 251 | sales@silaprecast.co.ke | silaprecast.co.ke', 14, 21.5);
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(10.5);
+    doc.setTextColor(primaryColor);
+    doc.text('SLAB SAVINGS COMPARISON REPORT', 196, 16, { align: 'right' });
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8.5);
+    doc.setTextColor(100);
+    doc.text(`Report ID: ${reportId} | Date: ${reportDate}`, 196, 21.5, { align: 'right' });
 
     doc.setDrawColor(220);
     doc.line(14, 25, 196, 25);

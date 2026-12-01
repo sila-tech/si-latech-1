@@ -695,29 +695,33 @@ const addLogoToPdf = (doc: jsPDF, color: string) => {
 
     try {
 
-        // Reduced size and adjusted position to avoid header overlap
+        doc.addImage('/logo.png', 'PNG', 14, 7, 16, 16);
 
-        doc.addImage('/logo.png', 'PNG', 14, 5, 18, 18);
+    } catch (e) {}
 
-        doc.setFont('helvetica', 'bold');
+    doc.setFont('helvetica', 'bold');
 
-        doc.setFontSize(22);
+    doc.setFontSize(13.5);
 
-        doc.setTextColor(color);
+    doc.setTextColor(color);
 
-        doc.text('SILAPRECAST & ECOSLABS', 35, 18);
+    doc.text('SILAPRECAST & ECOSLABS', 33, 14);
 
-    } catch (e) {
+    doc.setFont('helvetica', 'normal');
 
-        doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8);
 
-        doc.setFontSize(20);
+    doc.setTextColor(100);
 
-        doc.setTextColor(color);
+    doc.text('Precast Concrete Beam & Block Systems', 33, 19.2);
 
-        doc.text('SILAPRECAST & ECOSLABS', 14, 22);
+    doc.setFont('helvetica', 'italic');
 
-    }
+    doc.setFontSize(7.5);
+
+    doc.setTextColor(120);
+
+    doc.text('A better, simpler & cost-effective way to build.', 33, 24);
 
 };
 
@@ -1401,49 +1405,57 @@ export function ActionsCard() {
 
       doc.setFont('helvetica', 'bold');
 
-      doc.setFontSize(15);
+      doc.setFontSize(11);
 
       doc.setTextColor(primaryColor);
 
-      doc.text(pageTitle, 80, 18);
+      doc.text('OFFICIAL QUOTE', 196, 13, { align: 'right' });
 
 
 
       doc.setFont('helvetica', 'normal');
 
-      doc.setFontSize(8.5);
-
-      doc.setTextColor(100);
-
-      doc.text('Head Office: Ruiru, behind Rubis petrol station', 135, 16);
-
-      doc.text('Tel: +254 185 218 251', 135, 21);
-
-      doc.text('Email: sales@silaprecast.co.ke', 135, 26);
-
-
-
-      doc.setFont('helvetica', 'italic');
-
       doc.setFontSize(8);
 
-      doc.setTextColor(120);
+      doc.setTextColor(95);
 
-      doc.text('SilaPrecast & EcoSlabs — a better, simpler and cost effective way to build.', 14, 33);
+      doc.text('Ruiru, Behind Rubis Petrol Station', 196, 18, { align: 'right' });
+
+      doc.text('Tel: +254 185 218 251 | sales@silaprecast.co.ke', 196, 22.5, { align: 'right' });
+
+      doc.text('Web: silaprecast.co.ke', 196, 27, { align: 'right' });
 
 
 
       doc.setDrawColor(220, 220, 220);
 
-      doc.line(14, 37, 196, 37);
+      doc.line(14, 31, 196, 31);
 
 
 
-      let currentY = 45;
+      let blockStartY = 38;
+
+      if (pageTitle && pageTitle !== 'OFFICIAL QUOTE') {
+
+        doc.setFont('helvetica', 'bold');
+
+        doc.setFontSize(10);
+
+        doc.setTextColor(primaryColor);
+
+        doc.text(pageTitle, 14, 37);
+
+        blockStartY = 44;
+
+      }
+
+
 
       const invoiceToX = 14;
 
-      const shipToX = 112;
+      const shipToX = 110;
+
+      const colWidth = 86;
 
 
 
@@ -1465,41 +1477,69 @@ export function ActionsCard() {
 
       doc.setTextColor(primaryColor);
 
-      doc.text('QUOTE TO', invoiceToX, currentY);
+      doc.text('QUOTE TO', invoiceToX, blockStartY);
 
-      doc.text('SITE & SPECIFICATION', shipToX, currentY);
-
-      currentY += 5.5;
+      doc.text('SITE & SPECIFICATION', shipToX, blockStartY);
 
 
 
       doc.setFont('helvetica', 'normal');
 
-      doc.setFontSize(9);
+      doc.setFontSize(8.8);
 
       doc.setTextColor(50);
 
-      doc.text(`Client Name: ${clientInfo.clientName || 'N/A'}`, invoiceToX, currentY);
 
-      doc.text(`Site Location: ${clientInfo.projectLocation || 'N/A'}`, shipToX, currentY);
 
-      currentY += 5;
+      const drawWrappedCol = (x: number, yStart: number, lines: string[]) => {
 
-      doc.text(`Project Name: ${clientInfo.projectName || 'N/A'}`, invoiceToX, currentY);
+        let y = yStart;
 
-      doc.text(`System: ${systemLabel}`, shipToX, currentY);
+        lines.forEach((line) => {
 
-      currentY += 5;
+          const wrapped = doc.splitTextToSize(line, colWidth);
 
-      doc.text(`Contact: ${clientInfo.clientContact || 'N/A'}`, invoiceToX, currentY);
+          doc.text(wrapped, x, y);
 
-      doc.text(`Total Slab Area: ${(pageTotals.totalArea || 0).toFixed(2)} mÂ²`, shipToX, currentY);
+          y += wrapped.length * 4.5 + 0.8;
 
-      currentY += 5;
+        });
 
-      doc.text(`Contact Person: ${clientInfo.contactPerson || 'N/A'}`, invoiceToX, currentY);
+        return y;
 
-      doc.text(`Quote No.: ${invoiceNumber}  |  Date: ${invoiceDate}`, shipToX, currentY);
+      };
+
+
+
+      const leftEndY = drawWrappedCol(invoiceToX, blockStartY + 5.5, [
+
+        `Client Name: ${clientInfo.clientName || 'N/A'}`,
+
+        `Project Name: ${clientInfo.projectName || 'N/A'}`,
+
+        `Contact: ${clientInfo.clientContact || 'N/A'}`,
+
+        `Contact Person: ${clientInfo.contactPerson || 'N/A'}`,
+
+      ]);
+
+
+
+      const rightEndY = drawWrappedCol(shipToX, blockStartY + 5.5, [
+
+        `Site Location: ${clientInfo.projectLocation || 'N/A'}`,
+
+        `System: ${systemLabel}`,
+
+        `Total Slab Area: ${(pageTotals.totalArea || 0).toFixed(2)} sq.m`,
+
+        `Quote No.: ${invoiceNumber} | Date: ${invoiceDate}`,
+
+      ]);
+
+
+
+      let currentY = Math.max(leftEndY, rightEndY) - 3;
 
 
 
@@ -1652,6 +1692,8 @@ export function ActionsCard() {
         body: tableRows,
 
         startY: currentY + 8,
+
+        margin: { left: 14, right: 14 },
 
         theme: 'grid',
 
@@ -2127,99 +2169,131 @@ export function ActionsCard() {
 
       doc.setFont('helvetica', 'bold');
 
-      doc.setFontSize(16);
+      doc.setFontSize(11);
 
       doc.setTextColor(primaryColor);
 
-      doc.text(pageTitle, 75, 22);
+      doc.text('OFFICIAL QUOTE', 196, 13, { align: 'right' });
 
 
 
       doc.setFont('helvetica', 'normal');
 
-      doc.setFontSize(9);
-
-      doc.setTextColor(100);
-
-      doc.text('Head Office: Ruiru, behind Rubis petrol station', 140, 22);
-
-      doc.text('Tel: +254 185 218 251', 140, 27);
-
-      doc.text('Email: sales@silaprecast.co.ke', 140, 32);
-
-
-
-      doc.setFont('helvetica', 'italic');
-
       doc.setFontSize(8);
 
-      doc.setTextColor(120);
+      doc.setTextColor(95);
 
-      doc.text('SilaPrecast & EcoSlabs — a better, simpler and cost effective way to build.', 14, 38);
+      doc.text('Ruiru, Behind Rubis Petrol Station', 196, 18, { align: 'right' });
+
+      doc.text('Tel: +254 185 218 251 | sales@silaprecast.co.ke', 196, 22.5, { align: 'right' });
+
+      doc.text('Web: silaprecast.co.ke', 196, 27, { align: 'right' });
 
 
 
-      let currentY = 60;
+      doc.setDrawColor(220, 220, 220);
+
+      doc.line(14, 31, 196, 31);
+
+
+
+      let blockY = 38;
+
+      if (pageTitle && pageTitle !== 'OFFICIAL QUOTE') {
+
+        doc.setFont('helvetica', 'bold');
+
+        doc.setFontSize(10);
+
+        doc.setTextColor(primaryColor);
+
+        doc.text(pageTitle, 14, 37);
+
+        blockY = 44;
+
+      }
+
+
 
       const invoiceToX = 14;
 
       const shipToX = 110;
 
+      const colW = 86;
+
       
 
       doc.setFont('helvetica', 'bold');
 
+      doc.setFontSize(9.5);
+
       doc.setTextColor(primaryColor);
 
-      doc.text('QUOTE TO', invoiceToX, currentY);
+      doc.text('QUOTE TO', invoiceToX, blockY);
 
-      doc.text('SHIP / SITE TO', shipToX, currentY);
-
-      currentY += 6;
+      doc.text('SHIP / SITE TO', shipToX, blockY);
 
 
 
       doc.setFont('helvetica', 'normal');
 
+      doc.setFontSize(8.8);
+
       doc.setTextColor(50);
 
-      doc.text(`Client Name: ${clientInfo.clientName}`, invoiceToX, currentY);
 
-      doc.text(`Site Name: ${clientInfo.projectName}`, shipToX, currentY);
 
-      currentY += 5;
+      const drawInfoCol = (x: number, yStart: number, items: string[]) => {
 
-      doc.text(`Project Name: ${clientInfo.projectName}`, invoiceToX, currentY);
+        let y = yStart;
 
-      doc.text(`Address: ${clientInfo.projectLocation}`, shipToX, currentY);
+        items.forEach((line) => {
 
-      currentY += 5;
+          const wrapped = doc.splitTextToSize(line, colW);
 
-      doc.text(`Location: ${clientInfo.projectLocation}`, invoiceToX, currentY);
+          doc.text(wrapped, x, y);
 
-      doc.text(`Contact Person: ${clientInfo.contactPerson}`, shipToX, currentY);
+          y += wrapped.length * 4.5 + 0.8;
 
-      currentY += 5;
+        });
 
-      doc.text(`Contact: ${clientInfo.clientContact}`, invoiceToX, currentY);
+        return y;
 
-      
+      };
 
-      const metaY = currentY + 10;
 
-      doc.text(`Quote No.:`, 14, metaY);
-
-      doc.text(`Date:`, 14, metaY + 5);
-
-      
-
-      doc.setFont('helvetica', 'bold');
 
       const displayInvoiceNumber = `${baseInvoiceNumber}-${currentBeamType.toUpperCase()}`;
 
-      doc.text(`${displayInvoiceNumber}`, 44, metaY);
+      const leftY = drawInfoCol(invoiceToX, blockY + 5.5, [
 
-      doc.text(`${invoiceDate}`, 44, metaY + 5);
+        `Client Name: ${clientInfo.clientName || 'N/A'}`,
+
+        `Project Name: ${clientInfo.projectName || 'N/A'}`,
+
+        `Location: ${clientInfo.projectLocation || 'N/A'}`,
+
+        `Contact: ${clientInfo.clientContact || 'N/A'}`,
+
+      ]);
+
+
+
+      const rightY = drawInfoCol(shipToX, blockY + 5.5, [
+
+        `Site Name: ${clientInfo.projectName || 'N/A'}`,
+
+        `Address: ${clientInfo.projectLocation || 'N/A'}`,
+
+        `Contact Person: ${clientInfo.contactPerson || 'N/A'}`,
+
+        `Quote No.: ${displayInvoiceNumber} | Date: ${invoiceDate}`,
+
+      ]);
+
+
+
+      const metaY = Math.max(leftY, rightY) - 9;
 
 
 
@@ -2347,47 +2421,77 @@ export function ActionsCard() {
 
 
 
-      let finalY = (doc as any).lastAutoTable.finalY;
+      let finalY = (doc as any).lastAutoTable.finalY + 9;
 
-      const totalsX = 145;
+      const beamsTonnage = (pageTotals.totalInvoiceBeamLength * 18) / 1000;
 
-      const totalsValueX = 200;
+      const blocksTonnage = (pageTotals.totalBlocks * 12) / 1000;
 
-      
+      const approxTonnage = beamsTonnage + blocksTonnage;
 
-      finalY += 10;
 
-      doc.setFontSize(11);
+
+      // Clean side-by-side Tonnage & Balance Due Boxes
+
+      doc.setFillColor(246, 245, 242);
+
+      doc.setDrawColor(216, 213, 205);
+
+      doc.roundedRect(14, finalY, 84, 19, 2, 2, 'FD');
+
+      doc.setFont('helvetica', 'bold');
+
+      doc.setFontSize(7.5);
+
+      doc.setTextColor(100, 106, 118);
+
+      doc.text('TOTAL ESTIMATED TONNAGE', 18, finalY + 5.5);
+
+      doc.setFontSize(12);
+
+      doc.setTextColor('#141619');
+
+      doc.text(`${approxTonnage.toFixed(2)} Tonnes`, 18, finalY + 12);
+
+      doc.setFont('helvetica', 'normal');
+
+      doc.setFontSize(7.5);
+
+      doc.setTextColor(90, 96, 108);
+
+      doc.text(`Beams: ${beamsTonnage.toFixed(2)} t   |   Blocks: ${blocksTonnage.toFixed(2)} t`, 18, finalY + 16.8);
+
+
+
+      doc.setFillColor(9, 83, 136);
+
+      doc.roundedRect(104, finalY, 92, 19, 2, 2, 'F');
+
+      doc.setFont('helvetica', 'bold');
+
+      doc.setFontSize(7.5);
+
+      doc.setTextColor(210, 230, 245);
+
+      doc.text('BALANCE DUE', 192, finalY + 6, { align: 'right' });
+
+      doc.setFontSize(13);
+
+      doc.setTextColor(255, 255, 255);
+
+      doc.text(`KES ${grandTotal.toLocaleString('en-US', { minimumFractionDigits: 2 })}`, 192, finalY + 14, { align: 'right' });
+
+
+
+      finalY += 25;
+
+      doc.setFontSize(9.5);
 
       doc.setFont('helvetica', 'bold');
 
       doc.setTextColor('#D32F2F');
 
       doc.text('NB: Transportation of all materials is to be paid for by the customer.', 14, finalY);
-
-
-
-      finalY += 10;
-
-      doc.setFontSize(10);
-
-      doc.setFont('helvetica', 'bold');
-
-      doc.setTextColor(50);
-
-      doc.setFillColor(240,240,240);
-
-      doc.roundedRect(totalsX - 60, finalY - 1, 85, 10, 3, 3, 'F');
-
-      doc.text('BALANCE DUE: ', totalsX, finalY + 5, { align: 'right' });
-
-      doc.text(`Ksh ${grandTotal.toLocaleString('en-US', { minimumFractionDigits: 2 })}`, totalsValueX, finalY + 5, { align: 'right' });
-
-
-
-      const approxTonnage = ((pageTotals.totalInvoiceBeamLength * 18) + (pageTotals.totalBlocks * 12)) / 1000;
-
-      doc.text(`Approx. Weight: ~${approxTonnage.toFixed(2)} tonnes`, 14, finalY + 5);
 
 
 
@@ -2891,23 +2995,45 @@ export function ActionsCard() {
 
       addLogoToPdf(doc, primaryColor);
 
+      doc.setFont('helvetica', 'bold');
+
+      doc.setFontSize(10.5);
+
+      doc.setTextColor(primaryColor);
+
+      doc.text('MATERIAL SCHEDULE', 196, 13, { align: 'right' });
+
+      doc.setFont('helvetica', 'normal');
+
+      doc.setFontSize(8);
+
+      doc.setTextColor(95);
+
+      doc.text(`Ref: ${scheduleNumber} | Date: ${scheduleDate}`, 196, 18.5, { align: 'right' });
+
+      doc.text('Tel: +254 185 218 251 | sales@silaprecast.co.ke', 196, 23.5, { align: 'right' });
+
+      doc.setDrawColor(220, 220, 220);
+
+      doc.line(14, 31, 196, 31);
+
+      doc.setFont('helvetica', 'bold');
+
+      doc.setFontSize(12);
+
+      doc.setTextColor(primaryColor);
+
+      doc.text(pageTitle, 14, 41);
+
       
 
       doc.setFont('helvetica', 'bold');
 
-      doc.setFontSize(14);
+      doc.setFontSize(10);
 
       doc.setTextColor(primaryColor);
 
-      doc.text(pageTitle, 60, 22);
-
-      
-
-      doc.setFont('helvetica', 'bold');
-
-      doc.setTextColor(primaryColor);
-
-      doc.text('PROJECT DETAILS', 14, 55);
+      doc.text('PROJECT DETAILS', 14, 52);
 
       doc.setFont('helvetica', 'normal');
 
@@ -3139,15 +3265,35 @@ export function ActionsCard() {
 
       addLogoToPdf(doc, primaryColor);
 
-      
-
       doc.setFont('helvetica', 'bold');
 
-      doc.setFontSize(14);
+      doc.setFontSize(10.5);
 
       doc.setTextColor(primaryColor);
 
-      doc.text(pageTitle, 60, 22);
+      doc.text('AGGREGATED BREAKDOWN', 196, 13, { align: 'right' });
+
+      doc.setFont('helvetica', 'normal');
+
+      doc.setFontSize(8);
+
+      doc.setTextColor(95);
+
+      doc.text(`Ref: ${reportNumber} | Date: ${reportDate}`, 196, 18.5, { align: 'right' });
+
+      doc.text('Tel: +254 185 218 251 | sales@silaprecast.co.ke', 196, 23.5, { align: 'right' });
+
+      doc.setDrawColor(220, 220, 220);
+
+      doc.line(14, 31, 196, 31);
+
+      doc.setFont('helvetica', 'bold');
+
+      doc.setFontSize(12);
+
+      doc.setTextColor(primaryColor);
+
+      doc.text(pageTitle, 14, 41);
 
       
 
@@ -3433,15 +3579,35 @@ export function ActionsCard() {
 
       addLogoToPdf(doc, primaryColor);
 
-      
-
       doc.setFont('helvetica', 'bold');
 
-      doc.setFontSize(16);
+      doc.setFontSize(10.5);
 
       doc.setTextColor(primaryColor);
 
-      doc.text(pageTitle, 60, 22);
+      doc.text('TIMBER & PROPS SCHEDULE', 196, 13, { align: 'right' });
+
+      doc.setFont('helvetica', 'normal');
+
+      doc.setFontSize(8);
+
+      doc.setTextColor(95);
+
+      doc.text(`Ref: ${reportNumber} | Date: ${reportDate}`, 196, 18.5, { align: 'right' });
+
+      doc.text('Tel: +254 185 218 251 | sales@silaprecast.co.ke', 196, 23.5, { align: 'right' });
+
+      doc.setDrawColor(220, 220, 220);
+
+      doc.line(14, 31, 196, 31);
+
+      doc.setFont('helvetica', 'bold');
+
+      doc.setFontSize(12);
+
+      doc.setTextColor(primaryColor);
+
+      doc.text(pageTitle, 14, 41);
 
 
 
