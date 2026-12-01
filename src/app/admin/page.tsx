@@ -3,7 +3,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
-import { collection, query, orderBy, doc, updateDoc, addDoc, serverTimestamp, where, getDocs, deleteDoc } from 'firebase/firestore';
+import { collection, query, orderBy, doc, updateDoc, addDoc, setDoc, onSnapshot, serverTimestamp, where, getDocs, deleteDoc } from 'firebase/firestore';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogClose } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
@@ -46,6 +46,7 @@ import { generateQuotePdf, generatePromaxPdf, generateProfitRequestPdf, generate
 import { calcRoomBlocksAndBeams, calculateProjectTotals, calcBilledBlocks, DEFAULTS } from '@/lib/calculator';
 import { calculatePromaxSettlement } from '@/lib/promax-settlement';
 import { markProjectAsRunning } from '@/lib/project-finance-sync';
+import { DEFAULT_GOOGLE_ADS_CONFIG, type GoogleAdsConfig } from '@/lib/google-ads';
 import { PromaxSettlementPanel } from '@/components/admin/promax-settlement-panel';
 import { RoomLayoutVisualizer } from '@/components/silacalc/room-layout-visualizer';
 import { StaffManagement } from '@/components/admin/staff-management';
@@ -91,6 +92,7 @@ export default function AdminDashboardPage() {
     const [displayLimit, setDisplayLimit] = useState(PAGE_SIZE);
 
     const router = useRouter();
+    const firestore = useFirestore();
     const { totals: currentTotals, pricingRates, updatePricingRates } = useCalculator();
     const { toast } = useToast();
 
@@ -108,6 +110,30 @@ export default function AdminDashboardPage() {
         propRate: 500,
         profitMarginPercentage: 15,
     });
+
+    const [tempAdsConfig, setTempAdsConfig] = useState<GoogleAdsConfig>({ ...DEFAULT_GOOGLE_ADS_CONFIG });
+
+    useEffect(() => {
+        if (!firestore) return;
+        const adsRef = doc(firestore, 'settings', 'ads');
+        const unsub = onSnapshot(
+            adsRef,
+            (snap) => {
+                if (snap.exists()) {
+                    const data = snap.data() as Partial<GoogleAdsConfig>;
+                    setTempAdsConfig({
+                        awId: data.awId || DEFAULT_GOOGLE_ADS_CONFIG.awId,
+                        quoteDownloadLabel: data.quoteDownloadLabel || '',
+                        inspectionRequestLabel: data.inspectionRequestLabel || '',
+                        whatsappClickLabel: data.whatsappClickLabel || '',
+                        phoneCallLabel: data.phoneCallLabel || '',
+                    });
+                }
+            },
+            () => {}
+        );
+        return () => unsub();
+    }, [firestore]);
 
     useEffect(() => {
         if (pricingRates) {
@@ -139,6 +165,20 @@ export default function AdminDashboardPage() {
                 ? Number(tempRates.profitMarginPercentage)
                 : 15,
         });
+        if (firestore) {
+            await setDoc(
+                doc(firestore, 'settings', 'ads'),
+                {
+                    awId: (tempAdsConfig.awId || DEFAULT_GOOGLE_ADS_CONFIG.awId).trim(),
+                    quoteDownloadLabel: (tempAdsConfig.quoteDownloadLabel || '').trim(),
+                    inspectionRequestLabel: (tempAdsConfig.inspectionRequestLabel || '').trim(),
+                    whatsappClickLabel: (tempAdsConfig.whatsappClickLabel || '').trim(),
+                    phoneCallLabel: (tempAdsConfig.phoneCallLabel || '').trim(),
+                    updatedAt: serverTimestamp(),
+                },
+                { merge: true }
+            );
+        }
         setIsPricingModalOpen(false);
     };
 
@@ -170,8 +210,6 @@ export default function AdminDashboardPage() {
         sessionStorage.removeItem('sila-admin-auth');
         router.replace('/admin/login');
     };
-
-    const firestore = useFirestore();
 
     const staffQuery = useMemoFirebase(
         () => query(collection(firestore, 'staff'), orderBy('createdAt', 'desc')),
@@ -874,7 +912,16 @@ export default function AdminDashboardPage() {
                                             {inv.createdAt?.seconds ? format(new Date(inv.createdAt.seconds * 1000), 'dd MMM yyyy') : 'N/A'}
                                         </TableCell>
                                         <TableCell className="text-xs font-medium text-slate-500">{inv.invoiceNumber}</TableCell>
-                                        <TableCell className="font-bold text-slate-900">{inv.clientName || 'N/A'}</TableCell>
+                                        <TableCell className="font-bold text-slate-900">
+                                            <div className="flex flex-wrap items-center gap-1.5">
+                                                <span>{inv.clientName || 'N/A'}</span>
+                                                {inv.leadSource === 'google_ads' && (
+                                                    <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider bg-emerald-100 text-emerald-800 border border-emerald-200">
+                                                        Google Ads
+                                                    </span>
+                                                )}
+                                            </div>
+                                        </TableCell>
                                         <TableCell className="text-xs text-slate-600">{inv.projectName || 'N/A'}</TableCell>
                                         <TableCell className="text-right font-black text-[#095388] tabular-nums">
                                             KSh {inv.grandTotal?.toLocaleString()}
@@ -1136,6 +1183,63 @@ export default function AdminDashboardPage() {
                                         value={tempRates.propRate}
                                         onChange={e => setTempRates((prev: any) => ({ ...prev, propRate: e.target.value }))}
                                         placeholder="500"
+                                    />
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Google Ads Conversion Tracking Labels */}
+                        <div className="space-y-3">
+                            <h4 className="font-bold text-slate-900 uppercase text-[11px] tracking-wider flex items-center gap-1.5 border-b pb-1">
+                                <Activity size={14} className="text-sky-600" /> Google Ads Conversion Tracking
+                            </h4>
+                            <p className="text-[11px] text-slate-500 leading-relaxed">
+                                Paste either the Conversion Label (e.g. <code className="font-mono text-slate-700">AbCdEf123</code>) or full <code className="font-mono text-slate-700">send_to</code> snippet from Google Ads. Updates go live immediately across the public website.
+                            </p>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-sky-50/50 p-3.5 rounded-xl border border-sky-200/70">
+                                <div className="space-y-1 sm:col-span-2">
+                                    <label className="font-semibold text-slate-700 block">Google Ads Tag ID</label>
+                                    <Input
+                                        value={tempAdsConfig.awId}
+                                        onChange={e => setTempAdsConfig(prev => ({ ...prev, awId: e.target.value }))}
+                                        placeholder="AW-18319525008"
+                                        className="bg-white font-mono text-xs"
+                                    />
+                                </div>
+                                <div className="space-y-1">
+                                    <label className="font-semibold text-slate-700 block">Quote PDF / Order Label</label>
+                                    <Input
+                                        value={tempAdsConfig.quoteDownloadLabel || ''}
+                                        onChange={e => setTempAdsConfig(prev => ({ ...prev, quoteDownloadLabel: e.target.value }))}
+                                        placeholder="e.g. AW-18319525008/xxxx"
+                                        className="bg-white font-mono text-xs"
+                                    />
+                                </div>
+                                <div className="space-y-1">
+                                    <label className="font-semibold text-slate-700 block">Site Inspection Form Label</label>
+                                    <Input
+                                        value={tempAdsConfig.inspectionRequestLabel || ''}
+                                        onChange={e => setTempAdsConfig(prev => ({ ...prev, inspectionRequestLabel: e.target.value }))}
+                                        placeholder="e.g. AW-18319525008/xxxx"
+                                        className="bg-white font-mono text-xs"
+                                    />
+                                </div>
+                                <div className="space-y-1">
+                                    <label className="font-semibold text-slate-700 block">WhatsApp Click Label</label>
+                                    <Input
+                                        value={tempAdsConfig.whatsappClickLabel || ''}
+                                        onChange={e => setTempAdsConfig(prev => ({ ...prev, whatsappClickLabel: e.target.value }))}
+                                        placeholder="e.g. AW-18319525008/xxxx"
+                                        className="bg-white font-mono text-xs"
+                                    />
+                                </div>
+                                <div className="space-y-1">
+                                    <label className="font-semibold text-slate-700 block">Phone Call Click Label</label>
+                                    <Input
+                                        value={tempAdsConfig.phoneCallLabel || ''}
+                                        onChange={e => setTempAdsConfig(prev => ({ ...prev, phoneCallLabel: e.target.value }))}
+                                        placeholder="e.g. AW-18319525008/xxxx"
+                                        className="bg-white font-mono text-xs"
                                     />
                                 </div>
                             </div>

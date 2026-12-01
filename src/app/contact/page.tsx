@@ -5,6 +5,7 @@ import { Phone, Mail, Clock, MapPin, MessageCircle, ArrowLeft, ArrowRight, Check
 import { Header } from '@/components/header';
 import { Footer } from '@/components/footer';
 import { useState } from 'react';
+import { trackWhatsAppClick } from '@/lib/google-ads';
 
 export default function ContactPage() {
   const phoneNumber = '254185218251';
@@ -17,6 +18,7 @@ export default function ContactPage() {
 
   const handleWhatsAppSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    trackWhatsAppClick('contact_form');
     const msg = `Hello SilaPrecast & EcoSlabs, my name is ${form.name}. ${form.message} My phone: ${form.phone}`;
     window.open(`https://wa.me/${phoneNumber}?text=${encodeURIComponent(msg)}`, '_blank');
     setSubmitted(true);

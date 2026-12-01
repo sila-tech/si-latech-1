@@ -7,6 +7,7 @@ import { CalculatorProvider } from '@/context/calculator-context';
 import { FirebaseClientProvider } from '@/firebase/client-provider';
 import { WhatsAppButton } from '@/components/whatsapp-button';
 import { PwaRegister } from '@/components/pwa-register';
+import { GoogleAdsTracker } from '@/components/google-ads-tracker';
 
 export const viewport: Viewport = {
   width: 'device-width',
@@ -153,6 +154,7 @@ export default function RootLayout({
         <FirebaseClientProvider>
           <CalculatorProvider>
             {children}
+            <GoogleAdsTracker />
             <PwaRegister />
             <WhatsAppButton />
             <Toaster />

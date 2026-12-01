@@ -18,6 +18,7 @@ import { useFirebase } from '@/firebase';
 import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
 import { CheckCircle2, Loader2, Send, Download } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
+import { getStoredAdAttribution, trackQuoteDownload } from '@/lib/google-ads';
 import jsPDF from 'jspdf';
 import 'jspdf-autotable';
 
@@ -267,12 +268,14 @@ export function OrderModal({ open, onOpenChange }: OrderModalProps) {
 
     setIsSubmitting(true);
 
+    const attribution = getStoredAdAttribution();
     const quoteRequestData = {
       clientName: name,
       clientContact: phone,
       deliveryLocation: location,
       notes,
       beamType: settings.beamType,
+      ...(attribution ? { leadSource: attribution.leadSource, attribution } : {}),
       materials: {
         totalArea: totals.totalArea,
         totalBlocks: totals.totalBlocks,
@@ -286,6 +289,11 @@ export function OrderModal({ open, onOpenChange }: OrderModalProps) {
       status: 'quote_generated',
       createdAt: serverTimestamp(),
     };
+
+    const blockRate = settings.beamType === 'tbeam' ? pricingRates.blockTbeamRate : pricingRates.blockFlatRate;
+    const beamRate = settings.beamType === 'tbeam' ? pricingRates.beamTbeamRate : pricingRates.beamFlatRate;
+    const estimatedTotal = totals.totalBlocks * blockRate + totals.totalInvoiceBeamLength * beamRate;
+    trackQuoteDownload({ value: estimatedTotal, beamType: settings.beamType });
 
     try {
       if (firestore) {

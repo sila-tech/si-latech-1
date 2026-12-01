@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { Phone, MapPin, Mail, Clock, CheckCircle2, ArrowRight } from 'lucide-react';
+import { trackInspectionRequest } from '@/lib/google-ads';
 
 const HOTLINE_WHATSAPP = '254185218251';
 
@@ -24,6 +25,7 @@ export function InspectionLeadSection() {
       `System Required: ${product}\n\n` +
       `Please schedule an engineer site inspection and prepare a slab quotation.`;
 
+    trackInspectionRequest({ location: location.trim() || 'Kenya', product });
     const waUrl = `https://wa.me/${HOTLINE_WHATSAPP}?text=${encodeURIComponent(msg)}`;
     window.open(waUrl, '_blank');
     setSubmitted(true);
