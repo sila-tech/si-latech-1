@@ -1,15 +1,14 @@
-const CACHE_NAME = 'silacalc-cache-v2';
+const CACHE_NAME = 'silaprecast-v5';
 const ASSETS_TO_CACHE = [
-  '/',
-  '/partner',
-  '/partner/login',
   '/manifest.webmanifest',
   '/logo.png',
+  '/logo-mark.png',
   '/icon.png',
-  '/beam-block-real.jpg',
-  '/beam-block-finished.jpg',
-  '/beam-block-system.png',
-  '/silatech-logo.svg',
+  '/visuals/flat-beam-site-1.jpg',
+  '/visuals/flat-beam-site-2.jpg',
+  '/visuals/tbeam-site-1.jpg',
+  '/visuals/tbeam-site-2.jpg',
+  '/visuals/tbeam-cross-section.jpg',
   '/robots.txt',
 ];
 
@@ -17,20 +16,18 @@ const ASSETS_TO_CACHE = [
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
-      console.log('[Service Worker] Pre-caching static assets');
-      return cache.addAll(ASSETS_TO_CACHE);
+      return cache.addAll(ASSETS_TO_CACHE).catch(() => {});
     }).then(() => self.skipWaiting())
   );
 });
 
-// Activate Event
+// Activate Event — Purge all older caches (e.g. silaprecast-v4) immediately
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((cacheNames) => {
       return Promise.all(
         cacheNames.map((cache) => {
           if (cache !== CACHE_NAME) {
-            console.log('[Service Worker] Clearing old cache:', cache);
             return caches.delete(cache);
           }
         })
@@ -44,23 +41,32 @@ self.addEventListener('fetch', (event) => {
   const { request } = event;
   const url = new URL(request.url);
 
-  // Avoid intercepting chrome-extension or external third-party tracking URLs
-  if (!request.url.startsWith(self.location.origin)) {
+  // Only handle same-origin GET requests
+  if (request.method !== 'GET' || !request.url.startsWith(self.location.origin)) {
     return;
   }
 
-  // Next.js dev server or hot-reload files should not be cached
-  if (url.pathname.startsWith('/_next/webpack-hmr') || url.pathname.includes('hot-update')) {
+  // Never cache dev HMR, API routes, Next.js RSC payloads, or Next.js JS chunks cache-first
+  if (
+    url.pathname.startsWith('/_next/webpack-hmr') ||
+    url.pathname.includes('hot-update') ||
+    url.pathname.startsWith('/api/') ||
+    url.pathname.startsWith('/_next/') ||
+    url.searchParams.has('_rsc') ||
+    request.headers.get('RSC') === '1'
+  ) {
     return;
   }
 
-  // Network-First for main pages and routes, falling back to cache
+  // Network-First for HTML navigations so users always see the latest deployed site
   if (request.mode === 'navigate') {
     event.respondWith(
       fetch(request)
         .then((response) => {
-          const clone = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
+          if (response && response.status === 200) {
+            const clone = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
+          }
           return response;
         })
         .catch(() => caches.match(request).then((cachedResponse) => cachedResponse || caches.match('/')))
@@ -68,31 +74,20 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Cache-First for static assets (fonts, images, scripts, stylesheets)
+  // Stale-While-Revalidate for static public media assets only
   event.respondWith(
     caches.match(request).then((cachedResponse) => {
-      if (cachedResponse) {
-        // Return cached, but fetch and update cache in background (Stale-While-Revalidate)
-        fetch(request)
-          .then((response) => {
-            if (response.status === 200) {
-              caches.open(CACHE_NAME).then((cache) => cache.put(request, response));
-            }
-          })
-          .catch(() => {/* Ignore network failure for background fetch */});
-        return cachedResponse;
-      }
-
-      return fetch(request).then((response) => {
-        if (!response || response.status !== 200 || response.type !== 'basic') {
+      const networkFetch = fetch(request)
+        .then((response) => {
+          if (response && response.status === 200 && response.type === 'basic') {
+            const clone = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
+          }
           return response;
-        }
-        const responseToCache = response.clone();
-        caches.open(CACHE_NAME).then((cache) => {
-          cache.put(request, responseToCache);
-        });
-        return response;
-      });
+        })
+        .catch(() => cachedResponse);
+
+      return cachedResponse || networkFetch;
     })
   );
 });
