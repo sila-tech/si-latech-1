@@ -17,7 +17,7 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  metadataBase: new URL('https://si-latech.com'),
+  metadataBase: new URL('https://silaprecast.co.ke'),
   title: 'SilaPrecast & EcoSlabs Kenya | Beam & Block Floor Slabs',
   description: 'Kenya\'s leading precast concrete and EcoSlabs manufacturer. Get instant official material quotes for precast beams, EcoSlab hollow blocks, and turnkey floor systems across Kenya.',
   keywords: ['SilaPrecast', 'EcoSlabs', 'SilaPrecast & EcoSlabs', 'Precast Kenya', 'EcoSlabs Kenya', 'SilaCalc', 'Construction Calculator', 'Beam and Block', 'Kenya Construction', 'Material Calculator', 'Precast Floor Slabs', 'Precast Beams Kenya'],
@@ -25,7 +25,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: 'SilaPrecast & EcoSlabs | Beam & Block Construction Calculator Kenya',
     description: 'Get instant official material quotes for your beam & block slab project. Trusted by 500+ contractors across Kenya.',
-    url: 'https://si-latech.com',
+    url: 'https://silaprecast.co.ke',
     siteName: 'SilaPrecast & EcoSlabs',
     images: [
       {
@@ -82,7 +82,7 @@ export default function RootLayout({
           price: '0',
           priceCurrency: 'KES',
         },
-        url: 'https://si-latech.com',
+        url: 'https://silaprecast.co.ke',
         author: {
           '@type': 'Organization',
           name: 'SilaPrecast & EcoSlabs',
@@ -92,7 +92,7 @@ export default function RootLayout({
         '@type': 'LocalBusiness',
         name: 'SilaPrecast & EcoSlabs',
         description: 'Precast concrete manufacturer specializing in prestressed beams, EcoSlab hollow blocks, Cabros, and wall panels across Kenya.',
-        url: 'https://si-latech.com',
+        url: 'https://silaprecast.co.ke',
         telephone: '+254185218251',
         address: {
           '@type': 'PostalAddress',

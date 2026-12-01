@@ -100,8 +100,8 @@ export function Footer() {
                 </a>
               </li>
               <li>
-                <a href="mailto:info@si-latech.com" className="hover:text-white transition-colors">
-                  info@si-latech.com
+                <a href="mailto:sales@silaprecast.co.ke" className="hover:text-white transition-colors">
+                  sales@silaprecast.co.ke
                 </a>
               </li>
               <li className="text-[#9CA3AF]">Mon – Sat, 8:00 AM – 5:00 PM</li>

@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { Phone, MapPin, Mail, Clock, CheckCircle2, ArrowRight } from 'lucide-react';
 import { trackInspectionRequest } from '@/lib/google-ads';
+import { notifySalesLead } from '@/lib/lead-notifications';
 
 const HOTLINE_WHATSAPP = '254185218251';
 
@@ -26,6 +27,13 @@ export function InspectionLeadSection() {
       `Please schedule an engineer site inspection and prepare a slab quotation.`;
 
     trackInspectionRequest({ location: location.trim() || 'Kenya', product });
+    notifySalesLead({
+      kind: 'inspection',
+      clientName: name.trim(),
+      clientPhone: phone.trim(),
+      location: location.trim() || 'Kenya',
+      beamSystem: product,
+    });
     const waUrl = `https://wa.me/${HOTLINE_WHATSAPP}?text=${encodeURIComponent(msg)}`;
     window.open(waUrl, '_blank');
     setSubmitted(true);
@@ -73,12 +81,12 @@ export function InspectionLeadSection() {
               </div>
 
               <a
-                href="mailto:info@silaprecast.com"
+                href="mailto:sales@silaprecast.co.ke"
                 className="flex items-start gap-3.5 text-[13.5px] text-[#141619] hover:text-[#095388] transition-colors"
               >
                 <Mail className="h-4 w-4 text-[#095388] shrink-0 mt-0.5" strokeWidth={1.75} />
                 <div>
-                  <span className="block font-semibold">info@silaprecast.com</span>
+                  <span className="block font-semibold">sales@silaprecast.co.ke</span>
                   <span className="text-xs text-[#6E7480]">Send architectural PDFs &amp; BOQs</span>
                 </div>
               </a>

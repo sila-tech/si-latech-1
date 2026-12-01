@@ -1419,7 +1419,7 @@ export function ActionsCard() {
 
       doc.text('Tel: +254 185 218 251', 135, 21);
 
-      doc.text('Email: info.silatechsolutions@gmail.com', 135, 26);
+      doc.text('Email: sales@silaprecast.co.ke', 135, 26);
 
 
 
@@ -2145,7 +2145,7 @@ export function ActionsCard() {
 
       doc.text('Tel: +254 185 218 251', 140, 27);
 
-      doc.text('Email: info.silatechsolutions@gmail.com', 140, 32);
+      doc.text('Email: sales@silaprecast.co.ke', 140, 32);
 
 
 

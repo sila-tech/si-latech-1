@@ -112,11 +112,13 @@ export default function AdminDashboardPage() {
     });
 
     const [tempAdsConfig, setTempAdsConfig] = useState<GoogleAdsConfig>({ ...DEFAULT_GOOGLE_ADS_CONFIG });
+    const [tempSalesAlertEmail, setTempSalesAlertEmail] = useState('simonmaina4927@gmail.com');
+    const [isSendingTestEmail, setIsSendingTestEmail] = useState(false);
 
     useEffect(() => {
         if (!firestore) return;
         const adsRef = doc(firestore, 'settings', 'ads');
-        const unsub = onSnapshot(
+        const unsubAds = onSnapshot(
             adsRef,
             (snap) => {
                 if (snap.exists()) {
@@ -132,7 +134,20 @@ export default function AdminDashboardPage() {
             },
             () => {}
         );
-        return () => unsub();
+        const emailRef = doc(firestore, 'settings', 'email');
+        const unsubEmail = onSnapshot(
+            emailRef,
+            (snap) => {
+                if (snap.exists() && snap.data()?.salesAlertEmail) {
+                    setTempSalesAlertEmail(String(snap.data()?.salesAlertEmail));
+                }
+            },
+            () => {}
+        );
+        return () => {
+            unsubAds();
+            unsubEmail();
+        };
     }, [firestore]);
 
     useEffect(() => {
@@ -178,8 +193,52 @@ export default function AdminDashboardPage() {
                 },
                 { merge: true }
             );
+            await setDoc(
+                doc(firestore, 'settings', 'email'),
+                {
+                    salesAlertEmail: tempSalesAlertEmail.trim() || 'simonmaina4927@gmail.com',
+                    fromEmail: 'sales@silaprecast.co.ke',
+                    updatedAt: serverTimestamp(),
+                },
+                { merge: true }
+            );
         }
         setIsPricingModalOpen(false);
+    };
+
+    const handleSendTestEmail = async () => {
+        setIsSendingTestEmail(true);
+        try {
+            const res = await fetch('/api/send-email', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    action: 'test',
+                    to: tempSalesAlertEmail.trim() || 'simonmaina4927@gmail.com',
+                }),
+            });
+            const data = await res.json();
+            if (res.ok && data.ok) {
+                toast({
+                    title: 'Test Email Sent',
+                    description: `Delivered from sales@silaprecast.co.ke to ${Array.isArray(data.to) ? data.to.join(', ') : tempSalesAlertEmail}.`,
+                });
+            } else {
+                toast({
+                    title: 'Email Send Failed',
+                    description: data.error || 'Could not send test email via Resend.',
+                    variant: 'destructive',
+                });
+            }
+        } catch (err: any) {
+            toast({
+                title: 'Network Error',
+                description: err?.message || 'Failed to call email service.',
+                variant: 'destructive',
+            });
+        } finally {
+            setIsSendingTestEmail(false);
+        }
     };
 
     useEffect(() => {
@@ -1241,6 +1300,36 @@ export default function AdminDashboardPage() {
                                         placeholder="e.g. AW-18319525008/xxxx"
                                         className="bg-white font-mono text-xs"
                                     />
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Resend Branded Email Lead Alerts */}
+                        <div className="space-y-3">
+                            <h4 className="font-bold text-slate-900 uppercase text-[11px] tracking-wider flex items-center gap-1.5 border-b pb-1">
+                                <Sparkles size={14} className="text-emerald-600" /> Branded Email Lead Alerts (sales@silaprecast.co.ke)
+                            </h4>
+                            <div className="bg-emerald-50/50 p-3.5 rounded-xl border border-emerald-200/70 space-y-2.5">
+                                <p className="text-[11px] text-slate-600 leading-relaxed">
+                                    Instant HTML lead alerts are sent from <strong className="text-slate-900">sales@silaprecast.co.ke</strong> via Resend whenever a client requests a site inspection, submits a contact inquiry, or downloads a quote. Separate multiple inboxes with commas.
+                                </p>
+                                <div className="flex flex-col sm:flex-row gap-2">
+                                    <Input
+                                        value={tempSalesAlertEmail}
+                                        onChange={e => setTempSalesAlertEmail(e.target.value)}
+                                        placeholder="simonmaina4927@gmail.com, sales@silaprecast.co.ke"
+                                        className="bg-white text-xs flex-1"
+                                    />
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        disabled={isSendingTestEmail}
+                                        onClick={handleSendTestEmail}
+                                        className="bg-white border-emerald-300 text-emerald-800 hover:bg-emerald-100 font-bold text-xs shrink-0"
+                                    >
+                                        {isSendingTestEmail ? 'Sending...' : 'Send Test Email'}
+                                    </Button>
                                 </div>
                             </div>
                         </div>

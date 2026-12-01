@@ -10,7 +10,7 @@ export const BRAND = {
   assistantName: 'Si-la',
   hotlineDisplay: '0185 218 251',
   hotlineTel: '+254185218251',
-  email: 'info@si-latech.com',
+  email: 'sales@silaprecast.co.ke',
   location: 'Behind Rubis Petrol Station, Ruiru',
 };
 

@@ -19,6 +19,7 @@ import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
 import { CheckCircle2, Loader2, Send, Download } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { getStoredAdAttribution, trackQuoteDownload } from '@/lib/google-ads';
+import { notifySalesLead } from '@/lib/lead-notifications';
 import jsPDF from 'jspdf';
 import 'jspdf-autotable';
 
@@ -140,7 +141,7 @@ export function OrderModal({ open, onOpenChange }: OrderModalProps) {
     doc.setTextColor(100);
     doc.text('Head Office: Ruiru, behind Rubis petrol station', 140, 22);
     doc.text('Tel: +254 185 218 251', 140, 27);
-    doc.text('Email: info.silatechsolutions@gmail.com', 140, 32);
+    doc.text('Email: sales@silaprecast.co.ke', 140, 32);
 
     doc.setFont('helvetica', 'italic');
     doc.setFontSize(8);
@@ -294,6 +295,18 @@ export function OrderModal({ open, onOpenChange }: OrderModalProps) {
     const beamRate = settings.beamType === 'tbeam' ? pricingRates.beamTbeamRate : pricingRates.beamFlatRate;
     const estimatedTotal = totals.totalBlocks * blockRate + totals.totalInvoiceBeamLength * beamRate;
     trackQuoteDownload({ value: estimatedTotal, beamType: settings.beamType });
+    notifySalesLead({
+      kind: 'quote',
+      clientName: name.trim(),
+      clientPhone: phone.trim(),
+      location: location.trim(),
+      beamSystem: settings.beamType === 'tbeam' ? 'T-Beam System' : 'Flat Beam System',
+      slabArea: totals.totalArea,
+      totalBlocks: totals.totalBlocks,
+      totalBeamsM: totals.totalInvoiceBeamLength,
+      estimatedTotalKes: estimatedTotal,
+      notes: notes.trim() || undefined,
+    });
 
     try {
       if (firestore) {

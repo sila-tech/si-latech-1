@@ -6,6 +6,7 @@ import { Header } from '@/components/header';
 import { Footer } from '@/components/footer';
 import { useState } from 'react';
 import { trackWhatsAppClick } from '@/lib/google-ads';
+import { notifySalesLead } from '@/lib/lead-notifications';
 
 export default function ContactPage() {
   const phoneNumber = '254185218251';
@@ -19,6 +20,12 @@ export default function ContactPage() {
   const handleWhatsAppSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     trackWhatsAppClick('contact_form');
+    notifySalesLead({
+      kind: 'contact',
+      clientName: form.name.trim(),
+      clientPhone: form.phone.trim(),
+      notes: form.message.trim(),
+    });
     const msg = `Hello SilaPrecast & EcoSlabs, my name is ${form.name}. ${form.message} My phone: ${form.phone}`;
     window.open(`https://wa.me/${phoneNumber}?text=${encodeURIComponent(msg)}`, '_blank');
     setSubmitted(true);
@@ -91,14 +98,14 @@ export default function ContactPage() {
                   </a>
 
                   <a
-                    href="mailto:info@si-latech.com"
+                    href="mailto:sales@silaprecast.co.ke"
                     className="py-5 flex items-start gap-4 group"
                   >
                     <Mail size={18} className="text-[#095388] shrink-0 mt-0.5" strokeWidth={1.75} />
                     <div>
                       <p className="text-[11px] uppercase tracking-[0.14em] text-[#6E7480]">Email</p>
                       <p className="text-base font-semibold text-[#141619] group-hover:text-[#095388] transition-colors mt-0.5">
-                        info@si-latech.com
+                        sales@silaprecast.co.ke
                       </p>
                       <p className="text-xs text-[#6E7480] mt-0.5">For architectural CAD &amp; PDF drawings</p>
                     </div>

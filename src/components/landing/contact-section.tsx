@@ -73,8 +73,8 @@ export function ContactSection() {
               <p className="text-xs text-slate-400">Send your architectural drawings for a detailed quote.</p>
             </div>
             <Button asChild variant="outline" className="w-full border-slate-600 text-slate-200 hover:bg-slate-700 rounded-xl">
-              <a href="mailto:info@SilaPrecast & EcoSlabs.com" className="flex items-center justify-center gap-2">
-                info@SilaPrecast & EcoSlabs.com
+              <a href="mailto:sales@silaprecast.co.ke" className="flex items-center justify-center gap-2">
+                sales@silaprecast.co.ke
               </a>
             </Button>
           </div>

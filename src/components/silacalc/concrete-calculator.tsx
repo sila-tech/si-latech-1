@@ -402,7 +402,7 @@ export function ConcreteCalculator() {
     doc.setTextColor(100);
     doc.text('Head Office: Ruiru, behind Rubis petrol station', 140, 16);
     doc.text('Tel: +254 185 218 251', 140, 21);
-    doc.text('Email: info.silatechsolutions@gmail.com', 140, 26);
+    doc.text('Email: sales@silaprecast.co.ke', 140, 26);
 
     doc.setFont('helvetica', 'italic');
     doc.setFontSize(8);
