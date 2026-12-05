@@ -48,6 +48,7 @@ import { calculatePromaxSettlement } from '@/lib/promax-settlement';
 import { markProjectAsRunning } from '@/lib/project-finance-sync';
 import { DEFAULT_GOOGLE_ADS_CONFIG, type GoogleAdsConfig } from '@/lib/google-ads';
 import { PromaxSettlementPanel } from '@/components/admin/promax-settlement-panel';
+import { PerSqmPricingPanel } from '@/components/admin/per-sqm-pricing-panel';
 import { RoomLayoutVisualizer } from '@/components/silacalc/room-layout-visualizer';
 import { StaffManagement } from '@/components/admin/staff-management';
 import { FinanceManagement } from '@/components/admin/finance-management';
@@ -176,9 +177,12 @@ export default function AdminDashboardPage() {
             ballastRate: Number(tempRates.ballastRate) || 3200,
             brcRate: Number(tempRates.brcRate) || 25000,
             propRate: Number(tempRates.propRate) || 500,
-            profitMarginPercentage: Number(tempRates.profitMarginPercentage) !== undefined && !isNaN(Number(tempRates.profitMarginPercentage))
-                ? Number(tempRates.profitMarginPercentage)
-                : 15,
+            profitMarginPercentage:
+                tempRates.profitMarginPercentage !== '' &&
+                tempRates.profitMarginPercentage !== undefined &&
+                !isNaN(Number(tempRates.profitMarginPercentage))
+                    ? Number(tempRates.profitMarginPercentage)
+                    : 15,
         });
         if (firestore) {
             await setDoc(
@@ -602,6 +606,12 @@ export default function AdminDashboardPage() {
                     <p className="text-xs text-slate-500 italic">Open any project under Projects to configure negotiated rates or record Promax payments.</p>
                 )}
             </Card>
+
+            {/* Live Single-Beam Price Per m² & Profit Floor Panel */}
+            <PerSqmPricingPanel
+                rates={pricingRates}
+                onOpenRatesModal={() => setIsPricingModalOpen(true)}
+            />
 
             {/* Quick Actions Panel */}
             <Card className="bg-white border border-slate-200/80 rounded-2xl p-4 sm:p-5 shadow-xs">
@@ -1127,7 +1137,7 @@ export default function AdminDashboardPage() {
 
             {/* Manage Pricing Rates Dialog */}
             <Dialog open={isPricingModalOpen} onOpenChange={setIsPricingModalOpen}>
-                <DialogContent className="w-[95vw] sm:max-w-xl max-h-[90vh] overflow-y-auto rounded-2xl">
+                <DialogContent className="w-[95vw] sm:max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl">
                     <DialogHeader>
                         <DialogTitle className="text-xl font-bold text-slate-900 flex items-center gap-2">
                             <SlidersHorizontal className="text-amber-500" size={20} /> Live Rate &amp; Pricing Management
@@ -1214,6 +1224,10 @@ export default function AdminDashboardPage() {
                                 ))}
                             </div>
                         </div>
+
+                        {/* Live Single-Beam Per-m² Simulator reacting to tempRates */}
+                        <PerSqmPricingPanel rates={tempRates} compact />
+
                         <div className="space-y-3">
                             <h4 className="font-bold text-slate-900 uppercase text-[11px] tracking-wider flex items-center gap-1.5 border-b pb-1">
                                 <Briefcase size={14} className="text-emerald-600" /> Concrete Materials &amp; Accessories
