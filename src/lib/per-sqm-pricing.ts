@@ -204,3 +204,117 @@ export function calculatePerSqmPricing(inputs?: LivePricingInputs | null): PerSq
     flat: buildSystem('flat', 'Flat Precast Beam', beamFlatRate, promaxFlatBuyRate, blockFlatRate),
   };
 }
+
+export type TargetPriceAdjustMode = 'beam_rate' | 'beam_and_block' | 'profit_margin';
+
+export interface TargetPriceSolveResult {
+  system: 'tbeam' | 'flat';
+  mode: TargetPriceAdjustMode;
+  targetPricePerSqm: number;
+  achievedPricePerSqm: number;
+  newBeamRate: number;
+  newBlockRate: number;
+  newMarginPct: number;
+  patch: Partial<LivePricingInputs>;
+  netProfitPerSqm: number;
+  grossProfitPerSqm: number;
+  factoryFloorPerSqm: number;
+  isBelowFactoryFloor: boolean;
+  /** True when profit_margin mode hit 0% and also had to reduce beam rate to reach target */
+  hitZeroMarginFloor: boolean;
+  /** Warning if changing shared profitMarginPercentage impacts the other beam system */
+  sharedMarginNote?: string;
+}
+
+/**
+ * Reverse-calculates new beam rate, block rate, or profit margin % so that
+ * single-beam precast supply (Beams + Blocks) matches `targetPricePerSqm`.
+ */
+export function solveRatesForTargetPerSqm(
+  system: 'tbeam' | 'flat',
+  targetPricePerSqm: number,
+  mode: TargetPriceAdjustMode,
+  currentInputs?: LivePricingInputs | null
+): TargetPriceSolveResult {
+  const current = calculatePerSqmPricing(currentInputs);
+  const sys = system === 'tbeam' ? current.tbeam : current.flat;
+
+  const currentBeamRate = sys.sellBeamRate;
+  const currentBlockRate = sys.sellBlockRate;
+  const currentMarginPct = current.marginPct;
+  const currentInvoicedBeams = ACTUAL_BEAMS_PER_SQM * (1 + currentMarginPct / 100);
+
+  let newBeamRate = currentBeamRate;
+  let newBlockRate = currentBlockRate;
+  let newMarginPct = currentMarginPct;
+  let hitZeroMarginFloor = false;
+  let sharedMarginNote: string | undefined;
+
+  const safeTarget = Math.max(0, Number(targetPricePerSqm) || 0);
+
+  if (mode === 'beam_rate') {
+    const beamBudget = Math.max(0, safeTarget - BLOCKS_PER_SQM * currentBlockRate);
+    newBeamRate = Math.max(1, Math.round(beamBudget / currentInvoicedBeams));
+  } else if (mode === 'beam_and_block') {
+    const currentSupply = sys.clientQuoteSupplyPerSqm;
+    const scale = currentSupply > 0 ? safeTarget / currentSupply : 1;
+    newBlockRate = Math.max(1, Math.round(currentBlockRate * scale));
+    const beamBudget = Math.max(0, safeTarget - BLOCKS_PER_SQM * newBlockRate);
+    newBeamRate = Math.max(1, Math.round(beamBudget / currentInvoicedBeams));
+  } else {
+    // mode === 'profit_margin'
+    const beamBudget = Math.max(0, safeTarget - BLOCKS_PER_SQM * currentBlockRate);
+    const baseCostAt0Pct = ACTUAL_BEAMS_PER_SQM * currentBeamRate;
+    const rawMarginPct = baseCostAt0Pct > 0 ? (beamBudget / baseCostAt0Pct - 1) * 100 : 0;
+
+    if (rawMarginPct < 0) {
+      // Even at 0% extra beam metres, current beam rate exceeds target -> set 0% margin + adjust beam rate (zero VAT loss)
+      hitZeroMarginFloor = true;
+      newMarginPct = 0;
+      newBeamRate = Math.max(1, Math.round(beamBudget / ACTUAL_BEAMS_PER_SQM));
+    } else {
+      newMarginPct = Math.round(rawMarginPct * 10) / 10;
+    }
+  }
+
+  const patch: Partial<LivePricingInputs> =
+    system === 'tbeam'
+      ? {
+          beamTbeamRate: newBeamRate,
+          blockTbeamRate: newBlockRate,
+          profitMarginPercentage: newMarginPct,
+        }
+      : {
+          beamFlatRate: newBeamRate,
+          blockFlatRate: newBlockRate,
+          profitMarginPercentage: newMarginPct,
+        };
+
+  const simulated = calculatePerSqmPricing({
+    ...currentInputs,
+    ...patch,
+  });
+  const simSys = system === 'tbeam' ? simulated.tbeam : simulated.flat;
+  const otherSys = system === 'tbeam' ? simulated.flat : simulated.tbeam;
+
+  if (mode === 'profit_margin' && newMarginPct !== currentMarginPct) {
+    sharedMarginNote = `Margin % is shared: ${otherSys.label} becomes KES ${Math.round(otherSys.clientQuoteSupplyPerSqm).toLocaleString('en-KE')}/m² (net profit KES ${Math.round(otherSys.totalNetProfitPerSqm).toLocaleString('en-KE')}/m²).`;
+  }
+
+  return {
+    system,
+    mode,
+    targetPricePerSqm: safeTarget,
+    achievedPricePerSqm: simSys.clientQuoteSupplyPerSqm,
+    newBeamRate,
+    newBlockRate,
+    newMarginPct,
+    patch,
+    netProfitPerSqm: simSys.totalNetProfitPerSqm,
+    grossProfitPerSqm: simSys.totalGrossProfitPerSqm,
+    factoryFloorPerSqm: simSys.pureFactoryFloorSupplyPerSqm,
+    isBelowFactoryFloor: simSys.clientQuoteSupplyPerSqm < simSys.pureFactoryFloorSupplyPerSqm,
+    hitZeroMarginFloor,
+    sharedMarginNote,
+  };
+}

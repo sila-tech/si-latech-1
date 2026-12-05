@@ -611,6 +611,10 @@ export default function AdminDashboardPage() {
             <PerSqmPricingPanel
                 rates={pricingRates}
                 onOpenRatesModal={() => setIsPricingModalOpen(true)}
+                onApplyRates={(patch) => {
+                    setTempRates((prev: any) => ({ ...prev, ...patch }));
+                    setIsPricingModalOpen(true);
+                }}
             />
 
             {/* Quick Actions Panel */}
@@ -1167,7 +1171,7 @@ export default function AdminDashboardPage() {
                                         type="number"
                                         min="0"
                                         max="100"
-                                        step="1"
+                                        step="any"
                                         value={tempRates.profitMarginPercentage ?? 15}
                                         onChange={e => setTempRates((prev: any) => ({ ...prev, profitMarginPercentage: e.target.value }))}
                                         placeholder="15"
@@ -1226,7 +1230,11 @@ export default function AdminDashboardPage() {
                         </div>
 
                         {/* Live Single-Beam Per-m² Simulator reacting to tempRates */}
-                        <PerSqmPricingPanel rates={tempRates} compact />
+                        <PerSqmPricingPanel
+                            rates={tempRates}
+                            compact
+                            onApplyRates={(patch) => setTempRates((prev: any) => ({ ...prev, ...patch }))}
+                        />
 
                         <div className="space-y-3">
                             <h4 className="font-bold text-slate-900 uppercase text-[11px] tracking-wider flex items-center gap-1.5 border-b pb-1">
