@@ -60,12 +60,13 @@ import {
   requestAdCreative,
 } from '@/lib/marketing-ai-service';
 import { GrowthMarketingPlan } from './growth-marketing-plan';
+import { MetaOneClickHub } from './meta-one-click-hub';
 
 export function MarketingAiManagement() {
   const { toast } = useToast();
 
-  // Active main tab: 'competitor' | 'content' | 'ads' | 'plan'
-  const [activeTab, setActiveTab] = useState<'competitor' | 'content' | 'ads' | 'plan'>('content');
+  // Active main tab: 'meta' | 'competitor' | 'content' | 'ads' | 'plan'
+  const [activeTab, setActiveTab] = useState<'meta' | 'competitor' | 'content' | 'ads' | 'plan'>('meta');
 
   // Brand Profile State
   const [showBrandConfig, setShowBrandConfig] = useState(false);
@@ -305,36 +306,50 @@ export function MarketingAiManagement() {
 
       {/* Main Tabs Navigation */}
       <Tabs value={activeTab} onValueChange={(val: any) => setActiveTab(val)} className="space-y-6">
-        <TabsList className="grid grid-cols-2 sm:grid-cols-4 bg-slate-100 p-1.5 rounded-2xl border border-slate-200 h-auto gap-1">
+        <TabsList className="grid grid-cols-2 sm:grid-cols-5 bg-slate-100 p-1.5 rounded-2xl border border-slate-200 h-auto gap-1">
+          <TabsTrigger
+            value="meta"
+            className="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs font-bold transition-all data-[state=active]:bg-[#095388] data-[state=active]:text-white data-[state=active]:shadow-sm"
+          >
+            <Send className="h-4 w-4" />
+            <span>1-Click Meta &amp; Ads</span>
+          </TabsTrigger>
           <TabsTrigger
             value="competitor"
-            className="flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-xs font-bold transition-all data-[state=active]:bg-white data-[state=active]:text-slate-900 data-[state=active]:shadow-sm"
+            className="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs font-bold transition-all data-[state=active]:bg-white data-[state=active]:text-slate-900 data-[state=active]:shadow-sm"
           >
             <Crosshair className="h-4 w-4 text-rose-500" />
-            <span>1. Competitor Audit</span>
+            <span>Competitor Audit</span>
           </TabsTrigger>
           <TabsTrigger
             value="content"
-            className="flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-xs font-bold transition-all data-[state=active]:bg-white data-[state=active]:text-slate-900 data-[state=active]:shadow-sm"
+            className="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs font-bold transition-all data-[state=active]:bg-white data-[state=active]:text-slate-900 data-[state=active]:shadow-sm"
           >
             <Share2 className="h-4 w-4 text-blue-500" />
-            <span>2. Content Generator</span>
+            <span>Content Generator</span>
           </TabsTrigger>
           <TabsTrigger
             value="ads"
-            className="flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-xs font-bold transition-all data-[state=active]:bg-white data-[state=active]:text-slate-900 data-[state=active]:shadow-sm"
+            className="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs font-bold transition-all data-[state=active]:bg-white data-[state=active]:text-slate-900 data-[state=active]:shadow-sm"
           >
             <Zap className="h-4 w-4 text-amber-500" />
-            <span>3. Ads &amp; A/B Variants</span>
+            <span>AI Ad Variants</span>
           </TabsTrigger>
           <TabsTrigger
             value="plan"
-            className="flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-xs font-bold transition-all data-[state=active]:bg-white data-[state=active]:text-slate-900 data-[state=active]:shadow-sm"
+            className="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs font-bold transition-all data-[state=active]:bg-white data-[state=active]:text-slate-900 data-[state=active]:shadow-sm"
           >
             <Target className="h-4 w-4 text-emerald-600" />
-            <span>4. Growth &amp; Sales Plan</span>
+            <span>Growth Plan</span>
           </TabsTrigger>
         </TabsList>
+
+        {/* =========================================================================
+            TAB 0: 1-CLICK META DIRECT PUBLISHER & WHATSAPP AD LAUNCHER
+            ========================================================================= */}
+        <TabsContent value="meta" className="space-y-6 mt-0">
+          <MetaOneClickHub />
+        </TabsContent>
 
         {/* =========================================================================
             TAB 1: COMPETITOR INTELLIGENCE & COUNTER-POSITIONING AUDIT
