@@ -13,3 +13,5 @@ env:
     secret: GEMINI_API_KEY
   - variable: RESEND_API_KEY
     secret: RESEND_API_KEY
+  - variable: META_ACCESS_TOKEN
+    secret: META_ACCESS_TOKEN
