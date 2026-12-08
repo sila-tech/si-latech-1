@@ -15,3 +15,9 @@ env:
     secret: RESEND_API_KEY
   - variable: META_ACCESS_TOKEN
     secret: META_ACCESS_TOKEN
+  - variable: YCLOUD_API_KEY
+    secret: YCLOUD_API_KEY
+  - variable: WHATSAPP_BUSINESS_NUMBER
+    value: "+254185218251"
+  - variable: YCLOUD_API_KEY
+    secret: YCLOUD_API_KEY
