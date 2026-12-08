@@ -1,3 +1,5 @@
+import fs from 'fs';
+import path from 'path';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { calculateProjectTotals, DEFAULTS } from './calculator';
@@ -24,25 +26,66 @@ export interface QuoteCalculationResult {
   rooms: any[];
 }
 
+let cachedLogoDataUrl: string | null | undefined;
+
+function getServerLogoDataUrl(): string | null {
+  if (cachedLogoDataUrl !== undefined) return cachedLogoDataUrl;
+  const candidates = [
+    path.join(process.cwd(), 'public', 'logo.png'),
+    path.join(process.cwd(), '.next', 'static', 'logo.png'),
+  ];
+  for (const p of candidates) {
+    try {
+      if (fs.existsSync(p)) {
+        const b64 = fs.readFileSync(p).toString('base64');
+        cachedLogoDataUrl = `data:image/png;base64,${b64}`;
+        return cachedLogoDataUrl;
+      }
+    } catch {
+      // try next path
+    }
+  }
+  cachedLogoDataUrl = null;
+  return null;
+}
+
+/**
+ * Generates the exact official SilaPrecast & EcoSlabs Quotation PDF (matching
+ * the website & /admin official quote template pixel-for-pixel, including logo,
+ * 2-column Quote To / Site & Specification, Tonnage + Blue Balance Due boxes,
+ * red transport NB, and official PROMAX KENYA LTD Notes & Terms).
+ */
 export async function generateQuotePdfDetails(clientInfo: any, rooms: any[]): Promise<QuoteCalculationResult> {
   const doc = new jsPDF();
   const primaryColor = '#095388';
+  const darkInk = '#141619';
   const invoiceDate = clientInfo?.invoiceDate || new Date().toLocaleDateString('en-GB');
-  const invoiceNumber = clientInfo?.invoiceNumber || clientInfo?.quoteReference || `SILA-${String(Date.now()).slice(-6)}`;
-  
-  const isTBeam = clientInfo?.beamType === 'tbeam';
-  const customBeamPrice = typeof clientInfo?.beamPrice === 'number' && clientInfo.beamPrice > 0
-    ? clientInfo.beamPrice
-    : (typeof clientInfo?.beamPricePerMeter === 'number' && clientInfo.beamPricePerMeter > 0 ? clientInfo.beamPricePerMeter : undefined);
-  const customBlockPrice = typeof clientInfo?.blockPrice === 'number' && clientInfo.blockPrice > 0 ? clientInfo.blockPrice : undefined;
+  const invoiceNumber =
+    clientInfo?.invoiceNumber || clientInfo?.quoteReference || `SILA-${String(Date.now()).slice(-6)}`;
 
-  const BLOCK_PRICE = customBlockPrice ?? (isTBeam ? (clientInfo?.blockTbeamRate || 100) : (clientInfo?.blockFlatRate || 85));
-  const BEAM_PRICE_PER_METER = customBeamPrice ?? (isTBeam ? (clientInfo?.beamTbeamRate || 1200) : (clientInfo?.beamFlatRate || 520));
+  const isTBeam = clientInfo?.beamType === 'tbeam';
+  const customBeamPrice =
+    typeof clientInfo?.beamPrice === 'number' && clientInfo.beamPrice > 0
+      ? clientInfo.beamPrice
+      : typeof clientInfo?.beamPricePerMeter === 'number' && clientInfo.beamPricePerMeter > 0
+      ? clientInfo.beamPricePerMeter
+      : undefined;
+  const customBlockPrice =
+    typeof clientInfo?.blockPrice === 'number' && clientInfo.blockPrice > 0
+      ? clientInfo.blockPrice
+      : undefined;
+
+  const BLOCK_PRICE =
+    customBlockPrice ?? (isTBeam ? clientInfo?.blockTbeamRate || 100 : clientInfo?.blockFlatRate || 85);
+  const BEAM_PRICE_PER_METER =
+    customBeamPrice ?? (isTBeam ? clientInfo?.beamTbeamRate || 1200 : clientInfo?.beamFlatRate || 520);
   const profitMarginPercentage =
-    typeof clientInfo?.profitMarginPercentage === 'number' && !Number.isNaN(clientInfo.profitMarginPercentage)
+    typeof clientInfo?.profitMarginPercentage === 'number' &&
+    !Number.isNaN(clientInfo.profitMarginPercentage)
       ? clientInfo.profitMarginPercentage
       : DEFAULTS.profitMarginPercentage;
-  const singleBeamsOnly = clientInfo?.singleBeamsOnly !== undefined ? Boolean(clientInfo.singleBeamsOnly) : true;
+  const singleBeamsOnly =
+    clientInfo?.singleBeamsOnly !== undefined ? Boolean(clientInfo.singleBeamsOnly) : true;
 
   const defaultsWithBeamType = {
     ...DEFAULTS,
@@ -56,184 +99,205 @@ export async function generateQuotePdfDetails(clientInfo: any, rooms: any[]): Pr
     forceSingleBeams: singleBeamsOnly,
   };
   const totals = calculateProjectTotals(rooms, defaultsWithBeamType);
-  
+
   const blocksTotal = totals.totalBlocks * BLOCK_PRICE;
   const beamsTotal = totals.totalInvoiceBeamLength * BEAM_PRICE_PER_METER;
   const grandTotal = blocksTotal + beamsTotal;
   const beamsTonnage = (totals.totalInvoiceBeamLength * 18) / 1000;
   const blocksTonnage = (totals.totalBlocks * 12) / 1000;
   const totalTonnage = beamsTonnage + blocksTonnage;
+  const totalArea = Number(totals.totalArea || 0);
+  const brcRollsNeeded = Math.max(1, Math.ceil(totalArea / 115.2));
 
-  // Header Bar
-  doc.setFillColor(9, 83, 136); // #095388
-  doc.rect(0, 0, 210, 7, 'F');
+  const fmtMoney = (n: number) =>
+    n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-  // Left Column: Company Brand & Contacts
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(15);
-  doc.setTextColor(primaryColor);
-  doc.text('SILAPRECAST & ECOSLABS', 14, 19);
-
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8.5);
-  doc.setTextColor(85);
-  doc.text('Precast Concrete Beam & Block Slab Systems', 14, 24.5);
-  doc.text('Head Office: Ruiru, Behind Rubis Petrol Station', 14, 30);
-  doc.text('Tel: +254 185 218 251 | Email: sales@silaprecast.co.ke', 14, 35);
-
-  // Right Column: Right-Aligned Quote Meta (Zero Overlap)
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(12);
-  doc.setTextColor(primaryColor);
-  doc.text('OFFICIAL QUOTE', 196, 19, { align: 'right' });
-
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(9.5);
-  doc.setTextColor(40);
-  doc.text(`Ref: #${invoiceNumber}`, 196, 25, { align: 'right' });
-
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8.5);
-  doc.setTextColor(90);
-  doc.text(`Date: ${invoiceDate} | Validity: 30 Days`, 196, 30, { align: 'right' });
-  doc.text('Web: silaprecast.co.ke', 196, 35, { align: 'right' });
-
-  // Divider line
-  doc.setDrawColor(220, 220, 220);
-  doc.setLineWidth(0.5);
-  doc.line(14, 40, 196, 40);
-
-  // Client Details Section
-  let currentY = 48;
-  const invoiceToX = 14;
-  
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(11);
-  doc.setTextColor(primaryColor);
-  doc.text('QUOTE ISSUED TO:', invoiceToX, currentY);
-  currentY += 6;
-
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(9.5);
-  doc.setTextColor(50);
-  doc.text(`Client Name: ${clientInfo.clientName || 'Valued Customer'}`, invoiceToX, currentY);
-  currentY += 5;
-
-  const contact = clientInfo.clientContact || clientInfo.phone || clientInfo.contact || 'N/A';
-  doc.text(`Contact: ${contact}`, invoiceToX, currentY);
-  currentY += 5;
-
-  const location = clientInfo.projectLocation || clientInfo.siteLocation || clientInfo.location;
-  if (location) {
-    doc.text(`Site Location: ${location}`, invoiceToX, currentY);
-    currentY += 5;
+  // --- Official Header (Logo + Brand Left, Official Quote & Contacts Right) ---
+  const logoDataUrl = getServerLogoDataUrl();
+  if (logoDataUrl) {
+    try {
+      doc.addImage(logoDataUrl, 'PNG', 14, 7, 16, 16);
+    } catch {
+      // non-fatal
+    }
   }
 
-  doc.text(`System Specification: ${isTBeam ? 'Prestressed T-Beam System (Zero Formwork)' : 'Flat Precast Beam System (No Trappers · Fewer Props)'}`, invoiceToX, currentY);
-  currentY += 5;
-
-  const totalAreaDisplay = totals.totalArea ? totals.totalArea.toFixed(2) + ' sq.m' : (rooms.length + ' room(s)');
-  doc.text(`Scope / Area: ${totalAreaDisplay} (${rooms.length} structural bay(s)/room(s))`, invoiceToX, currentY);
-  currentY += 10;
-
-  // Invoice Details Table
-  autoTable(doc, {
-    startY: currentY,
-    head: [['Item Description', 'Quantity', 'Unit Rate (KES)', 'Total Amount (KES)']],
-    body: [
-      [
-        isTBeam
-          ? 'Precast Concrete T-Beams (Reinforced Heavy Duty)\nLength calculated with standard engineering bearing'
-          : 'Precast Concrete Flat Beams (Standard Profile)\nLength calculated with standard engineering bearing',
-        totals.totalInvoiceBeamLength.toFixed(2) + ' lm',
-        BEAM_PRICE_PER_METER.toLocaleString() + ' / lm',
-        beamsTotal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-      ],
-      [
-        isTBeam
-          ? 'Precast Hollow Concrete Blocks for T-Beams\nHigh-density lightweight infill blocks'
-          : 'Precast Hollow Concrete Blocks (Standard 400x200x120mm)\nHigh-density lightweight infill blocks',
-        totals.totalBlocks.toLocaleString() + ' pcs',
-        BLOCK_PRICE.toLocaleString() + ' / pc',
-        blocksTotal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-      ]
-    ],
-    margin: { left: 14, right: 14 },
-    theme: 'grid',
-    headStyles: { fillColor: [9, 83, 136], textColor: 255, fontStyle: 'bold', halign: 'left' },
-    styles: { fontSize: 9.5, cellPadding: 6 },
-    columnStyles: {
-      0: { cellWidth: 92 },
-      1: { halign: 'center', cellWidth: 30 },
-      2: { halign: 'right', cellWidth: 30 },
-      3: { halign: 'right', fontStyle: 'bold', cellWidth: 30 }
-    }
-  });
-
-  currentY = (doc as any).lastAutoTable.finalY + 8;
-
-  // Side-by-side Tonnage (Left) + Grand Total (Right) Summary Boxes (Zero Overlap)
-  doc.setFillColor(248, 250, 252);
-  doc.setDrawColor(215, 222, 230);
-  doc.roundedRect(14, currentY, 96, 18, 2, 2, 'FD');
-
+  const brandX = logoDataUrl ? 33 : 14;
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(8.5);
-  doc.setTextColor(9, 83, 136);
-  doc.text('ESTIMATED LOAD WEIGHT (TONNAGE):', 18, currentY + 6.5);
-
-  doc.setFontSize(12);
-  doc.setTextColor(20, 22, 25);
-  doc.text(`${totalTonnage.toFixed(2)} Tonnes`, 18, currentY + 13.5);
-
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(7.5);
-  doc.setTextColor(95);
-  doc.text(`Beams: ${beamsTonnage.toFixed(2)}t | Blocks: ${blocksTonnage.toFixed(2)}t`, 64, currentY + 13.5);
-
-  // Grand Total Summary Box
-  doc.setFillColor(245, 248, 252);
-  doc.roundedRect(116, currentY, 80, 18, 2, 2, 'F');
-  doc.setDrawColor(9, 83, 136);
-  doc.setLineWidth(0.5);
-  doc.roundedRect(116, currentY, 80, 18, 2, 2, 'D');
-
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(9.5);
-  doc.setTextColor(9, 83, 136);
-  doc.text('ESTIMATED TOTAL:', 192, currentY + 6.5, { align: 'right' });
-
-  doc.setFontSize(12.5);
-  doc.setTextColor(9, 83, 136);
-  doc.text(`KES ${grandTotal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, 192, currentY + 14, { align: 'right' });
-
-  currentY += 28;
-
-  // Terms & Conditions
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(9);
-  doc.setTextColor(60);
-  doc.text('TERMS & CONDITIONS:', 14, currentY);
-  currentY += 5;
+  doc.setFontSize(13.5);
+  doc.setTextColor(primaryColor);
+  doc.text('SILAPRECAST & ECOSLABS', brandX, 14);
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8);
   doc.setTextColor(100);
-  doc.text('1. Validity: This quotation is valid for 30 calendar days from the date of issue.', 14, currentY);
-  currentY += 4.5;
-  doc.text('2. Materials Included: Quotation covers precast beams and infill hollow blocks specified above.', 14, currentY);
-  currentY += 4.5;
-  doc.text('3. Payment Terms: 50% deposit required prior to beam casting/preparation; balance payable before dispatch.', 14, currentY);
-  currentY += 4.5;
-  doc.text('4. Site Readiness: Offloading and ring beam level verification to be confirmed by the site supervisor.', 14, currentY);
-  currentY += 8;
+  doc.text('Precast Concrete Beam & Block Systems', brandX, 19.2);
 
-  // Footer bar
-  doc.setFillColor(9, 83, 136);
-  doc.rect(0, 287, 210, 10, 'F');
+  doc.setFont('helvetica', 'italic');
+  doc.setFontSize(7.5);
+  doc.setTextColor(120);
+  doc.text('A better, simpler & cost-effective way to build.', brandX, 24);
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(11.5);
+  doc.setTextColor(primaryColor);
+  doc.text('OFFICIAL QUOTE', 196, 13, { align: 'right' });
+
+  doc.setFont('helvetica', 'normal');
   doc.setFontSize(8);
-  doc.setTextColor(255);
-  doc.text('SILAPRECAST & ECOSLABS | Fast, Cost-Effective & Modern Precast Slab Solutions', 50, 293);
+  doc.setTextColor(95);
+  doc.text('Ruiru, Behind Rubis Petrol Station', 196, 18, { align: 'right' });
+  doc.text('Tel: +254 185 218 251 | sales@silaprecast.co.ke', 196, 22.5, { align: 'right' });
+  doc.text('Web: silaprecast.co.ke', 196, 27, { align: 'right' });
+
+  doc.setDrawColor(220, 220, 220);
+  doc.setLineWidth(0.5);
+  doc.line(14, 31, 196, 31);
+
+  // --- 2-Column QUOTE TO & SITE & SPECIFICATION ---
+  const invoiceToX = 14;
+  const shipToX = 110;
+  const colWidth = 86;
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(9.5);
+  doc.setTextColor(primaryColor);
+  doc.text('QUOTE TO', invoiceToX, 39);
+  doc.text('SITE & SPECIFICATION', shipToX, 39);
+
+  const systemLabel = isTBeam ? 'Prestressed T-Beam System' : 'Prestressed Flat Beam System';
+  const contact = clientInfo?.clientContact || clientInfo?.phone || clientInfo?.contact || 'N/A';
+  const location = clientInfo?.projectLocation || clientInfo?.siteLocation || clientInfo?.location || 'N/A';
+  const projectName = clientInfo?.projectName || `Slab Quote — ${clientInfo?.clientName || 'Client'}`;
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8.8);
+  doc.setTextColor(50);
+
+  const drawColLines = (x: number, startY: number, items: string[]) => {
+    let y = startY;
+    items.forEach((line) => {
+      const wrapped = doc.splitTextToSize(line, colWidth);
+      doc.text(wrapped, x, y);
+      y += wrapped.length * 4.5 + 0.8;
+    });
+    return y;
+  };
+
+  const leftEndY = drawColLines(invoiceToX, 44.5, [
+    `Client Name: ${clientInfo?.clientName || 'Valued Client'}`,
+    `Project Name: ${projectName}`,
+    `Contact: ${contact}`,
+    `Contact Person: ${clientInfo?.contactPerson || clientInfo?.clientName || 'N/A'}`,
+  ]);
+
+  const rightEndY = drawColLines(shipToX, 44.5, [
+    `Site Location: ${location}`,
+    `System: ${systemLabel}`,
+    `Total Slab Area: ${totalArea.toFixed(2)} sq.m`,
+    `Quote No.: ${invoiceNumber} | Date: ${invoiceDate}`,
+  ]);
+
+  const tableStartY = Math.max(leftEndY, rightEndY) + 5;
+
+  // --- Official Line Items Table ---
+  autoTable(doc, {
+    startY: tableStartY,
+    head: [['DESCRIPTION', 'QTY / MTRS', 'RATE (KES)', 'AMOUNT (KES)']],
+    body: [
+      [
+        isTBeam ? 'Prestressed T-Beams (m)' : 'Prestressed Flat Beams (m)',
+        `${totals.totalInvoiceBeamLength.toFixed(2)} m`,
+        fmtMoney(BEAM_PRICE_PER_METER),
+        fmtMoney(beamsTotal),
+      ],
+      [
+        isTBeam ? 'T-Beam Hollow Blocks 150mm (pcs)' : 'Flat Beam Hollow Blocks 120mm (pcs)',
+        `${totals.totalBlocks.toLocaleString()} pcs`,
+        fmtMoney(BLOCK_PRICE),
+        fmtMoney(blocksTotal),
+      ],
+    ],
+    margin: { left: 14, right: 14 },
+    theme: 'grid',
+    headStyles: { fillColor: [9, 83, 136], textColor: 255, fontStyle: 'bold' },
+    styles: { fontSize: 9, cellPadding: 3.5, fontStyle: 'bold', textColor: 30 },
+    columnStyles: {
+      0: { cellWidth: 88 },
+      1: { halign: 'right', cellWidth: 30 },
+      2: { halign: 'right', cellWidth: 30 },
+      3: { halign: 'right', cellWidth: 34 },
+    },
+  });
+
+  let finalY = (doc as any).lastAutoTable?.finalY ?? tableStartY + 40;
+
+  // --- Side-by-side Prominent Total Estimated Tonnage & Solid Blue Balance Due Boxes ---
+  finalY += 9;
+
+  // Left Box: Total Estimated Tonnage
+  doc.setFillColor(246, 245, 242);
+  doc.setDrawColor(216, 213, 205);
+  doc.roundedRect(14, finalY, 84, 19, 2, 2, 'FD');
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(7.5);
+  doc.setTextColor(100, 106, 118);
+  doc.text('TOTAL ESTIMATED TONNAGE', 18, finalY + 5.5);
+  doc.setFontSize(12);
+  doc.setTextColor(darkInk);
+  doc.text(`${totalTonnage.toFixed(2)} Tonnes`, 18, finalY + 12);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(7.5);
+  doc.setTextColor(90, 96, 108);
+  doc.text(
+    `Beams: ${beamsTonnage.toFixed(2)} t   |   Blocks: ${blocksTonnage.toFixed(2)} t`,
+    18,
+    finalY + 16.8
+  );
+
+  // Right Box: Balance Due (Solid Primary Blue)
+  doc.setFillColor(9, 83, 136);
+  doc.roundedRect(104, finalY, 92, 19, 2, 2, 'F');
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(7.5);
+  doc.setTextColor(210, 230, 245);
+  doc.text('BALANCE DUE (BEAMS & BLOCKS)', 192, finalY + 6, { align: 'right' });
+  doc.setFontSize(13);
+  doc.setTextColor(255, 255, 255);
+  doc.text(`KES ${fmtMoney(grandTotal)}`, 192, finalY + 14, { align: 'right' });
+
+  // --- Red Transport NB ---
+  finalY += 26;
+  doc.setFontSize(9.5);
+  doc.setFont('helvetica', 'bold');
+  doc.setTextColor('#D32F2F');
+  doc.text('NB: Transportation of all materials is to be paid for by the customer.', 14, finalY);
+
+  // --- Official Notes & Terms (Matches Website Official Quote) ---
+  let notesY = finalY + 9;
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(9.5);
+  doc.setTextColor(primaryColor);
+  doc.text('NOTES & TERMS', 14, notesY);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8.5);
+  doc.setTextColor(55);
+  notesY += 5.5;
+
+  const printNote = (text: string) => {
+    const lines = doc.splitTextToSize(text, 182);
+    doc.text(lines, 14, notesY);
+    notesY += lines.length * 4.2 + 2;
+  };
+
+  printNote(
+    `1. Scope: This quotation covers Precast Beams and Hollow Infill Blocks only. Cement, sand, ballast, timber props, and BRC mesh (est. ${brcRollsNeeded} roll(s) of 48m x 2.4m) are excluded.`
+  );
+  printNote('2. Payment: All payments for beams and blocks are to be made to PROMAX KENYA LTD.');
+  printNote(
+    '3. Terms of Payment: A 50% deposit must be made by the client before materials are processed, and the remaining 50% balance before materials are dispatched.'
+  );
+  printNote('4. Installation Support: We provide a qualified technician paid by the client.');
 
   const arrayBuffer = doc.output('arraybuffer');
   const buffer = Buffer.from(arrayBuffer);
@@ -243,7 +307,7 @@ export async function generateQuotePdfDetails(clientInfo: any, rooms: any[]): Pr
     invoiceNumber,
     invoiceDate,
     totals: {
-      totalArea: Number((totals.totalArea || 0).toFixed(2)),
+      totalArea: Number(totalArea.toFixed(2)),
       totalBlocks: totals.totalBlocks,
       totalActualBeamLength: Number((totals.totalActualBeamLength || 0).toFixed(2)),
       totalInvoiceBeamLength: Number((totals.totalInvoiceBeamLength || 0).toFixed(2)),
@@ -255,9 +319,9 @@ export async function generateQuotePdfDetails(clientInfo: any, rooms: any[]): Pr
       beamsTotal,
       blocksTotal,
       grandTotal,
-      currency: 'KES'
+      currency: 'KES',
     },
-    rooms
+    rooms,
   };
 }
 
