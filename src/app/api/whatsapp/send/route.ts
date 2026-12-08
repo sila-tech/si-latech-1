@@ -236,6 +236,8 @@ export async function POST(req: NextRequest) {
       lastMessageDirection: 'outbound',
       lastMessageAt: now,
       unreadCount: 0,
+      needsHumanReview: false,
+      skipReason: null,
       pendingDraft: null,
       pendingQuote: null,
       ...(attachQuote ? { latestQuote: attachQuote } : {}),

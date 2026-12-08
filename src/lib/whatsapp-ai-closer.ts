@@ -71,14 +71,30 @@ export interface AiCloserOutput {
     | 'PRODUCT_INFO'
     | 'PRICE_INQUIRY'
     | 'PROVIDE_MEASUREMENTS'
+    | 'SHARE_HOUSE_PLAN'
     | 'BOOK_INSPECTION'
-    | 'OTHER';
+    | 'UNKNOWN';
+  shouldReply: boolean;
+  confidence: 'high' | 'medium' | 'low';
+  skipReason?: string;
+  hasPreviousConversation: boolean;
   replyText: string;
   extractedName?: string;
   extractedLocation?: string;
   extractedBeamType?: 'flat' | 'tbeam';
   extractedRooms?: Array<{ name: string; length: number; width: number }>;
   extractedAreaSqm?: number;
+  bothSystemsComparison?: {
+    areaSqm: number;
+    flatSupplyPerSqm: number;
+    flatSupplyTotal: number;
+    flatCompletePerSqm: number;
+    flatCompleteTotal: number;
+    tbeamSupplyPerSqm: number;
+    tbeamSupplyTotal: number;
+    tbeamCompletePerSqm: number;
+    tbeamCompleteTotal: number;
+  };
   usedFallback?: boolean;
   savedQuote?: SavedWhatsAppQuote;
 }
@@ -127,10 +143,14 @@ const KNOWN_KENYA_TOWNS = [
 
 function regexFallbackAnalyze(
   message: string,
+  history: WhatsAppChatTurn[],
   context: ThreadLeadContext,
   rates: Record<string, number>
 ): {
   intent: AiCloserOutput['intent'];
+  shouldReply: boolean;
+  confidence: 'high' | 'medium' | 'low';
+  skipReason?: string;
   extractedName?: string;
   extractedLocation?: string;
   extractedBeamType?: 'flat' | 'tbeam';
@@ -138,8 +158,35 @@ function regexFallbackAnalyze(
   extractedAreaSqm?: number;
   replyText: string;
 } {
-  const lower = message.toLowerCase();
+  const lower = message.trim().toLowerCase();
+  const hasPreviousConversation = history.length > 0;
   const perSqm = calculatePerSqmPricing(rates);
+
+  // Rule 2: Leave voice notes, pure acknowledgements in an ongoing chat, or unclear non-construction messages alone
+  if (/^\[client sent a voice note\]/i.test(message.trim())) {
+    return {
+      intent: 'UNKNOWN',
+      shouldReply: false,
+      confidence: 'low',
+      skipReason: 'Client sent a voice note — left for human review instead of guessing.',
+      replyText: '',
+    };
+  }
+
+  if (
+    hasPreviousConversation &&
+    /^(ok|okay|k|sawa|sawa sawa|asante|thanks|thank you|noted|poa|alright|cool|sure|yes|no|👍|🙏|👌|\.+)$/i.test(
+      lower
+    )
+  ) {
+    return {
+      intent: 'UNKNOWN',
+      shouldReply: false,
+      confidence: 'low',
+      skipReason: 'Short acknowledgement in an existing conversation — left silent to avoid generic chatter.',
+      replyText: '',
+    };
+  }
 
   // Detect beam type preference
   let extractedBeamType: 'flat' | 'tbeam' | undefined;
@@ -210,6 +257,8 @@ function regexFallbackAnalyze(
   if (extractedRooms.length > 0 || extractedAreaSqm) {
     return {
       intent: 'PROVIDE_MEASUREMENTS',
+      shouldReply: true,
+      confidence: 'high',
       extractedName,
       extractedLocation,
       extractedBeamType,
@@ -219,102 +268,169 @@ function regexFallbackAnalyze(
     };
   }
 
+  // Rule 3: Client shared a house plan / floor plan / BoQ photo or PDF
+  if (
+    /^\[client sent a (photo\/plan|document)/i.test(message.trim()) ||
+    /\b(house\s*plan|floor\s*plan|ramani|boq|bq|blueprint|drawing|architectural)\b/i.test(lower)
+  ) {
+    return {
+      intent: 'SHARE_HOUSE_PLAN',
+      shouldReply: true,
+      confidence: 'high',
+      extractedName,
+      extractedLocation,
+      extractedBeamType,
+      replyText:
+        `Thank you${extractedName || context.clientName ? ` ${extractedName || context.clientName}` : ''}! We have received your house plan / enquiry. 📐\n\n` +
+        `Our technical team will review the beam spans and bearing walls accurately. If you already know the *total house area in square metres (e.g. 120 sqm)* and your *site town*, share them here and I will send your instant *Flat Beam vs. Prestressed T-Beam* estimate + official PDF right away!`,
+    };
+  }
+
   const flatSupply = Math.round(perSqm.flat.clientQuoteSupplyPerSqm).toLocaleString('en-KE');
   const flatComplete = Math.round(perSqm.flat.clientCompleteSlabPerSqm).toLocaleString('en-KE');
   const tbeamSupply = Math.round(perSqm.tbeam.clientQuoteSupplyPerSqm).toLocaleString('en-KE');
   const tbeamComplete = Math.round(perSqm.tbeam.clientCompleteSlabPerSqm).toLocaleString('en-KE');
 
-  if (/\bcabro|paving|wall\s*panel|perimeter|fenc|turnkey|brc|hollow\s*block/i.test(lower)) {
+  // Rule 6: Deep Kenyan construction & SilaPrecast system terminology (no generic answers)
+  if (/\b(koroga|topping|screed|brc|a142|chuma|ring\s*beam|bearing|starter\s*bar|props?|trappers?|soffit|plaster|span|c50|bs\s*8110|structural|load|weight|tonnage)\b/i.test(lower)) {
     return {
       intent: 'PRODUCT_INFO',
+      shouldReply: true,
+      confidence: 'high',
       extractedName,
       extractedLocation,
       extractedBeamType,
       replyText:
-        `*SilaPrecast & EcoSlabs* supplies a complete range of BS-standard precast concrete products:\n\n` +
-        `• *Prestressed T-Beams & Hollow Blocks* — Zero formwork, spans up to 6.5m+\n` +
-        `• *Flat Precast Beams & Blocks* — No trappers, fewer props, level ceiling\n` +
-        `• *Turnkey EcoSlab Packages* — Beams, Blocks, BRC Mesh A142, Cement, Sand & Ballast\n` +
-        `• *Heavy-Duty Concrete Cabros* (60mm/80mm, 35–50 MPa) & *Precast Wall Panels*\n\n` +
-        `Share your *area (m²)* or *room dimensions (e.g. 4x5m, 3.5x4m)* and town to receive your *official PDF quote* immediately! 🏗️`,
+        `Here are the exact *SilaPrecast & EcoSlabs* technical system specs (BS 8110):\n\n` +
+        `• *Prestressed T-Beams (150mm, C50/60):* Zero formwork, zero trappers, zero deck props; self-supporting up to *6.5m+ spans*; requires 100–150mm wall/ring-beam bearing.\n` +
+        `• *Flat Precast Beams (150mm):* Light temporary propping only (no trappers, ~70% fewer props); ideal up to *4.0m spans* with a smooth level soffit ready for direct plaster.\n` +
+        `• *Hollow Infill Blocks:* 120mm (Flat) / 150mm (T-Beam) at ~7.5 blocks/m² for sound & heat insulation and lower dead weight.\n` +
+        `• *Composite Topping (Koroga):* 50mm structural concrete (1:2:4 mix) + *BRC Mesh A142* cast monolithically over beams & blocks.\n\n` +
+        `Please share your *house plan* (photo/PDF) or *total square metres (m²)* so I can calculate both *Flat Beam* & *T-Beam* costs for your site!`,
+    };
+  }
+
+  if (/\bcabro|paving|wall\s*panel|perimeter|fenc|turnkey|hollow\s*block|precast|beam|slab|ecoslab/i.test(lower) && !/\bprice|cost|how much|bei|ngapi|quote|quotation|rate|sqm|square/i.test(lower)) {
+    return {
+      intent: 'PRODUCT_INFO',
+      shouldReply: true,
+      confidence: 'high',
+      extractedName,
+      extractedLocation,
+      extractedBeamType,
+      replyText:
+        `*SilaPrecast & EcoSlabs* supplies BS-standard precast systems directly from our Ruiru yard:\n\n` +
+        `• *Prestressed T-Beams & 150mm Hollow Blocks* — Zero formwork, spans up to 6.5m+\n` +
+        `• *Flat Precast Beams & 120mm Hollow Blocks* — No trappers, fewer props, level soffit\n` +
+        `• *Turnkey EcoSlab Supply* — Beams, Blocks, BRC Mesh A142, Cement, Sand & Ballast\n` +
+        `• *Concrete Cabros* (60mm/80mm, 35–50 MPa) & *Precast Wall Panels*\n\n` +
+        `Please share your *house plan* (photo/PDF) or your *house square metres (e.g. 120 sqm)* + town and I will calculate both *Flat Beam* and *T-Beam* prices immediately! 🏗️`,
     };
   }
 
   if (/\bdeposit|payment|pay|terms|delivery|transport|lorry|truck|days|how long|duration/i.test(lower)) {
     return {
       intent: 'PRODUCT_INFO',
+      shouldReply: true,
+      confidence: 'high',
       extractedName,
       extractedLocation,
       extractedBeamType,
       replyText:
-        `Here is how ordering & delivery works with *SilaPrecast & EcoSlabs*:\n\n` +
-        `• *Terms:* 50% deposit to begin casting/allocation, 50% balance prior to dispatch.\n` +
-        `• *Speed:* Typical residential slabs are installed in just *1–2 days*!\n` +
-        `• *Delivery:* We dispatch from our Ruiru yard nationwide; transport is arranged based on your slab tonnage & town.\n\n` +
-        `Send your *slab size (m² or room dimensions)* & *town* and I will generate your official PDF quote with exact tonnage right now!`,
+        `Here is how ordering & delivery works at *SilaPrecast & EcoSlabs*:\n\n` +
+        `• *Payment Terms:* 50% deposit to start casting/allocation, 50% balance prior to dispatch.\n` +
+        `• *Installation Speed:* Typical residential slabs are laid in *1–2 days* (no 28-day formwork delay).\n` +
+        `• *Delivery:* Dispatched from our Ruiru yard nationwide; transport is based on exact slab tonnage & town.\n\n` +
+        `Share your *house plan* or *total house square metres (m²)* + *town* so I can give you both *Flat Beam* & *T-Beam* totals and tonnage right now!`,
     };
   }
 
   if (/\bdifference|compare|better|t-?beam.*flat|flat.*t-?beam|solid\s*slab|strong|strength/i.test(lower)) {
     return {
       intent: 'PRODUCT_INFO',
+      shouldReply: true,
+      confidence: 'high',
       extractedName,
       extractedLocation,
       extractedBeamType,
       replyText:
-        `Great question! Both systems save up to *30%–40%* vs. solid concrete slabs and meet *BS 8110* strength standards:\n\n` +
-        `• *Flat Precast Beams* (~KES ${flatSupply}/m² supply): Most budget-friendly! Uses light propping (no trappers, far fewer props), ideal for spans up to 4.0m with a smooth ceiling ready for direct plaster.\n` +
-        `• *Prestressed T-Beams* (~KES ${tbeamSupply}/m² supply): *ZERO formwork & zero props*, spans up to 6.5m+, fastest installation & superior sound/vibration proofing.\n\n` +
-        `Share your *room sizes* (e.g. *4x5m, 3.5x4m*) or *total m²* + town and I will calculate your exact PDF quote!`,
+        `Both systems save up to *30%–40%* vs. conventional solid slabs and meet *BS 8110* standards:\n\n` +
+        `• *Flat Precast Beams* (~KES ${flatSupply}/m² supply · ~KES ${flatComplete}/m² complete): Best budget option! Light propping only (no trappers), spans up to 4.0m, smooth ceiling ready for direct plaster.\n` +
+        `• *Prestressed T-Beams* (~KES ${tbeamSupply}/m² supply · ~KES ${tbeamComplete}/m² complete): *ZERO formwork & zero deck props*, spans up to 6.5m+, fastest installation & superior soundproofing.\n\n` +
+        `Send your *house plan* or *house square metres (m²)* and I will multiply both rates live and send your official PDF quote!`,
     };
   }
 
-  if (/\bprice|cost|how much|bei|ngapi|quote|quotation|rate|sqm|square/i.test(lower)) {
+  if (/\bprice|cost|how much|bei|ngapi|quote|quotation|rate|sqm|square|gharama|budget/i.test(lower)) {
     return {
       intent: 'PRICE_INQUIRY',
+      shouldReply: true,
+      confidence: 'high',
       extractedName,
       extractedLocation,
       extractedBeamType,
       replyText:
-        `Hi${extractedName || context.clientName ? ` ${extractedName || context.clientName}` : ''}! With SilaPrecast & EcoSlabs you save up to 40% compared to solid concrete slabs:\n\n` +
+        `${hasPreviousConversation ? 'Here are our latest live per-m² rates' : `Hi${extractedName || context.clientName ? ` ${extractedName || context.clientName}` : ''}! Here are our latest *SilaPrecast & EcoSlabs* live rates`} (save up to 40% vs. solid concrete slabs):\n\n` +
         `1️⃣ *Flat Precast Beams* (No trappers · Fewer props · Level ceiling):\n` +
-        `• Beams & Blocks supply: ~KES ${flatSupply}/m² (Beams KES ${rates.beamFlatRate}/m · Blocks KES ${rates.blockFlatRate})\n` +
+        `• Beams & Blocks supply: *~KES ${flatSupply}/m²* (Beams KES ${rates.beamFlatRate}/m · Blocks KES ${rates.blockFlatRate})\n` +
         `• Complete slab est.: ~KES ${flatComplete}/m²\n\n` +
         `2️⃣ *Prestressed T-Beams* (ZERO formwork · Spans up to 6.5m+):\n` +
-        `• Beams & Blocks supply: ~KES ${tbeamSupply}/m² (Beams KES ${rates.beamTbeamRate}/m · Blocks KES ${rates.blockTbeamRate})\n` +
+        `• Beams & Blocks supply: *~KES ${tbeamSupply}/m²* (Beams KES ${rates.beamTbeamRate}/m · Blocks KES ${rates.blockTbeamRate})\n` +
         `• Complete slab est.: ~KES ${tbeamComplete}/m²\n\n` +
-        `To send your *official PDF quote right now*, just reply with:\n` +
-        `• Your slab area (e.g. *120 sqm*) OR room dimensions (e.g. *4x5m, 3.5x4m*)\n` +
-        `• Your town & preferred system (*Flat Beam* or *T-Beam*) 🏗️`,
+        `📐 Please share your *house plan* (photo/PDF) OR your *house square metres (e.g. 120 sqm)* + town so I can calculate **both Flat Beam & T-Beam** totals and send your official PDF quote right now!`,
     };
   }
 
   if (/\binspect|visit|site|engineer|fundi|location|where|office|ruiru/i.test(lower)) {
     return {
       intent: 'BOOK_INSPECTION',
+      shouldReply: true,
+      confidence: 'high',
       extractedName,
       extractedLocation,
       extractedBeamType,
       replyText:
-        `Our factory yard & office is in *Ruiru, behind Rubis Petrol Station*, and we deliver across Kiambu, Nairobi, Kangundo Rd, Thika, Nyeri, Meru, Embu, Isiolo, Nakuru & nationwide.\n\n` +
-        `We also arrange site measurements & technical supervision! Share your *site location* and *slab size (m² or room dimensions)* so I can prepare your free official PDF quote right away.`,
+        `Our factory yard & office is in *Ruiru, behind Rubis Petrol Station*, delivering across Kiambu, Nairobi, Kangundo Rd, Thika, Nyeri, Meru, Embu, Isiolo, Nakuru & nationwide.\n\n` +
+        `We also arrange site measurements & technical supervision! Please share your *house plan* (or *total m²*) and *site town* so I can prepare your free Flat Beam & T-Beam quotation right away.`,
     };
   }
 
+  // Rule 7 + Rule 2: Only send welcome greeting on a brand-new conversation; if there's already a conversation OR we don't clearly understand, leave it alone!
+  if (
+    !hasPreviousConversation &&
+    /\b(hi|hello|hey|habari|mambo|niaje|sasa|good\s*(morning|afternoon|evening)|saw your|slab ad|interested)\b/i.test(
+      lower
+    )
+  ) {
+    return {
+      intent: 'GREETING',
+      shouldReply: true,
+      confidence: 'high',
+      extractedName,
+      extractedLocation,
+      extractedBeamType,
+      replyText:
+        `Welcome to *SilaPrecast & EcoSlabs* 🏗️ — Kenya's BS-standard precast beam & block slab specialists (save up to 40% vs. solid concrete slabs!).\n\n` +
+        `We supply:\n` +
+        `• *Prestressed T-Beams* (~KES ${tbeamSupply}/m²) — Zero formwork, spans up to 6.5m+\n` +
+        `• *Flat Precast Beams* (~KES ${flatSupply}/m²) — No trappers, fewer props, level ceiling\n` +
+        `• *Hollow Blocks, BRC Mesh A142, Cabros & Precast Wall Panels*\n\n` +
+        `📐 To get an instant quote for **both Flat Beam & T-Beam**, please share your *house plan* (photo/PDF) or your *house square metres (e.g. 120 sqm)* and town!`,
+    };
+  }
+
+  // Rule 2: Did NOT clearly understand the request -> LEAVE IT LIKE THAT (do not send generic text!)
   return {
-    intent: /\bhi\b|\bhello\b|\bhey\b|\bhabari\b|\bmambo\b|\bgood\s*(morning|afternoon|evening)/i.test(lower)
-      ? 'GREETING'
-      : 'PRODUCT_INFO',
+    intent: 'UNKNOWN',
+    shouldReply: false,
+    confidence: 'low',
+    skipReason: hasPreviousConversation
+      ? 'Follow-up message requires human judgement — left silent for Simon to reply.'
+      : 'Message intent is unclear or outside standard precast quoting — left silent instead of sending generic reply.',
     extractedName,
     extractedLocation,
     extractedBeamType,
-    replyText:
-      `Welcome to *SilaPrecast & EcoSlabs* 🏗️ — Kenya's BS-standard precast beam & block slab specialists (save up to 40% vs. conventional solid slabs!).\n\n` +
-      `We supply:\n` +
-      `• *Prestressed T-Beams* — Zero formwork, spans up to 6.5m+\n` +
-      `• *Flat Precast Beams* — No trappers, fewer props, level ceiling\n` +
-      `• *Hollow Infill Blocks, BRC Mesh, Cabros & Precast Wall Panels*\n\n` +
-      `Want an *instant official PDF quote*? Just send your *total slab area (e.g. 120 sqm)* or *room dimensions (e.g. 4x5m, 3x4m)* and your town!`,
+    replyText: '',
   };
 }
 
@@ -325,6 +441,9 @@ async function callGeminiCloser(
   rates: Record<string, number>
 ): Promise<{
   intent: AiCloserOutput['intent'];
+  shouldReply: boolean;
+  confidence: 'high' | 'medium' | 'low';
+  skipReason?: string;
   extractedName?: string;
   extractedLocation?: string;
   extractedBeamType?: 'flat' | 'tbeam';
@@ -340,60 +459,67 @@ async function callGeminiCloser(
   const flatComplete = Math.round(perSqm.flat.clientCompleteSlabPerSqm);
   const tbeamSupply = Math.round(perSqm.tbeam.clientQuoteSupplyPerSqm);
   const tbeamComplete = Math.round(perSqm.tbeam.clientCompleteSlabPerSqm);
+  const hasPreviousConversation = history.length > 0;
 
   const recentHistoryText = history
-    .slice(-8)
-    .map((h) => `${h.direction === 'inbound' ? 'CLIENT' : 'SILAPRECAST'}: ${h.text}`)
+    .slice(-14)
+    .map((h) => `${h.direction === 'inbound' ? 'CLIENT' : h.sender === 'phone' ? 'SIMON (PHONE)' : 'SILAPRECAST'}: ${h.text}`)
     .join('\n');
 
-  const systemPrompt = `You are the senior Kenyan sales & structural quoting assistant for **SilaPrecast & EcoSlabs** on WhatsApp.
-Speak naturally, warmly, concisely, and professionally like a top Kenyan construction advisor (understand English, Swahili, and Sheng).
+  const systemPrompt = `You are the senior Kenyan structural sales & quoting specialist for **SilaPrecast & EcoSlabs** on WhatsApp.
+Speak naturally, concisely, and accurately like a real Kenyan precast concrete engineer/advisor (fluent in English, Swahili, Sheng, and Kenyan site language).
 
-COMPANY & PRODUCT CATALOG (LIVE PRICES):
+LIVE SYSTEM PRICING (ALWAYS PULLED FROM FIRESTORE settings/pricing — SINGLE BEAMS ONLY):
 1. Prestressed Inverted T-Beams (150mm, C50/60, BS 8110):
-   - Unit Rate: KES ${rates.beamTbeamRate}/linear metre | T-Beam Hollow Block (150mm): KES ${rates.blockTbeamRate}/pc
-   - Precast Supply (Beams + Blocks, single beams): ~KES ${flatSupply ? tbeamSupply.toLocaleString() : '3,440'}/m²
-   - Complete Installed Slab Estimate (incl. 50mm topping concrete, BRC & labour): ~KES ${tbeamComplete.toLocaleString()}/m²
-   - Key Advantages: ZERO formwork, zero trappers, zero deck props, self-supporting up to 6.5m+ spans, sound & vibration proof.
+   - Unit Rate: KES ${rates.beamTbeamRate}/linear metre | 150mm T-Beam Hollow Block: KES ${rates.blockTbeamRate}/pc (~7.5 blocks/m²)
+   - Precast Supply (Beams + Blocks, single beams): ~KES ${tbeamSupply.toLocaleString()}/m²
+   - Complete Installed Slab Estimate (incl. 50mm koroga topping, BRC A142 & labour): ~KES ${tbeamComplete.toLocaleString()}/m²
+   - Technical Specs: ZERO formwork, zero trappers, zero deck props; spans up to 6.5m+; 100–150mm wall/ring-beam bearing; superior sound & vibration insulation.
 2. Prestressed Flat Precast Beams (150mm):
-   - Unit Rate: KES ${rates.beamFlatRate}/linear metre | Flat Hollow Block (120mm): KES ${rates.blockFlatRate}/pc
+   - Unit Rate: KES ${rates.beamFlatRate}/linear metre | 120mm Flat Hollow Block: KES ${rates.blockFlatRate}/pc (~7.5 blocks/m²)
    - Precast Supply (Beams + Blocks, single beams): ~KES ${flatSupply.toLocaleString()}/m²
-   - Complete Installed Slab Estimate (incl. topping concrete, BRC, light props & labour): ~KES ${flatComplete.toLocaleString()}/m²
-   - Key Advantages: Light propping only — NO trappers & far fewer props than solid slabs, smooth level ceiling ready for direct plaster, best for residential spans up to 4.0m.
-3. Other Products: Turnkey EcoSlab Packages (Beams + Blocks + BRC Mesh A142 + Cement + Sand + Ballast), BRC Mesh & steel props, Heavy-Duty Concrete Cabros (60mm/80mm, 35-50 MPa), Precast Wall Panels (100-150mm).
-4. Company Details:
-   - Head Office & Yard: Ruiru, behind Rubis Petrol Station, Kiambu.
-   - Phone/WhatsApp: +254 185 218 251 | Email: sales@silaprecast.co.ke | Instant Calculator: https://silaprecast.co.ke
-   - Savings: Up to 30%–40% cheaper than conventional solid concrete slabs (~KES 6,350/m²), installed in 1–2 days, BS standard.
-   - Terms: 50% deposit before casting, balance before dispatch. Transport is arranged & paid by client based on tonnage & distance. Technical supervisor available.
+   - Complete Installed Slab Estimate (incl. 50mm koroga topping, BRC A142, light props & labour): ~KES ${flatComplete.toLocaleString()}/m²
+   - Technical Specs: Light temporary propping only (NO trappers, ~70% fewer props than solid slabs); spans up to 4.0m; smooth level soffit ready for direct plastering.
+3. Composite Slab Assembly & Other Products:
+   - 50mm structural concrete topping (koroga, 1:2:4 mix — cement, river sand, ballast) + BRC Mesh A142 cast monolithically over beams & blocks.
+   - Turnkey EcoSlab Packages, Concrete Cabros (60mm/80mm, 35–50 MPa), Precast Wall Panels (100–150mm).
+4. Company & Commercial Terms:
+   - Factory Yard & Office: Ruiru, behind Rubis Petrol Station, Kiambu (nationwide delivery; transport based on tonnage & town).
+   - Phone/WhatsApp: +254 185 218 251 | Website Calculator: https://silaprecast.co.ke
+   - Savings: Up to 30%–40% cheaper than solid concrete slabs (~KES 6,350/m²), installed in 1–2 days.
+   - Payment Terms: 50% deposit to begin casting/allocation, 50% balance prior to dispatch.
 
-STRICT RULES:
-- NEVER mention internal factory buy rates, Promax wholesale rates, profit margins %, or internal VAT deductions.
-- Keep WhatsApp replies crisp (under 110 words), easy to read on a phone, using simple WhatsApp *bold* and short bullets.
-- ALWAYS guide interested clients toward sharing their **slab measurements** (either total m² like "120 sqm" OR room dimensions like "4m x 5m, 3.5m x 4m") + town + Flat vs T-Beam so we can generate and send their official PDF quotation immediately.
-- If the client provides measurements in feet (e.g. 12ft by 15ft or 1200 sq ft), convert them accurately to meters (1 ft = 0.3048 m, 1 sq ft = 0.092903 m²).
-- If valid room dimensions OR total square meters are provided in the latest message, extract them cleanly into JSON so our backend immediately generates, saves, and attaches their official PDF quote!
+NON-NEGOTIABLE ARCHITECTURE RULES:
+1. CHECK CONVERSATION HISTORY FIRST: Has previous conversation = ${hasPreviousConversation ? 'YES — DO NOT repeat generic welcome greetings; continue naturally from prior messages!' : 'NO (brand new conversation)'}.
+2. REPLY ONLY IF YOU TRULY UNDERSTAND: If the message is ambiguous, personal, a voice note, a short acknowledgement ("ok", "sawa", "asante", "thanks") in an ongoing chat, a payment/delivery dispute, or outside clear SilaPrecast product/quoting scope, set "shouldReply": false, "confidence": "low", "replyText": "", and explain why in "skipReason". NEVER send generic filler!
+3. ALWAYS ASK FOR THE HOUSE PLAN: When quoting or answering inquiries without measurements yet, ask the customer to share their **house plan (photo/PDF)** OR their **total house square metres (m²)** so we can calculate **BOTH Flat Precast Beam and Prestressed T-Beam** totals using our live rates.
+4. USE SPECIFIC CONSTRUCTION LANGUAGE: Understand Kenyan site terms (koroga, chuma, BRC A142, ring beam, bearing, trappers, props, soffit, plaster, span, lintel, ramani/plan, BoQ/BQ, fundi) and give specific SilaPrecast component answers — zero generic fluff.
+5. NEVER mention internal factory buy rates, Promax wholesale rates, profit margins %, or internal VAT deductions.
+6. EXTRACT MEASUREMENTS ACCURATELY: Convert feet to metres (1 ft = 0.3048 m, 1 sq ft = 0.092903 m²) and extract rooms or total m² into JSON so our backend multiplies live per-m² prices for BOTH Flat Beam & T-Beam and saves the official Project + Quote PDF.
 
-KNOWN LEAD DETAILS SO FAR:
+KNOWN LEAD DETAILS:
 - Name: ${context.clientName || 'Unknown'}
 - Location: ${context.location || 'Unknown'}
 - Preferred System: ${context.beamType || 'Not chosen yet'}
 
-RECENT CONVERSATION:
-${recentHistoryText || '(New conversation)'}
+PREVIOUS CONVERSATION HISTORY:
+${recentHistoryText || '(None — first message)'}
 
 LATEST CLIENT MESSAGE:
 "${message}"
 
-Return ONLY valid JSON matching this exact schema (no markdown code fences):
+Return ONLY valid JSON (no markdown fences):
 {
-  "intent": "GREETING" | "PRODUCT_INFO" | "PRICE_INQUIRY" | "PROVIDE_MEASUREMENTS" | "BOOK_INSPECTION" | "OTHER",
+  "intent": "GREETING" | "PRODUCT_INFO" | "PRICE_INQUIRY" | "PROVIDE_MEASUREMENTS" | "SHARE_HOUSE_PLAN" | "BOOK_INSPECTION" | "UNKNOWN",
+  "shouldReply": true or false,
+  "confidence": "high" | "medium" | "low",
+  "skipReason": string or null,
   "extractedName": string or null,
   "extractedLocation": string or null,
   "extractedBeamType": "flat" | "tbeam" | null,
   "extractedRooms": [{"name": "Room 1", "length": number_in_meters, "width": number_in_meters}] or null,
   "extractedAreaSqm": number_in_sqm or null,
-  "replyText": "Your crisp, helpful WhatsApp message to the client"
+  "replyText": "Your crisp, domain-specific WhatsApp reply (or empty string if shouldReply is false)"
 }`;
 
   const models = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash'];
@@ -407,7 +533,7 @@ Return ONLY valid JSON matching this exact schema (no markdown code fences):
           body: JSON.stringify({
             contents: [{ role: 'user', parts: [{ text: systemPrompt }] }],
             generationConfig: {
-              temperature: 0.35,
+              temperature: 0.3,
               responseMimeType: 'application/json',
             },
           }),
@@ -420,7 +546,7 @@ Return ONLY valid JSON matching this exact schema (no markdown code fences):
       const cleaned = rawText.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
       const parsed = JSON.parse(cleaned);
 
-      if (parsed && typeof parsed.replyText === 'string') {
+      if (parsed && typeof parsed.shouldReply === 'boolean') {
         const rooms = Array.isArray(parsed.extractedRooms)
           ? parsed.extractedRooms
               .map((r: any, idx: number) => ({
@@ -436,8 +562,21 @@ Return ONLY valid JSON matching this exact schema (no markdown code fences):
             ? Number(parsed.extractedAreaSqm)
             : undefined;
 
+        const shouldReply =
+          parsed.shouldReply &&
+          parsed.confidence !== 'low' &&
+          (Boolean(parsed.replyText?.trim()) || Boolean(rooms?.length) || Boolean(area));
+
         return {
-          intent: parsed.intent || (rooms?.length || area ? 'PROVIDE_MEASUREMENTS' : 'OTHER'),
+          intent: parsed.intent || (rooms?.length || area ? 'PROVIDE_MEASUREMENTS' : 'UNKNOWN'),
+          shouldReply,
+          confidence:
+            parsed.confidence === 'high' || parsed.confidence === 'medium' || parsed.confidence === 'low'
+              ? parsed.confidence
+              : shouldReply
+              ? 'medium'
+              : 'low',
+          skipReason: parsed.skipReason ? String(parsed.skipReason).trim() : undefined,
           extractedName: parsed.extractedName ? String(parsed.extractedName).trim() : undefined,
           extractedLocation: parsed.extractedLocation
             ? String(parsed.extractedLocation).trim()
@@ -448,7 +587,7 @@ Return ONLY valid JSON matching this exact schema (no markdown code fences):
               : undefined,
           extractedRooms: rooms && rooms.length > 0 ? rooms : undefined,
           extractedAreaSqm: area,
-          replyText: parsed.replyText.trim(),
+          replyText: shouldReply ? String(parsed.replyText || '').trim() : '',
         };
       }
     } catch {
@@ -746,6 +885,8 @@ export async function runWhatsAppAiCloser(args: {
   isSimulation?: boolean;
 }): Promise<AiCloserOutput> {
   const rates = await loadLivePricingRates();
+  const perSqm = calculatePerSqmPricing(rates);
+  const hasPreviousConversation = args.history.length > 0;
 
   // 1. Run Gemini structured sales closer (with automatic deterministic fallback)
   let analysis = await callGeminiCloser(args.message, args.history, args.context, rates);
@@ -753,7 +894,7 @@ export async function runWhatsAppAiCloser(args: {
 
   if (!analysis) {
     usedFallback = true;
-    analysis = regexFallbackAnalyze(args.message, args.context, rates);
+    analysis = regexFallbackAnalyze(args.message, args.history, args.context, rates);
   }
 
   const finalName = analysis.extractedName || args.context.clientName || 'Valued Client';
@@ -766,49 +907,86 @@ export async function runWhatsAppAiCloser(args: {
     (analysis.extractedAreaSqm && analysis.extractedAreaSqm >= 5);
 
   let savedQuote: SavedWhatsAppQuote | undefined;
+  let bothSystemsComparison: AiCloserOutput['bothSystemsComparison'];
   let finalReply = analysis.replyText;
 
-  if (hasMeasurements && args.autoSaveQuote !== false) {
-    savedQuote = await createAndSaveWhatsAppQuote({
-      phone: args.context.phone,
-      clientName: finalName,
-      location: finalLocation,
-      beamType: finalBeamType,
-      rooms: analysis.extractedRooms,
-      areaSqm: analysis.extractedAreaSqm,
-      rates,
-      isSimulation: args.isSimulation,
-      leadSource: args.context.leadSource,
-    });
+  if (hasMeasurements) {
+    // Compute total house square metres from rooms or direct areaSqm
+    const areaSqm =
+      analysis.extractedRooms && analysis.extractedRooms.length > 0
+        ? analysis.extractedRooms.reduce((sum, r) => sum + Number(r.length) * Number(r.width), 0)
+        : Number(analysis.extractedAreaSqm || 0);
 
-    const sysLabel =
-      finalBeamType === 'tbeam'
-        ? 'Prestressed T-Beams (Zero Formwork)'
-        : 'Flat Precast Beams (No Trappers · Fewer Props)';
-    const perSqmRate =
-      savedQuote.totalArea > 0 ? Math.round(savedQuote.grandTotal / savedQuote.totalArea) : 0;
+    // Multiply house square metres with LIVE Firestore settings/pricing per-m² rates for BOTH Flat Beam & T-Beam
+    const flatSupplyPerSqm = Math.round(perSqm.flat.clientQuoteSupplyPerSqm);
+    const flatCompletePerSqm = Math.round(perSqm.flat.clientCompleteSlabPerSqm);
+    const tbeamSupplyPerSqm = Math.round(perSqm.tbeam.clientQuoteSupplyPerSqm);
+    const tbeamCompletePerSqm = Math.round(perSqm.tbeam.clientCompleteSlabPerSqm);
+
+    bothSystemsComparison = {
+      areaSqm: Number(areaSqm.toFixed(2)),
+      flatSupplyPerSqm,
+      flatSupplyTotal: Math.round(areaSqm * flatSupplyPerSqm),
+      flatCompletePerSqm,
+      flatCompleteTotal: Math.round(areaSqm * flatCompletePerSqm),
+      tbeamSupplyPerSqm,
+      tbeamSupplyTotal: Math.round(areaSqm * tbeamSupplyPerSqm),
+      tbeamCompletePerSqm,
+      tbeamCompleteTotal: Math.round(areaSqm * tbeamCompletePerSqm),
+    };
+
+    if (args.autoSaveQuote !== false) {
+      savedQuote = await createAndSaveWhatsAppQuote({
+        phone: args.context.phone,
+        clientName: finalName,
+        location: finalLocation,
+        beamType: finalBeamType,
+        rooms: analysis.extractedRooms,
+        areaSqm: analysis.extractedAreaSqm,
+        rates,
+        isSimulation: args.isSimulation,
+        leadSource: args.context.leadSource,
+      });
+    }
+
+    const displayArea = savedQuote ? savedQuote.totalArea : areaSqm;
+    const flatSupplyEst = Math.round(displayArea * flatSupplyPerSqm);
+    const flatCompleteEst = Math.round(displayArea * flatCompletePerSqm);
+    const tbeamSupplyEst = Math.round(displayArea * tbeamSupplyPerSqm);
+    const tbeamCompleteEst = Math.round(displayArea * tbeamCompletePerSqm);
+
+    const chosenLabel =
+      finalBeamType === 'tbeam' ? 'Prestressed T-Beams' : 'Flat Precast Beams';
 
     finalReply =
-      `Here is your official *SilaPrecast & EcoSlabs* quotation${finalName !== 'Valued Client' ? `, ${finalName}` : ''}! 🏗️\n\n` +
-      `• *Ref:* ${savedQuote.invoiceNumber}\n` +
-      `• *System:* ${sysLabel}\n` +
-      `• *Slab Area:* ${savedQuote.totalArea.toFixed(2)} m²${finalLocation ? ` (${finalLocation})` : ''}\n` +
-      `• *Precast Beams:* ${savedQuote.totalBeamsM.toFixed(2)} m\n` +
-      `• *Hollow Blocks:* ${savedQuote.totalBlocks.toLocaleString()} pcs\n` +
-      `• *Est. Tonnage:* ${savedQuote.totalTonnage.toFixed(2)} Tonnes\n` +
-      `• *Total (Beams & Blocks):* *KES ${savedQuote.grandTotal.toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}* (~KES ${perSqmRate.toLocaleString()}/m²)\n\n` +
-      `📄 *Download Official Quote PDF:* ${savedQuote.pdfUrl}\n\n` +
-      `Would you also like us to compare with *${finalBeamType === 'tbeam' ? 'Flat Precast Beams' : 'Zero-Formwork T-Beams'}* or schedule a free site measurement?`;
+      `Here is your live *SilaPrecast & EcoSlabs* estimate for *${displayArea.toFixed(1)} m²*${finalLocation ? ` (${finalLocation})` : ''}${finalName !== 'Valued Client' ? `, ${finalName}` : ''}! 🏗️\n\n` +
+      `1️⃣ *Flat Precast Beams* (No trappers · Fewer props · Level ceiling):\n` +
+      `• Beams & Blocks supply (~KES ${flatSupplyPerSqm.toLocaleString()}/m²): *KES ${flatSupplyEst.toLocaleString()}*\n` +
+      `• Complete slab est. (~KES ${flatCompletePerSqm.toLocaleString()}/m²): ~KES ${flatCompleteEst.toLocaleString()}\n\n` +
+      `2️⃣ *Prestressed T-Beams* (ZERO formwork · Spans up to 6.5m+):\n` +
+      `• Beams & Blocks supply (~KES ${tbeamSupplyPerSqm.toLocaleString()}/m²): *KES ${tbeamSupplyEst.toLocaleString()}*\n` +
+      `• Complete slab est. (~KES ${tbeamCompletePerSqm.toLocaleString()}/m²): ~KES ${tbeamCompleteEst.toLocaleString()}\n\n` +
+      (savedQuote
+        ? `📄 *Official ${chosenLabel} Quote PDF (${savedQuote.invoiceNumber}):*\n` +
+          `• Beams: ${savedQuote.totalBeamsM.toFixed(1)} m · Blocks: ${savedQuote.totalBlocks.toLocaleString()} pcs · Weight: ${savedQuote.totalTonnage.toFixed(2)} T\n` +
+          `• Download PDF: ${savedQuote.pdfUrl}\n\n`
+        : '') +
+      `📐 Share your *house plan* (photo/PDF) whenever ready so our engineers verify exact room spans and lock in your final BoQ!`;
   }
 
   return {
     intent: analysis.intent,
-    replyText: finalReply,
+    shouldReply: hasMeasurements ? true : analysis.shouldReply,
+    confidence: hasMeasurements ? 'high' : analysis.confidence,
+    skipReason: hasMeasurements ? undefined : analysis.skipReason,
+    hasPreviousConversation,
+    replyText: hasMeasurements || analysis.shouldReply ? finalReply : '',
     extractedName: analysis.extractedName,
     extractedLocation: analysis.extractedLocation,
     extractedBeamType: analysis.extractedBeamType,
     extractedRooms: analysis.extractedRooms,
     extractedAreaSqm: analysis.extractedAreaSqm,
+    bothSystemsComparison,
     usedFallback,
     savedQuote,
   };

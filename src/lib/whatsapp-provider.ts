@@ -87,6 +87,8 @@ export interface WhatsAppThread {
   freeWindowHours: number; // 24h normal, 72h for Click-to-WhatsApp Ad referrals
   unreadCount: number;
   aiPaused: boolean;
+  needsHumanReview?: boolean;
+  skipReason?: string | null;
   pendingDraft?: string | null;
   pendingQuote?: WhatsAppQuoteSummary | null;
   latestQuote?: WhatsAppQuoteSummary | null;
@@ -358,6 +360,8 @@ export async function listWhatsAppThreads(maxThreads = 50): Promise<WhatsAppThre
       freeWindowHours: Number(raw.freeWindowHours) || 24,
       unreadCount: Number(raw.unreadCount) || 0,
       aiPaused: Boolean(raw.aiPaused),
+      needsHumanReview: Boolean(raw.needsHumanReview),
+      skipReason: raw.skipReason ?? null,
       pendingDraft: raw.pendingDraft ?? null,
       pendingQuote: raw.pendingQuote ?? null,
       latestQuote: raw.latestQuote ?? null,
@@ -423,6 +427,12 @@ export async function upsertWhatsAppThread(
     freeWindowHours: fields.freeWindowHours ?? existing.freeWindowHours ?? 24,
     unreadCount: fields.unreadCount !== undefined ? fields.unreadCount : existing.unreadCount ?? 0,
     aiPaused: fields.aiPaused !== undefined ? fields.aiPaused : Boolean(existing.aiPaused),
+    needsHumanReview:
+      fields.needsHumanReview !== undefined
+        ? Boolean(fields.needsHumanReview)
+        : Boolean(existing.needsHumanReview),
+    skipReason:
+      fields.skipReason !== undefined ? fields.skipReason : existing.skipReason ?? null,
     updatedAt: serverTimestamp(),
   };
 

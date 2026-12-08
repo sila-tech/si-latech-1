@@ -113,6 +113,8 @@ async function handlePhoneEcho(echo: NormalizedPhoneEcho) {
     lastMessageDirection: 'outbound',
     lastMessageAt: now,
     unreadCount: 0,
+    needsHumanReview: false,
+    skipReason: null,
     pendingDraft: null,
     pendingQuote: null,
     ...(settings.autoPauseOnHumanReply ? { aiPaused: true } : {}),
@@ -127,8 +129,8 @@ async function handleInboundClientMessage(inbound: NormalizedInbound) {
   const settings = await getWhatsAppSettings();
   const existingThread = await getWhatsAppThread(cleanPhone);
 
-  // Deduplicate exact same webhook delivery ID if already saved recently
-  const recentMessages = await getThreadMessages(cleanPhone, 20);
+  // Deduplicate exact same webhook delivery ID if already saved recently — also load up to 25 previous messages to check prior conversation history!
+  const recentMessages = await getThreadMessages(cleanPhone, 25);
   if (inbound.externalId && recentMessages.some((m) => m.externalId === inbound.externalId)) {
     return;
   }
@@ -221,10 +223,22 @@ async function handleInboundClientMessage(inbound: NormalizedInbound) {
   if (aiResult.extractedBeamType) threadUpdates.beamType = aiResult.extractedBeamType;
   if (quoteSummary) threadUpdates.latestQuote = quoteSummary;
 
+  // Rule 2: If AI did NOT truly understand the message, leave it silent for human handling!
+  if (!aiResult.shouldReply || !aiResult.replyText.trim()) {
+    await upsertWhatsAppThread(cleanPhone, {
+      ...threadUpdates,
+      needsHumanReview: true,
+      skipReason: aiResult.skipReason || 'Unclear client request — left silent for Simon to handle.',
+    });
+    return;
+  }
+
   // 4A. Stealth Copilot Mode: save draft + saved quote in /admin for Simon to approve in 1 click
   if (settings.aiMode === 'copilot') {
     await upsertWhatsAppThread(cleanPhone, {
       ...threadUpdates,
+      needsHumanReview: false,
+      skipReason: null,
       pendingDraft: aiResult.replyText,
       pendingQuote: quoteSummary,
     });

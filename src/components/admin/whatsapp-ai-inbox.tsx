@@ -77,6 +77,8 @@ interface WhatsAppThread {
   freeWindowHours: number;
   unreadCount: number;
   aiPaused: boolean;
+  needsHumanReview?: boolean;
+  skipReason?: string | null;
   pendingDraft?: string | null;
   pendingQuote?: WhatsAppQuoteSummary | null;
   latestQuote?: WhatsAppQuoteSummary | null;
@@ -123,6 +125,8 @@ interface SimMessage {
   text: string;
   timestamp: string;
   intent?: string;
+  shouldReply?: boolean;
+  skipReason?: string;
   usedFallback?: boolean;
   extracted?: {
     name?: string;
@@ -150,6 +154,14 @@ const SIMULATOR_PRESETS = [
   {
     label: 'Feet Measurement Test (Kitengela)',
     text: 'How much for a 30ft by 40ft slab in Kitengela using T-beams?',
+  },
+  {
+    label: 'Construction Tech (Koroga & BRC)',
+    text: 'What thickness of koroga and BRC mesh do we use on your flat beams, and do we need trappers?',
+  },
+  {
+    label: 'Unclear Msg (Test Silent Rule)',
+    text: 'Boss are you at the yard around 2pm tomorrow?',
   },
 ];
 
@@ -637,9 +649,14 @@ export function WhatsAppAiInbox({
         id: `a-${Date.now()}`,
         direction: 'outbound',
         sender: 'ai',
-        text: r.replyText,
+        text:
+          r.shouldReply === false
+            ? `[AI Stayed Silent — Left for Simon] ${r.skipReason || 'Did not fully understand the request, so no generic reply was sent.'}`
+            : r.replyText,
         timestamp: new Date().toLocaleTimeString('en-KE', { hour: '2-digit', minute: '2-digit' }),
         intent: r.intent,
+        shouldReply: r.shouldReply,
+        skipReason: r.skipReason,
         usedFallback: r.usedFallback,
         extracted: {
           name: r.extractedName,
@@ -1109,6 +1126,12 @@ export function WhatsAppAiInbox({
                         {thread.source === 'click_to_whatsapp_ad' && (
                           <span className="inline-flex items-center gap-1 rounded-md bg-rose-100 px-1.5 py-0.5 text-[9px] font-bold text-rose-800">
                             Meta Ad
+                          </span>
+                        )}
+
+                        {thread.needsHumanReview && (
+                          <span className="inline-flex items-center gap-1 rounded-md bg-amber-100 px-1.5 py-0.5 text-[9px] font-bold text-amber-900">
+                            Needs Human (AI Silent)
                           </span>
                         )}
 
