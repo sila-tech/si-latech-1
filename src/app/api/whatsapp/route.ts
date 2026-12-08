@@ -155,8 +155,10 @@ async function handleInboundClientMessage(inbound: NormalizedInbound) {
   });
 
   const resolvedName =
+    (existingThread?.clientName && !existingThread.clientName.startsWith('+')
+      ? existingThread.clientName
+      : undefined) ||
     (inbound.clientName && inbound.clientName.trim()) ||
-    existingThread?.clientName ||
     `+${cleanPhone}`;
 
   const updatedThread = await upsertWhatsAppThread(cleanPhone, {
@@ -194,6 +196,8 @@ async function handleInboundClientMessage(inbound: NormalizedInbound) {
       location: updatedThread.location,
       beamType: updatedThread.beamType,
       leadSource: isAdLead ? 'meta_whatsapp_ad' : 'whatsapp_ai',
+      pendingAreaSqm: updatedThread.pendingAreaSqm ?? undefined,
+      pendingRooms: updatedThread.pendingRooms ?? undefined,
     },
     defaultBeamType: settings.defaultBeamType,
     autoSaveQuote: true,
@@ -221,7 +225,15 @@ async function handleInboundClientMessage(inbound: NormalizedInbound) {
   if (aiResult.extractedName) threadUpdates.clientName = aiResult.extractedName;
   if (aiResult.extractedLocation) threadUpdates.location = aiResult.extractedLocation;
   if (aiResult.extractedBeamType) threadUpdates.beamType = aiResult.extractedBeamType;
-  if (quoteSummary) threadUpdates.latestQuote = quoteSummary;
+  if (quoteSummary) {
+    threadUpdates.latestQuote = quoteSummary;
+    threadUpdates.pendingAreaSqm = null;
+    threadUpdates.pendingRooms = null;
+  } else if (aiResult.extractedRooms?.length || aiResult.extractedAreaSqm) {
+    // Remember measurements while waiting for client to choose Flat Beam vs T-Beam!
+    if (aiResult.extractedAreaSqm) threadUpdates.pendingAreaSqm = aiResult.extractedAreaSqm;
+    if (aiResult.extractedRooms?.length) threadUpdates.pendingRooms = aiResult.extractedRooms;
+  }
 
   // Rule 2: If AI did NOT truly understand the message, leave it silent for human handling!
   if (!aiResult.shouldReply || !aiResult.replyText.trim()) {

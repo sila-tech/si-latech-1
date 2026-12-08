@@ -48,6 +48,8 @@ export interface ThreadLeadContext {
   location?: string;
   beamType?: 'flat' | 'tbeam';
   leadSource?: string;
+  pendingAreaSqm?: number;
+  pendingRooms?: Array<{ name: string; length: number; width: number }>;
 }
 
 export interface SavedWhatsAppQuote {
@@ -196,24 +198,38 @@ function regexFallbackAnalyze(
     extractedBeamType = 'flat';
   }
 
-  // Detect Kenyan town
+  // Detect Kenyan town (also parse structured "Site Location: ..." line, ignoring generic "Kenya")
   let extractedLocation: string | undefined;
-  for (const town of KNOWN_KENYA_TOWNS) {
-    if (new RegExp(`\\b${town.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(message)) {
-      extractedLocation = town;
-      break;
+  const locLineMatch = message.match(/site\s*location\s*[:=-][ \t]*([^\r\n]+)/i);
+  if (locLineMatch?.[1]) {
+    const locCandidate = locLineMatch[1].trim();
+    if (locCandidate && !/^kenya$/i.test(locCandidate)) {
+      extractedLocation = locCandidate;
+    }
+  }
+  if (!extractedLocation) {
+    for (const town of KNOWN_KENYA_TOWNS) {
+      if (new RegExp(`\\b${town.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(message)) {
+        extractedLocation = town;
+        break;
+      }
     }
   }
 
-  // Detect name ("my name is X", "I am X", "I'm X", "name: X")
+  // Detect name (structured "Client Name: ..." first, then natural phrasing — horizontal spaces only so newlines never bleed!)
   let extractedName: string | undefined;
-  const nameMatch = message.match(
-    /(?:my name is|i am|i'm|this is|name\s*[:=-])\s+([A-Z][a-z]+(?:\s+[A-Z][a-z]+)?)/i
-  );
-  if (nameMatch?.[1]) {
-    const candidate = nameMatch[1].trim();
-    if (!/building|looking|asking|interested|calling|from|in/i.test(candidate)) {
-      extractedName = candidate;
+  const formNameMatch = message.match(/client\s*name\s*[:=-][ \t]*([A-Za-z][A-Za-z.'-]*(?:[ \t]+[A-Za-z][A-Za-z.'-]*){0,2})/i);
+  if (formNameMatch?.[1]) {
+    extractedName = formNameMatch[1].trim();
+  } else {
+    const nameMatch = message.match(
+      /(?:my name is|i am|i'm|this is|name\s*[:=-])[ \t]+([A-Za-z][a-z]+(?:[ \t]+[A-Za-z][a-z]+)?)/i
+    );
+    if (nameMatch?.[1]) {
+      const candidate = nameMatch[1].trim();
+      if (!/building|looking|asking|interested|calling|from|in|phone|number|site/i.test(candidate)) {
+        extractedName = candidate;
+      }
     }
   }
 
@@ -290,6 +306,29 @@ function regexFallbackAnalyze(
   const flatComplete = Math.round(perSqm.flat.clientCompleteSlabPerSqm).toLocaleString('en-KE');
   const tbeamSupply = Math.round(perSqm.tbeam.clientQuoteSupplyPerSqm).toLocaleString('en-KE');
   const tbeamComplete = Math.round(perSqm.tbeam.clientCompleteSlabPerSqm).toLocaleString('en-KE');
+
+  // Structured Site Inspection & Quotation Request (e.g. from silaprecast.co.ke website form)
+  if (/site\s*inspection\s*&\s*quotation\s*request|schedule\s+an\s+engineer\s+site\s+inspection/i.test(lower)) {
+    const greetName = extractedName || context.clientName;
+    const locNote = extractedLocation
+      ? `in *${extractedLocation}*`
+      : `— which *town / area* is your site located in?`;
+    return {
+      intent: 'BOOK_INSPECTION',
+      shouldReply: true,
+      confidence: 'high',
+      extractedName,
+      extractedLocation,
+      extractedBeamType,
+      replyText:
+        `Hi${greetName ? ` ${greetName}` : ''}! Thank you for your *Site Inspection & Quotation Request* with *SilaPrecast & EcoSlabs* 🏗️\n\n` +
+        `Our technical team has noted your request ${locNote}\n\n` +
+        `To prepare your exact quotation before our engineer visits, please share:\n` +
+        `1️⃣ Your *house plan (photo/PDF)* OR *total slab area in m²* (e.g. *120 sqm*)\n` +
+        `2️⃣ Which system you are considering: *Flat Precast Beams* (~KES ${flatSupply}/m², best for spans up to 4m) or *Prestressed T-Beams* (~KES ${tbeamSupply}/m², zero formwork for spans up to 6.5m+)\n` +
+        (!extractedLocation ? `3️⃣ Your *exact site town* & preferred inspection day` : `3️⃣ Your preferred day for the site inspection`),
+    };
+  }
 
   // Rule 6: Deep Kenyan construction & SilaPrecast system terminology (no generic answers)
   if (/\b(koroga|topping|screed|brc|a142|chuma|ring\s*beam|bearing|starter\s*bar|props?|trappers?|soffit|plaster|span|c50|bs\s*8110|structural|load|weight|tonnage)\b/i.test(lower)) {
@@ -377,7 +416,7 @@ function regexFallbackAnalyze(
         `2️⃣ *Prestressed T-Beams* (ZERO formwork · Spans up to 6.5m+):\n` +
         `• Beams & Blocks supply: *~KES ${tbeamSupply}/m²* (Beams KES ${rates.beamTbeamRate}/m · Blocks KES ${rates.blockTbeamRate})\n` +
         `• Complete slab est.: ~KES ${tbeamComplete}/m²\n\n` +
-        `📐 Please share your *house plan* (photo/PDF) OR your *house square metres (e.g. 120 sqm)* + town so I can calculate **both Flat Beam & T-Beam** totals and send your official PDF quote right now!`,
+        `📐 Please share your *house plan* (photo/PDF) OR your *house square metres (e.g. 120 sqm)* + town so I can calculate *both Flat Beam & T-Beam* totals and prepare your official PDF quote!`,
     };
   }
 
@@ -415,7 +454,7 @@ function regexFallbackAnalyze(
         `• *Prestressed T-Beams* (~KES ${tbeamSupply}/m²) — Zero formwork, spans up to 6.5m+\n` +
         `• *Flat Precast Beams* (~KES ${flatSupply}/m²) — No trappers, fewer props, level ceiling\n` +
         `• *Hollow Blocks, BRC Mesh A142, Cabros & Precast Wall Panels*\n\n` +
-        `📐 To get an instant quote for **both Flat Beam & T-Beam**, please share your *house plan* (photo/PDF) or your *house square metres (e.g. 120 sqm)* and town!`,
+        `📐 To get an instant quote for *both Flat Beam & T-Beam*, please share your *house plan* (photo/PDF) or your *house square metres (e.g. 120 sqm)* and town!`,
     };
   }
 
@@ -899,25 +938,34 @@ export async function runWhatsAppAiCloser(args: {
 
   const finalName = analysis.extractedName || args.context.clientName || 'Valued Client';
   const finalLocation = analysis.extractedLocation || args.context.location;
-  const finalBeamType: 'flat' | 'tbeam' =
-    analysis.extractedBeamType || args.context.beamType || args.defaultBeamType || 'flat';
+  const explicitBeamChoice: 'flat' | 'tbeam' | undefined =
+    analysis.extractedBeamType || args.context.beamType;
 
-  const hasMeasurements =
-    (analysis.extractedRooms && analysis.extractedRooms.length > 0) ||
-    (analysis.extractedAreaSqm && analysis.extractedAreaSqm >= 5);
+  // Check measurements in current message OR remembered from previous turn when client now picks Flat vs T-Beam!
+  const currentRooms =
+    analysis.extractedRooms && analysis.extractedRooms.length > 0
+      ? analysis.extractedRooms
+      : undefined;
+  const currentArea =
+    analysis.extractedAreaSqm && analysis.extractedAreaSqm >= 5
+      ? analysis.extractedAreaSqm
+      : undefined;
+  const hasCurrentMeasurements = Boolean(currentRooms || currentArea);
+
+  const effectiveRooms = currentRooms || (explicitBeamChoice ? args.context.pendingRooms : undefined);
+  const effectiveArea = currentArea || (explicitBeamChoice ? args.context.pendingAreaSqm : undefined);
+  const hasMeasurementsToPrice = Boolean(effectiveRooms || effectiveArea);
 
   let savedQuote: SavedWhatsAppQuote | undefined;
   let bothSystemsComparison: AiCloserOutput['bothSystemsComparison'];
   let finalReply = analysis.replyText;
 
-  if (hasMeasurements) {
-    // Compute total house square metres from rooms or direct areaSqm
+  if (hasMeasurementsToPrice) {
     const areaSqm =
-      analysis.extractedRooms && analysis.extractedRooms.length > 0
-        ? analysis.extractedRooms.reduce((sum, r) => sum + Number(r.length) * Number(r.width), 0)
-        : Number(analysis.extractedAreaSqm || 0);
+      effectiveRooms && effectiveRooms.length > 0
+        ? effectiveRooms.reduce((sum, r) => sum + Number(r.length) * Number(r.width), 0)
+        : Number(effectiveArea || 0);
 
-    // Multiply house square metres with LIVE Firestore settings/pricing per-m² rates for BOTH Flat Beam & T-Beam
     const flatSupplyPerSqm = Math.round(perSqm.flat.clientQuoteSupplyPerSqm);
     const flatCompletePerSqm = Math.round(perSqm.flat.clientCompleteSlabPerSqm);
     const tbeamSupplyPerSqm = Math.round(perSqm.tbeam.clientQuoteSupplyPerSqm);
@@ -935,57 +983,84 @@ export async function runWhatsAppAiCloser(args: {
       tbeamCompleteTotal: Math.round(areaSqm * tbeamCompletePerSqm),
     };
 
-    if (args.autoSaveQuote !== false) {
-      savedQuote = await createAndSaveWhatsAppQuote({
-        phone: args.context.phone,
-        clientName: finalName,
-        location: finalLocation,
-        beamType: finalBeamType,
-        rooms: analysis.extractedRooms,
-        areaSqm: analysis.extractedAreaSqm,
-        rates,
-        isSimulation: args.isSimulation,
-        leadSource: args.context.leadSource,
-      });
+    // CASE A: Client gave measurements WITHOUT choosing Flat Beam or T-Beam yet -> show BOTH live totals and ASK which system they want before generating PDF!
+    if (!explicitBeamChoice) {
+      finalReply =
+        `Thank you${finalName !== 'Valued Client' ? `, ${finalName}` : ''}! Here is your live *SilaPrecast & EcoSlabs* estimate for *${areaSqm.toFixed(1)} m²*${finalLocation ? ` (${finalLocation})` : ''}: 🏗️\n\n` +
+        `1️⃣ *Flat Precast Beams* (Budget-friendly · No trappers · Spans up to 4.0m · Level ceiling):\n` +
+        `• Beams & Blocks supply (~KES ${flatSupplyPerSqm.toLocaleString()}/m²): *~KES ${bothSystemsComparison.flatSupplyTotal.toLocaleString()}*\n` +
+        `• Complete slab est. (~KES ${flatCompletePerSqm.toLocaleString()}/m²): ~KES ${bothSystemsComparison.flatCompleteTotal.toLocaleString()}\n\n` +
+        `2️⃣ *Prestressed T-Beams* (ZERO formwork · Zero props · Spans up to 6.5m+):\n` +
+        `• Beams & Blocks supply (~KES ${tbeamSupplyPerSqm.toLocaleString()}/m²): *~KES ${bothSystemsComparison.tbeamSupplyTotal.toLocaleString()}*\n` +
+        `• Complete slab est. (~KES ${tbeamCompletePerSqm.toLocaleString()}/m²): ~KES ${bothSystemsComparison.tbeamCompleteTotal.toLocaleString()}\n\n` +
+        `Which system would you like me to prepare your *official PDF quotation* for — *Flat Precast Beams* or *Prestressed T-Beams*?` +
+        `${!finalLocation ? ' Also let me know your *site town*.' : ''}\n` +
+        `📐 You can also send your *house plan (photo/PDF)* so our engineers verify exact room spans!`;
+    } else {
+      // CASE B: Client explicitly chose Flat Beam OR T-Beam -> save Project + Quote & send the exact matching Official PDF!
+      if (args.autoSaveQuote !== false) {
+        savedQuote = await createAndSaveWhatsAppQuote({
+          phone: args.context.phone,
+          clientName: finalName,
+          location: finalLocation,
+          beamType: explicitBeamChoice,
+          rooms: effectiveRooms,
+          areaSqm: effectiveArea,
+          rates,
+          isSimulation: args.isSimulation,
+          leadSource: args.context.leadSource,
+        });
+      }
+
+      const displayArea = savedQuote ? savedQuote.totalArea : areaSqm;
+      const chosenLabel =
+        explicitBeamChoice === 'tbeam'
+          ? 'Prestressed T-Beams (Zero Formwork)'
+          : 'Flat Precast Beams (No Trappers · Fewer Props)';
+      const exactTotalFormatted = savedQuote
+        ? savedQuote.grandTotal.toLocaleString('en-KE', {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2,
+          })
+        : Math.round(
+            displayArea *
+              (explicitBeamChoice === 'tbeam' ? tbeamSupplyPerSqm : flatSupplyPerSqm)
+          ).toLocaleString('en-KE');
+      const otherLabel =
+        explicitBeamChoice === 'tbeam' ? 'Flat Precast Beams' : 'Prestressed T-Beams';
+      const otherSupplyEst = Math.round(
+        displayArea * (explicitBeamChoice === 'tbeam' ? flatSupplyPerSqm : tbeamSupplyPerSqm)
+      );
+
+      finalReply =
+        `Here is your official *SilaPrecast & EcoSlabs* quotation${finalName !== 'Valued Client' ? `, ${finalName}` : ''}! 🏗️\n\n` +
+        (savedQuote ? `• *Ref:* ${savedQuote.invoiceNumber}\n` : '') +
+        `• *Selected System:* ${chosenLabel}\n` +
+        `• *Slab Area:* ${displayArea.toFixed(1)} m²${finalLocation ? ` (${finalLocation})` : ''}\n` +
+        (savedQuote
+          ? `• *Precast Beams:* ${savedQuote.totalBeamsM.toFixed(1)} m\n` +
+            `• *Hollow Blocks:* ${savedQuote.totalBlocks.toLocaleString()} pcs\n` +
+            `• *Est. Tonnage:* ${savedQuote.totalTonnage.toFixed(2)} Tonnes\n`
+          : '') +
+        `• *Official Supply Total (Beams & Blocks):* *KES ${exactTotalFormatted}*\n` +
+        `_(For comparison, ${otherLabel} supply for ${displayArea.toFixed(1)} m² is ~KES ${otherSupplyEst.toLocaleString()})_\n\n` +
+        (savedQuote ? `📄 *Download Official Quote PDF:* ${savedQuote.pdfUrl}\n\n` : '') +
+        `📐 Share your *house plan (photo/PDF)* whenever ready so our engineers confirm exact room spans & schedule your site visit!`;
     }
-
-    const displayArea = savedQuote ? savedQuote.totalArea : areaSqm;
-    const flatSupplyEst = Math.round(displayArea * flatSupplyPerSqm);
-    const flatCompleteEst = Math.round(displayArea * flatCompletePerSqm);
-    const tbeamSupplyEst = Math.round(displayArea * tbeamSupplyPerSqm);
-    const tbeamCompleteEst = Math.round(displayArea * tbeamCompletePerSqm);
-
-    const chosenLabel =
-      finalBeamType === 'tbeam' ? 'Prestressed T-Beams' : 'Flat Precast Beams';
-
-    finalReply =
-      `Here is your live *SilaPrecast & EcoSlabs* estimate for *${displayArea.toFixed(1)} m²*${finalLocation ? ` (${finalLocation})` : ''}${finalName !== 'Valued Client' ? `, ${finalName}` : ''}! 🏗️\n\n` +
-      `1️⃣ *Flat Precast Beams* (No trappers · Fewer props · Level ceiling):\n` +
-      `• Beams & Blocks supply (~KES ${flatSupplyPerSqm.toLocaleString()}/m²): *KES ${flatSupplyEst.toLocaleString()}*\n` +
-      `• Complete slab est. (~KES ${flatCompletePerSqm.toLocaleString()}/m²): ~KES ${flatCompleteEst.toLocaleString()}\n\n` +
-      `2️⃣ *Prestressed T-Beams* (ZERO formwork · Spans up to 6.5m+):\n` +
-      `• Beams & Blocks supply (~KES ${tbeamSupplyPerSqm.toLocaleString()}/m²): *KES ${tbeamSupplyEst.toLocaleString()}*\n` +
-      `• Complete slab est. (~KES ${tbeamCompletePerSqm.toLocaleString()}/m²): ~KES ${tbeamCompleteEst.toLocaleString()}\n\n` +
-      (savedQuote
-        ? `📄 *Official ${chosenLabel} Quote PDF (${savedQuote.invoiceNumber}):*\n` +
-          `• Beams: ${savedQuote.totalBeamsM.toFixed(1)} m · Blocks: ${savedQuote.totalBlocks.toLocaleString()} pcs · Weight: ${savedQuote.totalTonnage.toFixed(2)} T\n` +
-          `• Download PDF: ${savedQuote.pdfUrl}\n\n`
-        : '') +
-      `📐 Share your *house plan* (photo/PDF) whenever ready so our engineers verify exact room spans and lock in your final BoQ!`;
   }
 
   return {
-    intent: analysis.intent,
-    shouldReply: hasMeasurements ? true : analysis.shouldReply,
-    confidence: hasMeasurements ? 'high' : analysis.confidence,
-    skipReason: hasMeasurements ? undefined : analysis.skipReason,
+    intent: hasCurrentMeasurements ? 'PROVIDE_MEASUREMENTS' : analysis.intent,
+    shouldReply: hasMeasurementsToPrice ? true : analysis.shouldReply,
+    confidence: hasMeasurementsToPrice ? 'high' : analysis.confidence,
+    skipReason: hasMeasurementsToPrice ? undefined : analysis.skipReason,
     hasPreviousConversation,
-    replyText: hasMeasurements || analysis.shouldReply ? finalReply : '',
+    replyText: hasMeasurementsToPrice || analysis.shouldReply ? finalReply : '',
     extractedName: analysis.extractedName,
     extractedLocation: analysis.extractedLocation,
     extractedBeamType: analysis.extractedBeamType,
-    extractedRooms: analysis.extractedRooms,
-    extractedAreaSqm: analysis.extractedAreaSqm,
+    extractedRooms: currentRooms,
+    extractedAreaSqm: currentArea,
     bothSystemsComparison,
     usedFallback,
     savedQuote,

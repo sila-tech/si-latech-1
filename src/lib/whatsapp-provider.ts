@@ -92,6 +92,8 @@ export interface WhatsAppThread {
   pendingDraft?: string | null;
   pendingQuote?: WhatsAppQuoteSummary | null;
   latestQuote?: WhatsAppQuoteSummary | null;
+  pendingAreaSqm?: number | null;
+  pendingRooms?: Array<{ name: string; length: number; width: number }> | null;
   source?: string;
   channel: 'whatsapp';
   freeWindow?: FreeWindowInfo;
@@ -450,6 +452,12 @@ export async function upsertWhatsAppThread(
 
   if (fields.latestQuote !== undefined) merged.latestQuote = fields.latestQuote;
   else if (existing.latestQuote !== undefined) merged.latestQuote = existing.latestQuote;
+
+  if (fields.pendingAreaSqm !== undefined) merged.pendingAreaSqm = fields.pendingAreaSqm;
+  else if (existing.pendingAreaSqm !== undefined) merged.pendingAreaSqm = existing.pendingAreaSqm;
+
+  if (fields.pendingRooms !== undefined) merged.pendingRooms = fields.pendingRooms;
+  else if (existing.pendingRooms !== undefined) merged.pendingRooms = existing.pendingRooms;
 
   if (fields.source !== undefined) merged.source = fields.source;
   else if (existing.source !== undefined) merged.source = existing.source;
