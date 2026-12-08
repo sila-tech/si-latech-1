@@ -809,6 +809,7 @@ export async function launchClickToWhatsAppAd(args: {
         name: args.campaignName,
         objective: 'OUTCOME_ENGAGEMENT',
         special_ad_categories: '[]',
+        is_adset_budget_sharing_enabled: 'false',
         status: targetStatus,
       },
     });
@@ -841,13 +842,15 @@ export async function launchClickToWhatsAppAd(args: {
     });
     adSetId = adSet.id as string;
   } catch (nativeErr) {
-    // Pause any partially created engagement campaign and seamlessly fall back to OUTCOME_TRAFFIC -> wa.me link
+    // Delete any partially created empty engagement campaign and seamlessly fall back to OUTCOME_TRAFFIC -> wa.me link
     if (campaignId) {
-      await metaFetch(`/${campaignId}`, {
-        method: 'POST',
-        token: args.token,
-        params: { status: 'PAUSED' },
-      }).catch(() => {});
+      await deleteMetaObject(campaignId, args.token).catch(() =>
+        metaFetch(`/${campaignId}`, {
+          method: 'POST',
+          token: args.token,
+          params: { status: 'PAUSED' },
+        }).catch(() => {})
+      );
     }
 
     deliveryMode = 'wa_direct_link';
@@ -858,6 +861,7 @@ export async function launchClickToWhatsAppAd(args: {
         name: args.campaignName,
         objective: 'OUTCOME_TRAFFIC',
         special_ad_categories: '[]',
+        is_adset_budget_sharing_enabled: 'false',
         status: targetStatus,
       },
     });
