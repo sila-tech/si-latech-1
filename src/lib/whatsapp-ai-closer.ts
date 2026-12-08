@@ -223,6 +223,51 @@ function regexFallbackAnalyze(
   const tbeamSupply = Math.round(perSqm.tbeam.clientQuoteSupplyPerSqm).toLocaleString('en-KE');
   const tbeamComplete = Math.round(perSqm.tbeam.clientCompleteSlabPerSqm).toLocaleString('en-KE');
 
+  if (/\bcabro|paving|wall\s*panel|perimeter|fenc|turnkey|brc|hollow\s*block/i.test(lower)) {
+    return {
+      intent: 'PRODUCT_INFO',
+      extractedName,
+      extractedLocation,
+      extractedBeamType,
+      replyText:
+        `*SilaPrecast & EcoSlabs* supplies a complete range of BS-standard precast concrete products:\n\n` +
+        `• *Prestressed T-Beams & Hollow Blocks* — Zero formwork, spans up to 6.5m+\n` +
+        `• *Flat Precast Beams & Blocks* — No trappers, fewer props, level ceiling\n` +
+        `• *Turnkey EcoSlab Packages* — Beams, Blocks, BRC Mesh A142, Cement, Sand & Ballast\n` +
+        `• *Heavy-Duty Concrete Cabros* (60mm/80mm, 35–50 MPa) & *Precast Wall Panels*\n\n` +
+        `Share your *area (m²)* or *room dimensions (e.g. 4x5m, 3.5x4m)* and town to receive your *official PDF quote* immediately! 🏗️`,
+    };
+  }
+
+  if (/\bdeposit|payment|pay|terms|delivery|transport|lorry|truck|days|how long|duration/i.test(lower)) {
+    return {
+      intent: 'PRODUCT_INFO',
+      extractedName,
+      extractedLocation,
+      extractedBeamType,
+      replyText:
+        `Here is how ordering & delivery works with *SilaPrecast & EcoSlabs*:\n\n` +
+        `• *Terms:* 50% deposit to begin casting/allocation, 50% balance prior to dispatch.\n` +
+        `• *Speed:* Typical residential slabs are installed in just *1–2 days*!\n` +
+        `• *Delivery:* We dispatch from our Ruiru yard nationwide; transport is arranged based on your slab tonnage & town.\n\n` +
+        `Send your *slab size (m² or room dimensions)* & *town* and I will generate your official PDF quote with exact tonnage right now!`,
+    };
+  }
+
+  if (/\bdifference|compare|better|t-?beam.*flat|flat.*t-?beam|solid\s*slab|strong|strength/i.test(lower)) {
+    return {
+      intent: 'PRODUCT_INFO',
+      extractedName,
+      extractedLocation,
+      extractedBeamType,
+      replyText:
+        `Great question! Both systems save up to *30%–40%* vs. solid concrete slabs and meet *BS 8110* strength standards:\n\n` +
+        `• *Flat Precast Beams* (~KES ${flatSupply}/m² supply): Most budget-friendly! Uses light propping (no trappers, far fewer props), ideal for spans up to 4.0m with a smooth ceiling ready for direct plaster.\n` +
+        `• *Prestressed T-Beams* (~KES ${tbeamSupply}/m² supply): *ZERO formwork & zero props*, spans up to 6.5m+, fastest installation & superior sound/vibration proofing.\n\n` +
+        `Share your *room sizes* (e.g. *4x5m, 3.5x4m*) or *total m²* + town and I will calculate your exact PDF quote!`,
+    };
+  }
+
   if (/\bprice|cost|how much|bei|ngapi|quote|quotation|rate|sqm|square/i.test(lower)) {
     return {
       intent: 'PRICE_INQUIRY',
@@ -350,7 +395,7 @@ Return ONLY valid JSON matching this exact schema (no markdown code fences):
   "replyText": "Your crisp, helpful WhatsApp message to the client"
 }`;
 
-  const models = ['gemini-2.0-flash', 'gemini-1.5-flash'];
+  const models = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash'];
   for (const model of models) {
     try {
       const res = await fetch(
