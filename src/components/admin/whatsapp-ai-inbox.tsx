@@ -244,7 +244,11 @@ function QuoteAttachmentCard({ quote }: { quote: WhatsAppQuoteSummary }) {
   );
 }
 
-export function WhatsAppAiInbox() {
+export function WhatsAppAiInbox({
+  onOpenMarketingAi,
+}: {
+  onOpenMarketingAi?: () => void;
+} = {}) {
   const { toast } = useToast();
 
   // Active sub-tab: Inbox vs Private Simulator
@@ -719,6 +723,18 @@ export function WhatsAppAiInbox() {
                 </Badge>
               )}
 
+              {onOpenMarketingAi && (
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={onOpenMarketingAi}
+                  className="h-8 bg-white/15 hover:bg-white/25 text-white border border-white/20 text-xs font-bold"
+                >
+                  <Sparkles className="mr-1.5 h-3.5 w-3.5 text-amber-300" />
+                  Post &amp; Run Meta Ad
+                </Button>
+              )}
+
               <Button
                 size="sm"
                 variant="secondary"
@@ -1087,6 +1103,12 @@ export function WhatsAppAiInbox() {
                         ) : (
                           <span className="inline-flex items-center gap-1 rounded-md bg-amber-100 px-1.5 py-0.5 text-[9px] font-bold text-amber-800">
                             <ShieldAlert className="h-2.5 w-2.5" /> 24h Closed · Phone Free
+                          </span>
+                        )}
+
+                        {thread.source === 'click_to_whatsapp_ad' && (
+                          <span className="inline-flex items-center gap-1 rounded-md bg-rose-100 px-1.5 py-0.5 text-[9px] font-bold text-rose-800">
+                            Meta Ad
                           </span>
                         )}
 

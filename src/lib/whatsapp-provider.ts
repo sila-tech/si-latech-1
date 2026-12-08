@@ -231,15 +231,21 @@ export function verifyYCloudSignature(rawBody: string, signatureHeader: string |
       })
     );
     const timestamp = parts['t'];
-    const signature = parts['s'];
+    const signature = (parts['s'] || '').toLowerCase();
     if (!timestamp || !signature) return false;
 
-    const signedPayload = `${timestamp}.${rawBody}`;
-    const expected = crypto.createHmac('sha256', secret).update(signedPayload).digest('hex');
+    const tsNum = parseInt(timestamp, 10);
+    if (!Number.isNaN(tsNum)) {
+      const nowSec = Math.floor(Date.now() / 1000);
+      if (Math.abs(nowSec - tsNum) > 300) return false;
+    }
 
-    const sigBuf = Buffer.from(signature, 'utf8');
-    const expBuf = Buffer.from(expected, 'utf8');
-    if (sigBuf.length !== expBuf.length) return false;
+    const signedPayload = `${timestamp}.${rawBody}`;
+    const expected = crypto.createHmac('sha256', secret).update(signedPayload).digest('hex').toLowerCase();
+
+    const sigBuf = Buffer.from(signature, 'hex');
+    const expBuf = Buffer.from(expected, 'hex');
+    if (sigBuf.length === 0 || sigBuf.length !== expBuf.length) return false;
     return crypto.timingSafeEqual(sigBuf, expBuf);
   } catch {
     return false;

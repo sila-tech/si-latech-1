@@ -236,7 +236,13 @@ function getPhotoPreviewForRatio(photo: SelectedPhoto, ratio: MetaAspectRatio): 
   return photo.previewUrl;
 }
 
-export function MetaOneClickHub({ importedCaption }: { importedCaption?: string }) {
+export function MetaOneClickHub({
+  importedCaption,
+  onOpenWhatsAppAi,
+}: {
+  importedCaption?: string;
+  onOpenWhatsAppAi?: () => void;
+}) {
   const { toast } = useToast();
   const firestore = useFirestore();
   const { firebaseApp } = useFirebase();
@@ -245,6 +251,14 @@ export function MetaOneClickHub({ importedCaption }: { importedCaption?: string 
   // Connection & remote status
   const [statusLoading, setStatusLoading] = useState(true);
   const [statusData, setStatusData] = useState<MetaStatusPayload | null>(null);
+  const [waOverview, setWaOverview] = useState<{
+    activeProvider: string;
+    aiMode: string;
+    fromNumber: string;
+    threadsCount: number;
+    draftsCount: number;
+    unreadCount: number;
+  } | null>(null);
   const [datePreset, setDatePreset] = useState<MetaDatePreset>('last_7d');
   const [perfView, setPerfView] = useState<'ads' | 'campaigns'>('ads');
   const [showConfigDrawer, setShowConfigDrawer] = useState(false);
@@ -334,6 +348,23 @@ export function MetaOneClickHub({ importedCaption }: { importedCaption?: string 
         if (json.recentPosts && json.recentPosts.length > 0) {
           setSelectedPostId((prev) => prev || json.recentPosts![0].id);
         }
+        // Also sync live WhatsApp AI Closer status for end-to-end funnel coherence
+        fetch('/api/whatsapp/inbox', { headers: { 'x-admin-auth': getAdminAuthHeader() } })
+          .then((r) => r.json())
+          .then((wa) => {
+            if (wa?.ok) {
+              const list = Array.isArray(wa.threads) ? wa.threads : [];
+              setWaOverview({
+                activeProvider: wa.providerStatus?.activeProvider || 'unconfigured',
+                aiMode: wa.settings?.aiMode || 'copilot',
+                fromNumber: wa.settings?.fromNumber || '+254185218251',
+                threadsCount: list.length,
+                draftsCount: list.filter((t: any) => Boolean(t.pendingDraft)).length,
+                unreadCount: list.reduce((s: number, t: any) => s + (Number(t.unreadCount) || 0), 0),
+              });
+            }
+          })
+          .catch(() => {});
       } catch {
         toast({
           title: 'Status check failed',
@@ -753,6 +784,23 @@ export function MetaOneClickHub({ importedCaption }: { importedCaption?: string 
           </div>
 
           <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {onOpenWhatsAppAi && (
+              <Button
+                size="sm"
+                onClick={onOpenWhatsAppAi}
+                className="h-8 text-xs font-bold rounded-xl gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white"
+              >
+                <MessageCircle className="h-3.5 w-3.5" />
+                WhatsApp AI Inbox
+                {waOverview && (waOverview.unreadCount > 0 || waOverview.draftsCount > 0) && (
+                  <span className="ml-0.5 rounded-full bg-white/20 px-1.5 py-0.5 text-[10px] font-black">
+                    {waOverview.draftsCount > 0
+                      ? `${waOverview.draftsCount} drafts`
+                      : `${waOverview.unreadCount} new`}
+                  </span>
+                )}
+              </Button>
+            )}
             <Button
               variant="outline"
               size="sm"
@@ -777,7 +825,7 @@ export function MetaOneClickHub({ importedCaption }: { importedCaption?: string 
 
         <CardContent className="p-4 sm:p-5 space-y-4">
           {isConnected ? (
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
               <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block">
                   Facebook Page
@@ -838,6 +886,35 @@ export function MetaOneClickHub({ importedCaption }: { importedCaption?: string 
                     {statusData?.adAccountError || 'Ad account not linked'}
                   </p>
                 )}
+              </div>
+
+              <div
+                onClick={() => onOpenWhatsAppAi && onOpenWhatsAppAi()}
+                className={`rounded-xl border border-emerald-200 bg-emerald-50/60 p-3 ${
+                  onOpenWhatsAppAi ? 'cursor-pointer hover:bg-emerald-50 transition-colors' : ''
+                }`}
+              >
+                <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-700 block">
+                  WhatsApp AI Closer (End-to-End)
+                </span>
+                <p className="font-bold text-slate-900 mt-0.5 flex items-center gap-1.5">
+                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                  {waOverview?.fromNumber || '+254185218251'}
+                </p>
+                <span className="text-[10px] font-bold text-emerald-800">
+                  {waOverview?.activeProvider === 'ycloud'
+                    ? 'YCloud Coexistence'
+                    : waOverview?.activeProvider === 'meta_cloud'
+                    ? 'Meta Cloud API'
+                    : 'AI Ready'}{' '}
+                  · Mode:{' '}
+                  {waOverview?.aiMode === 'autopilot'
+                    ? 'Auto-Pilot'
+                    : waOverview?.aiMode === 'copilot'
+                    ? 'Stealth Copilot'
+                    : 'Manual'}{' '}
+                  → Auto PDF Quote
+                </span>
               </div>
             </div>
           ) : (

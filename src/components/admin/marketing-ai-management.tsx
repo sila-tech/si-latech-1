@@ -62,7 +62,11 @@ import {
 import { GrowthMarketingPlan } from './growth-marketing-plan';
 import { MetaOneClickHub } from './meta-one-click-hub';
 
-export function MarketingAiManagement() {
+export function MarketingAiManagement({
+  onOpenWhatsAppAi,
+}: {
+  onOpenWhatsAppAi?: () => void;
+}) {
   const { toast } = useToast();
 
   // Active main tab: 'meta' | 'competitor' | 'content' | 'ads' | 'plan'
@@ -348,7 +352,7 @@ export function MarketingAiManagement() {
             TAB 0: 1-CLICK META DIRECT PUBLISHER & WHATSAPP AD LAUNCHER
             ========================================================================= */}
         <TabsContent value="meta" className="space-y-6 mt-0">
-          <MetaOneClickHub />
+          <MetaOneClickHub onOpenWhatsAppAi={onOpenWhatsAppAi} />
         </TabsContent>
 
         {/* =========================================================================

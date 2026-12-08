@@ -812,6 +812,21 @@ export default function AdminDashboardPage() {
                                                                     <span>AI Floor Plan Attached</span>
                                                                 </div>
                                                             )}
+                                                            {proj.leadSource === 'meta_whatsapp_ad' && (
+                                                                <div className={`flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-0.5 rounded-lg w-fit ${isAmber ? 'bg-slate-950/15 text-slate-950 border border-slate-950/20' : 'bg-white/20 text-white border border-white/25'}`}>
+                                                                    <span>Meta Ad → WhatsApp AI</span>
+                                                                </div>
+                                                            )}
+                                                            {(proj.leadSource === 'whatsapp_ai' || proj.leadSource === 'whatsapp_ai_simulator') && (
+                                                                <div className={`flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-0.5 rounded-lg w-fit ${isAmber ? 'bg-slate-950/15 text-slate-950 border border-slate-950/20' : 'bg-white/20 text-white border border-white/25'}`}>
+                                                                    <span>WhatsApp AI Closer</span>
+                                                                </div>
+                                                            )}
+                                                            {proj.leadSource === 'google_ads' && (
+                                                                <div className={`flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-0.5 rounded-lg w-fit ${isAmber ? 'bg-slate-950/15 text-slate-950 border border-slate-950/20' : 'bg-white/20 text-white border border-white/25'}`}>
+                                                                    <span>Google Ads Lead</span>
+                                                                </div>
+                                                            )}
                                                             <div className={`flex items-center gap-2 text-xs font-semibold ${isAmber ? 'text-slate-950/80' : 'text-white/80'}`}>
                                                                 <Calendar size={13} className="shrink-0" />
                                                                 <span>
@@ -994,6 +1009,11 @@ export default function AdminDashboardPage() {
                                                         Google Ads
                                                     </span>
                                                 )}
+                                                {inv.leadSource === 'meta_whatsapp_ad' && (
+                                                    <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider bg-rose-100 text-rose-800 border border-rose-200">
+                                                        Meta Ad → WhatsApp AI
+                                                    </span>
+                                                )}
                                                 {(inv.leadSource === 'whatsapp_ai' || inv.leadSource === 'whatsapp_ai_simulator') && (
                                                     <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider bg-teal-100 text-teal-800 border border-teal-200">
                                                         WhatsApp AI
@@ -1045,8 +1065,8 @@ export default function AdminDashboardPage() {
             case 'finances': return <FinanceManagement isSuperAdmin={isSuperAdmin} activeSubTab={financeSubTab} onSubTabChange={setFinanceSubTab} onOpenAiAssistant={() => setIsAiModalOpen(true)} />;
             case 'investments': return <InvestorManagement />;
             case 'portfolio': return <PortfolioManagement />;
-            case 'marketing_ai': return <MarketingAiManagement />;
-            case 'whatsapp_ai': return <WhatsAppAiInbox />;
+            case 'marketing_ai': return <MarketingAiManagement onOpenWhatsAppAi={() => setActiveSection('whatsapp_ai')} />;
+            case 'whatsapp_ai': return <WhatsAppAiInbox onOpenMarketingAi={() => setActiveSection('marketing_ai')} />;
             case 'growth_plan': return <GrowthMarketingPlan />;
             case 'products': return <ProductManagement />;
             case 'partners': return <PartnerManagement />;

@@ -133,6 +133,11 @@ async function handleInboundClientMessage(inbound: NormalizedInbound) {
     return;
   }
 
+  const isAdLead =
+    Boolean(inbound.isAdReferral) ||
+    existingThread?.source === 'click_to_whatsapp_ad' ||
+    /saw your (?:slab )?ad|from (?:your )?(?:facebook|instagram|fb|ig) ad/i.test(inbound.text);
+
   const freeWindowHours = inbound.isAdReferral
     ? 72
     : Math.max(24, existingThread?.freeWindowHours || 24);
@@ -160,7 +165,7 @@ async function handleInboundClientMessage(inbound: NormalizedInbound) {
     lastInboundAt: now,
     freeWindowHours,
     unreadCount: (existingThread?.unreadCount || 0) + 1,
-    source: inbound.isAdReferral ? 'click_to_whatsapp_ad' : existingThread?.source || inbound.source,
+    source: isAdLead ? 'click_to_whatsapp_ad' : existingThread?.source || inbound.source,
   });
 
   // 2. Respect AI Mode & per-chat pause switch
@@ -186,6 +191,7 @@ async function handleInboundClientMessage(inbound: NormalizedInbound) {
         resolvedName && !resolvedName.startsWith('+') ? resolvedName : undefined,
       location: updatedThread.location,
       beamType: updatedThread.beamType,
+      leadSource: isAdLead ? 'meta_whatsapp_ad' : 'whatsapp_ai',
     },
     defaultBeamType: settings.defaultBeamType,
     autoSaveQuote: true,

@@ -47,6 +47,7 @@ export interface ThreadLeadContext {
   clientName?: string;
   location?: string;
   beamType?: 'flat' | 'tbeam';
+  leadSource?: string;
 }
 
 export interface SavedWhatsAppQuote {
@@ -468,6 +469,7 @@ async function sendQuoteEmailAlertSilently(args: {
   totalBeamsM: number;
   grandTotal: number;
   invoiceNumber: string;
+  leadSource?: string;
 }) {
   const resendKey = (process.env.RESEND_API_KEY || '').trim();
   if (!resendKey) return;
@@ -500,7 +502,10 @@ async function sendQuoteEmailAlertSilently(args: {
       totalBeamsM: args.totalBeamsM,
       estimatedTotalKes: args.grandTotal,
       invoiceNumber: args.invoiceNumber,
-      leadSource: 'WhatsApp AI Closer',
+      leadSource:
+        args.leadSource === 'meta_whatsapp_ad'
+          ? 'Meta Click-to-WhatsApp Ad (Closed by WhatsApp AI)'
+          : 'WhatsApp AI Closer',
       notes: 'Automatically calculated, saved to Projects & Quotes, and generated as PDF via WhatsApp AI.',
     });
 
@@ -538,6 +543,7 @@ export async function createAndSaveWhatsAppQuote(args: {
   areaSqm?: number;
   rates: Record<string, number>;
   isSimulation?: boolean;
+  leadSource?: string;
 }): Promise<SavedWhatsAppQuote> {
   const db = getServerDb();
   const isTBeam = args.beamType === 'tbeam';
@@ -645,8 +651,10 @@ export async function createAndSaveWhatsAppQuote(args: {
     },
     profit: Number((fullCalcTotals.totalProjectProfit || 0).toFixed(2)),
     status: 'pending',
-    leadSource: args.isSimulation ? 'whatsapp_ai_simulator' : 'whatsapp_ai',
-    notes: `Auto-generated via WhatsApp AI Closer (${isTBeam ? 'Prestressed T-Beam' : 'Flat Precast Beam'}, Single Beams Only). Ref: ${invoiceNumber}`,
+    leadSource: args.isSimulation
+      ? 'whatsapp_ai_simulator'
+      : args.leadSource || 'whatsapp_ai',
+    notes: `Auto-generated via WhatsApp AI Closer${args.leadSource === 'meta_whatsapp_ad' ? ' (from Meta Click-to-WhatsApp Ad)' : ''} (${isTBeam ? 'Prestressed T-Beam' : 'Flat Precast Beam'}, Single Beams Only). Ref: ${invoiceNumber}`,
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   });
@@ -678,7 +686,9 @@ export async function createAndSaveWhatsAppQuote(args: {
       blockPrice: pdfRes.totals.blockPrice,
       totalProjectCost: Number(pdfRes.totals.grandTotal.toFixed(2)),
     },
-    leadSource: args.isSimulation ? 'whatsapp_ai_simulator' : 'whatsapp_ai',
+    leadSource: args.isSimulation
+      ? 'whatsapp_ai_simulator'
+      : args.leadSource || 'whatsapp_ai',
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   });
@@ -703,6 +713,7 @@ export async function createAndSaveWhatsAppQuote(args: {
       totalBeamsM: pdfRes.totals.totalInvoiceBeamLength,
       grandTotal: pdfRes.totals.grandTotal,
       invoiceNumber,
+      leadSource: args.leadSource,
     }).catch(() => {});
   }
 
@@ -767,6 +778,7 @@ export async function runWhatsAppAiCloser(args: {
       areaSqm: analysis.extractedAreaSqm,
       rates,
       isSimulation: args.isSimulation,
+      leadSource: args.context.leadSource,
     });
 
     const sysLabel =

@@ -753,20 +753,6 @@ export async function launchClickToWhatsAppAd(args: {
     }));
   }
 
-  // Step 1: Create Engagement Campaign
-  const campaign = await metaFetch(`/${actId}/campaigns`, {
-    method: 'POST',
-    token: args.token,
-    params: {
-      name: args.campaignName,
-      objective: 'OUTCOME_ENGAGEMENT',
-      special_ad_categories: '[]',
-      status: targetStatus,
-    },
-  });
-  const campaignId = campaign.id as string;
-
-  // Step 2: Create Click-to-WhatsApp Ad Set
   const targeting: any = {
     geo_locations: geoLocations,
     age_min: Math.max(18, Math.min(65, Math.round(args.ageMin || 26))),
@@ -780,6 +766,11 @@ export async function launchClickToWhatsAppAd(args: {
   };
 
   const cleanPhone = args.config.whatsappNumber.replace(/[^\d+]/g, '');
+  const cleanDigits = cleanPhone.replace(/\D/g, '') || '254185218251';
+  const waAdDeepLink = `https://wa.me/${cleanDigits}?text=${encodeURIComponent(
+    'Hi SilaPrecast, I saw your slab ad and would like a free quote!'
+  )}`;
+
   const promotedObject: Record<string, string> = {
     page_id: args.config.pageId,
   };
@@ -787,49 +778,133 @@ export async function launchClickToWhatsAppAd(args: {
     promotedObject.whatsapp_phone_number = cleanPhone;
   }
 
-  const adSetParams: Record<string, string> = {
-    name: `${args.campaignName} — WhatsApp Ad Set`,
-    campaign_id: campaignId,
-    destination_type: 'WHATSAPP',
-    optimization_goal: 'CONVERSATIONS',
-    billing_event: 'IMPRESSIONS',
-    bid_strategy: 'LOWEST_COST_WITHOUT_CAP',
-    daily_budget: String(dailyBudgetMinor),
-    targeting: JSON.stringify(targeting),
-    promoted_object: JSON.stringify(promotedObject),
-    status: targetStatus,
-  };
-
-  if (args.durationDays && args.durationDays > 0) {
-    const now = new Date();
-    const end = new Date(now.getTime() + args.durationDays * 24 * 60 * 60 * 1000);
-    adSetParams.start_time = now.toISOString();
-    adSetParams.end_time = end.toISOString();
-  }
-
+  let campaignId = '';
   let adSetId = '';
+  let deliveryMode: 'native_ctwa' | 'wa_direct_link' = 'native_ctwa';
+
+  // Step 1 + 2A: Attempt Native Click-to-WhatsApp (OUTCOME_ENGAGEMENT -> WHATSAPP / CONVERSATIONS)
   try {
+    const campaign = await metaFetch(`/${actId}/campaigns`, {
+      method: 'POST',
+      token: args.token,
+      params: {
+        name: args.campaignName,
+        objective: 'OUTCOME_ENGAGEMENT',
+        special_ad_categories: '[]',
+        status: targetStatus,
+      },
+    });
+    campaignId = campaign.id as string;
+
+    const adSetParams: Record<string, string> = {
+      name: `${args.campaignName} — WhatsApp Ad Set`,
+      campaign_id: campaignId,
+      destination_type: 'WHATSAPP',
+      optimization_goal: 'CONVERSATIONS',
+      billing_event: 'IMPRESSIONS',
+      bid_strategy: 'LOWEST_COST_WITHOUT_CAP',
+      daily_budget: String(dailyBudgetMinor),
+      targeting: JSON.stringify(targeting),
+      promoted_object: JSON.stringify(promotedObject),
+      status: targetStatus,
+    };
+
+    if (args.durationDays && args.durationDays > 0) {
+      const now = new Date();
+      const end = new Date(now.getTime() + args.durationDays * 24 * 60 * 60 * 1000);
+      adSetParams.start_time = now.toISOString();
+      adSetParams.end_time = end.toISOString();
+    }
+
     const adSet = await metaFetch(`/${actId}/adsets`, {
       method: 'POST',
       token: args.token,
       params: adSetParams,
     });
     adSetId = adSet.id as string;
-  } catch (err) {
-    await metaFetch(`/${campaignId}`, {
+  } catch (nativeErr) {
+    // Pause any partially created engagement campaign and seamlessly fall back to OUTCOME_TRAFFIC -> wa.me link
+    if (campaignId) {
+      await metaFetch(`/${campaignId}`, {
+        method: 'POST',
+        token: args.token,
+        params: { status: 'PAUSED' },
+      }).catch(() => {});
+    }
+
+    deliveryMode = 'wa_direct_link';
+    const trafficCamp = await metaFetch(`/${actId}/campaigns`, {
       method: 'POST',
       token: args.token,
-      params: { status: 'PAUSED' },
-    }).catch(() => {});
-    throw err;
+      params: {
+        name: args.campaignName,
+        objective: 'OUTCOME_TRAFFIC',
+        special_ad_categories: '[]',
+        status: targetStatus,
+      },
+    });
+    campaignId = trafficCamp.id as string;
+
+    const trafficAdSetParams: Record<string, string> = {
+      name: `${args.campaignName} — WhatsApp Link Ad Set`,
+      campaign_id: campaignId,
+      destination_type: 'WEBSITE',
+      optimization_goal: 'LINK_CLICKS',
+      billing_event: 'IMPRESSIONS',
+      bid_strategy: 'LOWEST_COST_WITHOUT_CAP',
+      daily_budget: String(dailyBudgetMinor),
+      targeting: JSON.stringify(targeting),
+      status: targetStatus,
+    };
+    if (args.durationDays && args.durationDays > 0) {
+      const now = new Date();
+      const end = new Date(now.getTime() + args.durationDays * 24 * 60 * 60 * 1000);
+      trafficAdSetParams.start_time = now.toISOString();
+      trafficAdSetParams.end_time = end.toISOString();
+    }
+
+    try {
+      const trafficAdSet = await metaFetch(`/${actId}/adsets`, {
+        method: 'POST',
+        token: args.token,
+        params: trafficAdSetParams,
+      });
+      adSetId = trafficAdSet.id as string;
+    } catch (fallbackErr) {
+      await metaFetch(`/${campaignId}`, {
+        method: 'POST',
+        token: args.token,
+        params: { status: 'PAUSED' },
+      }).catch(() => {});
+      throw nativeErr || fallbackErr;
+    }
   }
 
   // Step 3: Create Ad Creative
   let creativeId = '';
   let creativeMode: 'existing_post' | 'inline_whatsapp_creative' = 'existing_post';
+  const buildInlineSpec = (msg: string, imgUrl: string) => {
+    const spec: any = {
+      page_id: args.config.pageId,
+      link_data: {
+        message: msg,
+        link: waAdDeepLink,
+        picture: imgUrl,
+        name: 'Save up to 40% on your slab! — SilaPrecast & EcoSlabs',
+        call_to_action:
+          deliveryMode === 'native_ctwa'
+            ? { type: 'WHATSAPP_MESSAGE', value: { app_destination: 'WHATSAPP' } }
+            : { type: 'LEARN_MORE', value: { link: waAdDeepLink } },
+      },
+    };
+    if (args.config.instagramAccountId) {
+      spec.instagram_actor_id = args.config.instagramAccountId;
+    }
+    return spec;
+  };
 
   try {
-    if (args.postId) {
+    if (args.postId && deliveryMode === 'native_ctwa') {
       try {
         const cr = await metaFetch(`/${actId}/adcreatives`, {
           method: 'POST',
@@ -842,30 +917,12 @@ export async function launchClickToWhatsAppAd(args: {
         });
         creativeId = cr.id as string;
       } catch {
-        if (!args.fallbackImageUrl) {
-          throw new Error(
-            'Meta requires a lead photo URL to attach the WhatsApp button to this post.'
-          );
-        }
         creativeMode = 'inline_whatsapp_creative';
-        const spec: any = {
-          page_id: args.config.pageId,
-          link_data: {
-            message:
-              args.fallbackMessage ||
-              'Save up to 40% on your slab! 🏗️ Message us on WhatsApp for an instant SilaPrecast & EcoSlabs quote.',
-            link: `https://wa.me/${cleanPhone.replace(/\D/g, '')}`,
-            picture: args.fallbackImageUrl,
-            name: 'Save up to 40% on your slab! — SilaPrecast & EcoSlabs',
-            call_to_action: {
-              type: 'WHATSAPP_MESSAGE',
-              value: { app_destination: 'WHATSAPP' },
-            },
-          },
-        };
-        if (args.config.instagramAccountId) {
-          spec.instagram_actor_id = args.config.instagramAccountId;
-        }
+        const spec = buildInlineSpec(
+          args.fallbackMessage ||
+            'Save up to 40% on your slab! 🏗️ Message us on WhatsApp for an instant SilaPrecast & EcoSlabs quote.',
+          args.fallbackImageUrl || 'https://silaprecast.co.ke/visuals/meta-1x1/tbeam-site-1.jpg'
+        );
         const cr = await metaFetch(`/${actId}/adcreatives`, {
           method: 'POST',
           token: args.token,
@@ -878,23 +935,10 @@ export async function launchClickToWhatsAppAd(args: {
       }
     } else {
       creativeMode = 'inline_whatsapp_creative';
-      const spec: any = {
-        page_id: args.config.pageId,
-        link_data: {
-          message: args.fallbackMessage || 'Save up to 40% on your slab! 🏗️',
-          link: `https://wa.me/${cleanPhone.replace(/\D/g, '')}`,
-          picture:
-            args.fallbackImageUrl || 'https://silaprecast.co.ke/visuals/meta-1x1/tbeam-site-1.jpg',
-          name: 'Save up to 40% on your slab! — SilaPrecast & EcoSlabs',
-          call_to_action: {
-            type: 'WHATSAPP_MESSAGE',
-            value: { app_destination: 'WHATSAPP' },
-          },
-        },
-      };
-      if (args.config.instagramAccountId) {
-        spec.instagram_actor_id = args.config.instagramAccountId;
-      }
+      const spec = buildInlineSpec(
+        args.fallbackMessage || 'Save up to 40% on your slab! 🏗️',
+        args.fallbackImageUrl || 'https://silaprecast.co.ke/visuals/meta-1x1/tbeam-site-1.jpg'
+      );
       const cr = await metaFetch(`/${actId}/adcreatives`, {
         method: 'POST',
         token: args.token,
@@ -925,6 +969,7 @@ export async function launchClickToWhatsAppAd(args: {
       adId: ad.id as string,
       status: targetStatus,
       creativeMode,
+      deliveryMode,
       dailyBudgetKes: safeBudgetKes,
       adsManagerUrl: `https://adsmanager.facebook.com/adsmanager/manage/campaigns?act=${args.config.adAccountId}`,
     };
