@@ -1,54 +1,385 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { processWhatsAppMessage } from '@/lib/whatsapp-bot';
+/**
+ * @fileoverview Universal WhatsApp Webhook for SilaPrecast & EcoSlabs.
+ *
+ * Supports:
+ * 1. Official Meta WhatsApp Business App Coexistence via YCloud ($0/mo Free Plan):
+ *    - `whatsapp.inbound_message.received` (incoming customer messages)
+ *    - `whatsapp.smb.message.echoes` (Simon's manual replies on his phone app → logs + auto-pauses AI!)
+ * 2. Direct Meta WhatsApp Cloud API (`object === 'whatsapp_business_account'`)
+ *    - Incoming messages + `smb_message_echoes`
+ *
+ * Enforces strict KES 0 billing protection: AI only replies inside active 24h (or 72h CTWA ad) windows.
+ */
 
-// GET handler for Webhook Verification from Meta
+import { NextRequest, NextResponse } from 'next/server';
+import {
+  appendWhatsAppMessage,
+  getFreeWindowInfo,
+  getThreadMessages,
+  getWhatsAppSettings,
+  getWhatsAppThread,
+  normalizePhone,
+  sendOutboundWhatsAppDocument,
+  sendOutboundWhatsAppText,
+  upsertWhatsAppThread,
+  verifyYCloudSignature,
+  type WhatsAppQuoteSummary,
+} from '@/lib/whatsapp-provider';
+import { runWhatsAppAiCloser, type WhatsAppChatTurn } from '@/lib/whatsapp-ai-closer';
+
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+
+/**
+ * Meta Webhook Challenge Verification (GET)
+ */
 export async function GET(request: NextRequest) {
   const searchParams = request.nextUrl.searchParams;
   const mode = searchParams.get('hub.mode');
   const token = searchParams.get('hub.verify_token');
   const challenge = searchParams.get('hub.challenge');
+  const expectedToken = (process.env.WHATSAPP_VERIFY_TOKEN || 'silatech_secret_2026').trim();
 
-  if (mode === 'subscribe' && token === 'silatech_secret_2026') {
+  if (mode === 'subscribe' && token === expectedToken && challenge) {
     return new NextResponse(challenge, { status: 200 });
-  } else {
-    return new NextResponse('Forbidden', { status: 403 });
   }
+  return NextResponse.json(
+    { ok: true, service: 'SilaPrecast WhatsApp Coexistence & AI Webhook' },
+    { status: 200 }
+  );
 }
 
-// POST handler for Incoming WhatsApp Messages
+interface NormalizedInbound {
+  phone: string;
+  clientName?: string;
+  text: string;
+  externalId?: string;
+  isAdReferral?: boolean;
+  source: 'ycloud' | 'meta_cloud';
+}
+
+interface NormalizedPhoneEcho {
+  phone: string;
+  text: string;
+  externalId?: string;
+  source: 'ycloud' | 'meta_cloud';
+}
+
+function extractInboundMessageText(msg: any): string {
+  if (!msg) return '';
+  if (msg.type === 'text' && msg.text?.body) return String(msg.text.body).trim();
+  if (msg.type === 'button' && msg.button?.text) return String(msg.button.text).trim();
+  if (msg.type === 'interactive') {
+    return String(
+      msg.interactive?.button_reply?.title ||
+        msg.interactive?.list_reply?.title ||
+        '[Interactive reply]'
+    ).trim();
+  }
+  if (msg.type === 'image') {
+    const cap = msg.image?.caption ? `: ${msg.image.caption}` : '';
+    return `[Client sent a photo/plan${cap}]`;
+  }
+  if (msg.type === 'document') {
+    const cap = msg.document?.caption || msg.document?.filename || '';
+    return `[Client sent a document${cap ? `: ${cap}` : ''}]`;
+  }
+  if (msg.type === 'audio') return '[Client sent a voice note]';
+  if (msg.type === 'location') {
+    const loc = msg.location?.name || msg.location?.address || '';
+    return `[Client shared location${loc ? `: ${loc}` : ''}]`;
+  }
+  return msg.text?.body ? String(msg.text.body).trim() : `[${msg.type || 'message'}]`;
+}
+
+async function handlePhoneEcho(echo: NormalizedPhoneEcho) {
+  const cleanPhone = normalizePhone(echo.phone);
+  if (!cleanPhone || !echo.text) return;
+
+  const settings = await getWhatsAppSettings();
+  const now = Date.now();
+
+  await appendWhatsAppMessage(cleanPhone, {
+    externalId: echo.externalId,
+    direction: 'outbound',
+    sender: 'phone',
+    text: echo.text,
+    timestampMs: now,
+    deliveryProvider: `${echo.source}_phone_echo`,
+  });
+
+  await upsertWhatsAppThread(cleanPhone, {
+    lastMessageText: echo.text,
+    lastMessageDirection: 'outbound',
+    lastMessageAt: now,
+    unreadCount: 0,
+    pendingDraft: null,
+    pendingQuote: null,
+    ...(settings.autoPauseOnHumanReply ? { aiPaused: true } : {}),
+  });
+}
+
+async function handleInboundClientMessage(inbound: NormalizedInbound) {
+  const cleanPhone = normalizePhone(inbound.phone);
+  if (!cleanPhone || !inbound.text) return;
+
+  const now = Date.now();
+  const settings = await getWhatsAppSettings();
+  const existingThread = await getWhatsAppThread(cleanPhone);
+
+  // Deduplicate exact same webhook delivery ID if already saved recently
+  const recentMessages = await getThreadMessages(cleanPhone, 20);
+  if (inbound.externalId && recentMessages.some((m) => m.externalId === inbound.externalId)) {
+    return;
+  }
+
+  const freeWindowHours = inbound.isAdReferral
+    ? 72
+    : Math.max(24, existingThread?.freeWindowHours || 24);
+
+  // 1. Save inbound message immediately into Firestore
+  await appendWhatsAppMessage(cleanPhone, {
+    externalId: inbound.externalId,
+    direction: 'inbound',
+    sender: 'client',
+    text: inbound.text,
+    timestampMs: now,
+    deliveryProvider: inbound.source,
+  });
+
+  const resolvedName =
+    (inbound.clientName && inbound.clientName.trim()) ||
+    existingThread?.clientName ||
+    `+${cleanPhone}`;
+
+  const updatedThread = await upsertWhatsAppThread(cleanPhone, {
+    clientName: resolvedName,
+    lastMessageText: inbound.text,
+    lastMessageDirection: 'inbound',
+    lastMessageAt: now,
+    lastInboundAt: now,
+    freeWindowHours,
+    unreadCount: (existingThread?.unreadCount || 0) + 1,
+    source: inbound.isAdReferral ? 'click_to_whatsapp_ad' : existingThread?.source || inbound.source,
+  });
+
+  // 2. Respect AI Mode & per-chat pause switch
+  if (settings.aiMode === 'off' || updatedThread.aiPaused) {
+    return;
+  }
+
+  // Build concise chat history for AI memory
+  const history: WhatsAppChatTurn[] = recentMessages.slice(-10).map((m) => ({
+    direction: m.direction,
+    sender: m.sender,
+    text: m.text,
+    timestamp: m.timestampIso,
+  }));
+
+  // 3. Run SilaPrecast AI Sales Closer + Auto Quote Engine
+  const aiResult = await runWhatsAppAiCloser({
+    message: inbound.text,
+    history,
+    context: {
+      phone: cleanPhone,
+      clientName:
+        resolvedName && !resolvedName.startsWith('+') ? resolvedName : undefined,
+      location: updatedThread.location,
+      beamType: updatedThread.beamType,
+    },
+    defaultBeamType: settings.defaultBeamType,
+    autoSaveQuote: true,
+    isSimulation: false,
+  });
+
+  const quoteSummary: WhatsAppQuoteSummary | null = aiResult.savedQuote
+    ? {
+        projectId: aiResult.savedQuote.projectId,
+        quoteId: aiResult.savedQuote.quoteId,
+        invoiceNumber: aiResult.savedQuote.invoiceNumber,
+        beamType: aiResult.savedQuote.beamType,
+        totalArea: aiResult.savedQuote.totalArea,
+        totalBlocks: aiResult.savedQuote.totalBlocks,
+        totalBeamsM: aiResult.savedQuote.totalBeamsM,
+        totalTonnage: aiResult.savedQuote.totalTonnage,
+        grandTotal: aiResult.savedQuote.grandTotal,
+        pdfFilename: aiResult.savedQuote.pdfFilename,
+        pdfUrl: aiResult.savedQuote.pdfUrl,
+        createdAt: new Date().toISOString(),
+      }
+    : null;
+
+  const threadUpdates: Record<string, any> = {};
+  if (aiResult.extractedName) threadUpdates.clientName = aiResult.extractedName;
+  if (aiResult.extractedLocation) threadUpdates.location = aiResult.extractedLocation;
+  if (aiResult.extractedBeamType) threadUpdates.beamType = aiResult.extractedBeamType;
+  if (quoteSummary) threadUpdates.latestQuote = quoteSummary;
+
+  // 4A. Stealth Copilot Mode: save draft + saved quote in /admin for Simon to approve in 1 click
+  if (settings.aiMode === 'copilot') {
+    await upsertWhatsAppThread(cleanPhone, {
+      ...threadUpdates,
+      pendingDraft: aiResult.replyText,
+      pendingQuote: quoteSummary,
+    });
+    return;
+  }
+
+  // 4B. Full Auto-Pilot Mode: strictly verify 24h/72h FREE window before sending
+  const windowInfo = getFreeWindowInfo(updatedThread);
+  if (!windowInfo.isOpen) {
+    await upsertWhatsAppThread(cleanPhone, {
+      ...threadUpdates,
+      pendingDraft: aiResult.replyText,
+      pendingQuote: quoteSummary,
+    });
+    return;
+  }
+
+  const textSend = await sendOutboundWhatsAppText(
+    cleanPhone,
+    aiResult.replyText,
+    settings.fromNumber
+  );
+
+  let docSendError: string | undefined;
+  if (quoteSummary && settings.autoSendQuotePdf && textSend.ok) {
+    const docSend = await sendOutboundWhatsAppDocument({
+      toPhone: cleanPhone,
+      pdfUrl: quoteSummary.pdfUrl,
+      filename: quoteSummary.pdfFilename,
+      caption: `Official SilaPrecast & EcoSlabs Quote ${quoteSummary.invoiceNumber} — KES ${quoteSummary.grandTotal.toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+      fromNumberOverride: settings.fromNumber,
+    });
+    if (!docSend.ok) docSendError = docSend.error;
+  }
+
+  const replyTs = Date.now();
+  await appendWhatsAppMessage(cleanPhone, {
+    externalId: textSend.messageId,
+    direction: 'outbound',
+    sender: 'ai',
+    text: aiResult.replyText,
+    timestampMs: replyTs,
+    quote: quoteSummary,
+    deliveryProvider: textSend.provider,
+    deliveryError: textSend.ok ? docSendError : textSend.error,
+  });
+
+  await upsertWhatsAppThread(cleanPhone, {
+    ...threadUpdates,
+    lastMessageText: aiResult.replyText,
+    lastMessageDirection: 'outbound',
+    lastMessageAt: replyTs,
+    pendingDraft: null,
+    pendingQuote: null,
+  });
+}
+
+/**
+ * Inbound Webhook Handler (POST) — YCloud Coexistence & Direct Meta Cloud API
+ */
 export async function POST(request: NextRequest) {
   try {
-    const body = await request.json();
+    const rawBody = await request.text();
+    const ycloudSig = request.headers.get('ycloud-signature') || request.headers.get('YCloud-Signature');
 
-    // Verify it's a WhatsApp webhook event
-    if (body.object === 'whatsapp_business_account') {
-      const entry = body.entry?.[0];
-      const changes = entry?.changes?.[0];
-      const value = changes?.value;
-      const messages = value?.messages;
+    if (ycloudSig && !verifyYCloudSignature(rawBody, ycloudSig)) {
+      return NextResponse.json({ ok: false, error: 'Invalid webhook signature' }, { status: 401 });
+    }
 
-      if (messages && messages.length > 0) {
-        const message = messages[0];
-        const from = message.from; // Phone number
-        
-        if (message.type === 'text') {
-          const text = message.text.body;
-          // Process asynchronously to not block the webhook response
-          processWhatsAppMessage(from, text).catch(console.error);
-        } else {
-          // If they sent an image, audio, etc.
-          const { sendWhatsAppMessage } = await import('@/lib/whatsapp-api');
-          await sendWhatsAppMessage(from, "I currently only understand text messages. Please type out your room dimensions!");
+    const body = JSON.parse(rawBody || '{}');
+
+    // === FORMAT 1: YCloud Coexistence Webhook ===
+    if (typeof body?.type === 'string' && body.type.startsWith('whatsapp.')) {
+      if (body.type === 'whatsapp.inbound_message.received' && body.whatsappInboundMessage) {
+        const msg = body.whatsappInboundMessage;
+        const text = extractInboundMessageText(msg);
+        if (msg.from && text) {
+          await handleInboundClientMessage({
+            phone: msg.from,
+            clientName: msg.customerProfile?.name,
+            text,
+            externalId: msg.wamid || msg.id,
+            isAdReferral: Boolean(msg.referral?.sourceType === 'ad' || msg.referral?.sourceUrl),
+            source: 'ycloud',
+          });
+        }
+        return NextResponse.json({ ok: true, handled: 'ycloud_inbound' }, { status: 200 });
+      }
+
+      if (body.type === 'whatsapp.smb.message.echoes') {
+        const echoMsg = body.whatsappMessage || body.whatsappSmbMessageEcho || body.message;
+        const text = extractInboundMessageText(echoMsg);
+        const toPhone = echoMsg?.to || echoMsg?.recipient;
+        if (toPhone && text) {
+          await handlePhoneEcho({
+            phone: toPhone,
+            text,
+            externalId: echoMsg?.wamid || echoMsg?.id,
+            source: 'ycloud',
+          });
+        }
+        return NextResponse.json({ ok: true, handled: 'ycloud_phone_echo' }, { status: 200 });
+      }
+
+      return NextResponse.json({ ok: true, ignored: body.type }, { status: 200 });
+    }
+
+    // === FORMAT 2: Direct Meta WhatsApp Cloud API Webhook ===
+    if (body?.object === 'whatsapp_business_account') {
+      const entries = Array.isArray(body.entry) ? body.entry : [];
+      for (const entry of entries) {
+        const changes = Array.isArray(entry?.changes) ? entry.changes : [];
+        for (const change of changes) {
+          const value = change?.value || {};
+
+          // Direct phone app echo via Meta Coexistence
+          if (change?.field === 'smb_message_echoes' && Array.isArray(value.message_echoes)) {
+            for (const echoMsg of value.message_echoes) {
+              const text = extractInboundMessageText(echoMsg);
+              if (echoMsg?.to && text) {
+                await handlePhoneEcho({
+                  phone: echoMsg.to,
+                  text,
+                  externalId: echoMsg.id,
+                  source: 'meta_cloud',
+                });
+              }
+            }
+            continue;
+          }
+
+          // Standard inbound client messages
+          if (Array.isArray(value.messages)) {
+            const contactName = value.contacts?.[0]?.profile?.name;
+            for (const msg of value.messages) {
+              const text = extractInboundMessageText(msg);
+              if (msg?.from && text) {
+                await handleInboundClientMessage({
+                  phone: msg.from,
+                  clientName: contactName,
+                  text,
+                  externalId: msg.id,
+                  isAdReferral: Boolean(msg.referral?.source_type === 'ad' || msg.referral?.ctwa_clid),
+                  source: 'meta_cloud',
+                });
+              }
+            }
+          }
         }
       }
-      
-      // Always return 200 OK to Meta
-      return NextResponse.json({ status: 'success' }, { status: 200 });
-    } else {
-      return new NextResponse('Not Found', { status: 404 });
+
+      return NextResponse.json({ ok: true, handled: 'meta_cloud' }, { status: 200 });
     }
-  } catch (error) {
-    console.error('Webhook Error:', error);
-    return new NextResponse('Internal Server Error', { status: 500 });
+
+    return NextResponse.json({ ok: true, ignored: true }, { status: 200 });
+  } catch (error: any) {
+    console.error('[WhatsApp Webhook Error]:', error);
+    // Always return 200 on malformed payloads only after logging, or 500 on unexpected errors
+    return NextResponse.json(
+      { ok: false, error: error?.message || 'Webhook processing error' },
+      { status: 500 }
+    );
   }
 }

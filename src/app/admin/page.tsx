@@ -57,6 +57,7 @@ import { PortfolioManagement } from '@/components/admin/portfolio-management';
 import { ProductManagement } from '@/components/admin/product-management';
 import { PartnerManagement } from '@/components/admin/partner-management';
 import { MarketingAiManagement } from '@/components/admin/marketing-ai-management';
+import { WhatsAppAiInbox } from '@/components/admin/whatsapp-ai-inbox';
 import { GrowthMarketingPlan } from '@/components/admin/growth-marketing-plan';
 import { AdminSidebar, type AdminSection } from '@/components/admin/admin-sidebar';
 import { AdminProjectEditorModal } from '@/components/admin/admin-project-editor-modal';
@@ -993,6 +994,11 @@ export default function AdminDashboardPage() {
                                                         Google Ads
                                                     </span>
                                                 )}
+                                                {(inv.leadSource === 'whatsapp_ai' || inv.leadSource === 'whatsapp_ai_simulator') && (
+                                                    <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider bg-teal-100 text-teal-800 border border-teal-200">
+                                                        WhatsApp AI
+                                                    </span>
+                                                )}
                                             </div>
                                         </TableCell>
                                         <TableCell className="text-xs text-slate-600">{inv.projectName || 'N/A'}</TableCell>
@@ -1040,6 +1046,7 @@ export default function AdminDashboardPage() {
             case 'investments': return <InvestorManagement />;
             case 'portfolio': return <PortfolioManagement />;
             case 'marketing_ai': return <MarketingAiManagement />;
+            case 'whatsapp_ai': return <WhatsAppAiInbox />;
             case 'growth_plan': return <GrowthMarketingPlan />;
             case 'products': return <ProductManagement />;
             case 'partners': return <PartnerManagement />;

@@ -9,7 +9,11 @@ export interface QuoteCalculationResult {
   totals: {
     totalArea: number;
     totalBlocks: number;
+    totalActualBeamLength: number;
     totalInvoiceBeamLength: number;
+    totalTonnage: number;
+    beamsTonnage: number;
+    blocksTonnage: number;
     beamPricePerMeter: number;
     blockPrice: number;
     beamsTotal: number;
@@ -34,13 +38,31 @@ export async function generateQuotePdfDetails(clientInfo: any, rooms: any[]): Pr
 
   const BLOCK_PRICE = customBlockPrice ?? (isTBeam ? (clientInfo?.blockTbeamRate || 100) : (clientInfo?.blockFlatRate || 85));
   const BEAM_PRICE_PER_METER = customBeamPrice ?? (isTBeam ? (clientInfo?.beamTbeamRate || 1200) : (clientInfo?.beamFlatRate || 520));
+  const profitMarginPercentage =
+    typeof clientInfo?.profitMarginPercentage === 'number' && !Number.isNaN(clientInfo.profitMarginPercentage)
+      ? clientInfo.profitMarginPercentage
+      : DEFAULTS.profitMarginPercentage;
+  const singleBeamsOnly = clientInfo?.singleBeamsOnly !== undefined ? Boolean(clientInfo.singleBeamsOnly) : true;
 
-  const defaultsWithBeamType = { ...DEFAULTS, beamType: clientInfo?.beamType || 'flat' };
+  const defaultsWithBeamType = {
+    ...DEFAULTS,
+    beamType: (isTBeam ? 'tbeam' : 'flat') as 'flat' | 'tbeam',
+    beamFlatRate: clientInfo?.beamFlatRate || DEFAULTS.beamFlatRate,
+    beamTbeamRate: clientInfo?.beamTbeamRate || DEFAULTS.beamTbeamRate,
+    blockFlatRate: clientInfo?.blockFlatRate || DEFAULTS.blockFlatRate,
+    blockTbeamRate: clientInfo?.blockTbeamRate || DEFAULTS.blockTbeamRate,
+    profitMarginPercentage,
+    singleBeamsOnly,
+    forceSingleBeams: singleBeamsOnly,
+  };
   const totals = calculateProjectTotals(rooms, defaultsWithBeamType);
   
   const blocksTotal = totals.totalBlocks * BLOCK_PRICE;
   const beamsTotal = totals.totalInvoiceBeamLength * BEAM_PRICE_PER_METER;
   const grandTotal = blocksTotal + beamsTotal;
+  const beamsTonnage = (totals.totalInvoiceBeamLength * 18) / 1000;
+  const blocksTonnage = (totals.totalBlocks * 12) / 1000;
+  const totalTonnage = beamsTonnage + blocksTonnage;
 
   // Header Bar
   doc.setFillColor(9, 83, 136); // #095388
@@ -150,21 +172,40 @@ export async function generateQuotePdfDetails(clientInfo: any, rooms: any[]): Pr
 
   currentY = (doc as any).lastAutoTable.finalY + 8;
 
-  // Grand Total Summary Box
-  doc.setFillColor(245, 248, 252);
-  doc.roundedRect(120, currentY, 76, 18, 2, 2, 'F');
-  doc.setDrawColor(9, 83, 136);
-  doc.setLineWidth(0.5);
-  doc.roundedRect(120, currentY, 76, 18, 2, 2, 'D');
+  // Side-by-side Tonnage (Left) + Grand Total (Right) Summary Boxes (Zero Overlap)
+  doc.setFillColor(248, 250, 252);
+  doc.setDrawColor(215, 222, 230);
+  doc.roundedRect(14, currentY, 96, 18, 2, 2, 'FD');
 
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(10);
+  doc.setFontSize(8.5);
   doc.setTextColor(9, 83, 136);
-  doc.text('ESTIMATED TOTAL:', 124, currentY + 7);
+  doc.text('ESTIMATED LOAD WEIGHT (TONNAGE):', 18, currentY + 6.5);
 
-  doc.setFontSize(13);
+  doc.setFontSize(12);
+  doc.setTextColor(20, 22, 25);
+  doc.text(`${totalTonnage.toFixed(2)} Tonnes`, 18, currentY + 13.5);
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(7.5);
+  doc.setTextColor(95);
+  doc.text(`Beams: ${beamsTonnage.toFixed(2)}t | Blocks: ${blocksTonnage.toFixed(2)}t`, 64, currentY + 13.5);
+
+  // Grand Total Summary Box
+  doc.setFillColor(245, 248, 252);
+  doc.roundedRect(116, currentY, 80, 18, 2, 2, 'F');
+  doc.setDrawColor(9, 83, 136);
+  doc.setLineWidth(0.5);
+  doc.roundedRect(116, currentY, 80, 18, 2, 2, 'D');
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(9.5);
   doc.setTextColor(9, 83, 136);
-  doc.text(`KES ${grandTotal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, 124, currentY + 14);
+  doc.text('ESTIMATED TOTAL:', 192, currentY + 6.5, { align: 'right' });
+
+  doc.setFontSize(12.5);
+  doc.setTextColor(9, 83, 136);
+  doc.text(`KES ${grandTotal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, 192, currentY + 14, { align: 'right' });
 
   currentY += 28;
 
@@ -204,7 +245,11 @@ export async function generateQuotePdfDetails(clientInfo: any, rooms: any[]): Pr
     totals: {
       totalArea: Number((totals.totalArea || 0).toFixed(2)),
       totalBlocks: totals.totalBlocks,
+      totalActualBeamLength: Number((totals.totalActualBeamLength || 0).toFixed(2)),
       totalInvoiceBeamLength: Number((totals.totalInvoiceBeamLength || 0).toFixed(2)),
+      totalTonnage: Number(totalTonnage.toFixed(2)),
+      beamsTonnage: Number(beamsTonnage.toFixed(2)),
+      blocksTonnage: Number(blocksTonnage.toFixed(2)),
       beamPricePerMeter: BEAM_PRICE_PER_METER,
       blockPrice: BLOCK_PRICE,
       beamsTotal,

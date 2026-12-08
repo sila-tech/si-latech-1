@@ -28,6 +28,7 @@ import {
     Bot,
     Target,
     Megaphone,
+    MessageCircle,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useState } from 'react';
@@ -40,6 +41,7 @@ export type AdminSection =
     | 'investments'
     | 'portfolio'
     | 'marketing_ai'
+    | 'whatsapp_ai'
     | 'growth_plan'
     | 'products'
     | 'partners'
@@ -63,6 +65,7 @@ const NAV_ITEMS: NavItem[] = [
     { id: 'investments',  label: 'Investments',  icon: TrendingUp,      activeBg: 'bg-amber-500',   activeText: 'text-slate-950 font-bold',   iconColor: 'text-slate-950' },
     { id: 'portfolio',    label: 'Portfolio',    icon: ImageIcon,       activeBg: 'bg-pink-600',    activeText: 'text-white font-bold',    iconColor: 'text-white' },
     { id: 'marketing_ai', label: 'Marketing AI', icon: Megaphone,       activeBg: 'bg-rose-600',    activeText: 'text-white font-bold',    iconColor: 'text-white' },
+    { id: 'whatsapp_ai',  label: 'WhatsApp AI',  icon: MessageCircle,   activeBg: 'bg-emerald-600', activeText: 'text-white font-bold',    iconColor: 'text-white' },
     { id: 'growth_plan',  label: 'Growth Plan',  icon: Target,          activeBg: 'bg-emerald-600', activeText: 'text-white font-bold',   iconColor: 'text-white' },
     { id: 'products',     label: 'Products',     icon: Package,         activeBg: 'bg-amber-600',   activeText: 'text-white font-bold',    iconColor: 'text-white' },
     { id: 'partners',     label: 'Partners',     icon: Building2,       activeBg: 'bg-teal-600',    activeText: 'text-white font-bold',    iconColor: 'text-white' },
