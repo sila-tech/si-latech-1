@@ -491,13 +491,22 @@ export async function fetchMetaDashboardData(
     currency: string;
     accountStatus: number;
     statusLabel: string;
+    isPrepayAccount?: boolean;
+    availableBalanceDisplay?: string;
+    balanceKes?: number;
+    amountSpentKes?: number;
+    spendCapKes?: number;
+    billingTopUpUrl?: string;
   } | null = null;
   let adAccountError: string | null = null;
   try {
     const acc = await metaFetch(`/${actId}`, {
       method: 'GET',
       token,
-      params: { fields: 'id,name,currency,account_status,disable_reason' },
+      params: {
+        fields:
+          'id,name,currency,account_status,disable_reason,balance,amount_spent,spend_cap,is_prepay_account,funding_source_details',
+      },
     });
     const code = Number(acc?.account_status || 0);
     const statusMap: Record<number, string> = {
@@ -510,12 +519,21 @@ export async function fetchMetaDashboardData(
       100: 'Pending Closure',
       101: 'Closed',
     };
+    const numericId = String(acc?.id || actId).replace(/^act_/i, '');
     adAccount = {
       id: acc?.id || actId,
       name: acc?.name || actId,
       currency: acc?.currency || 'KES',
       accountStatus: code,
       statusLabel: statusMap[code] || `Status ${code}`,
+      isPrepayAccount: Boolean(acc?.is_prepay_account),
+      availableBalanceDisplay:
+        acc?.funding_source_details?.display_string ||
+        `Balance: ${acc?.currency || 'KES'} ${(Number(acc?.balance || 0) / 100).toFixed(2)}`,
+      balanceKes: Number(acc?.balance || 0) / 100,
+      amountSpentKes: Number(acc?.amount_spent || 0) / 100,
+      spendCapKes: Number(acc?.spend_cap || 0) / 100,
+      billingTopUpUrl: `https://business.facebook.com/billing_hub/accounts/details?asset_id=${numericId}&payment_account_id=${numericId}`,
     };
   } catch (err: any) {
     adAccountError = err?.message || 'Unable to access Ad Account';
@@ -994,4 +1012,169 @@ export async function toggleMetaObjectStatus(
     params: { status: nextStatus },
   });
   return { objectId, status: nextStatus };
+}
+
+/**
+ * Deletes an ad or campaign on Meta (`status=DELETED`, with HTTP DELETE fallback).
+ */
+export async function deleteMetaObject(objectId: string, token: string) {
+  try {
+    await metaFetch(`/${objectId}`, {
+      method: 'POST',
+      token,
+      params: { status: 'DELETED' },
+    });
+    return { objectId, deleted: true };
+  } catch {
+    const url = new URL(`${GRAPH_BASE}/${objectId}`);
+    url.searchParams.set('access_token', token);
+    const res = await fetch(url.toString(), { method: 'DELETE' });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || data?.error) {
+      throw new Error(data?.error?.error_user_msg || data?.error?.message || `Meta HTTP ${res.status}`);
+    }
+    return { objectId, deleted: true };
+  }
+}
+
+/**
+ * Publishes a vertical 9:16 Video Reel directly to the Facebook Page using Meta's
+ * official 3-step Reels API (with clean fallback to Page Video API if needed).
+ */
+export async function publishFacebookReel(args: {
+  pageId: string;
+  systemToken: string;
+  videoUrl: string;
+  caption: string;
+}): Promise<{ postId: string; permalinkUrl: string }> {
+  const { pageToken } = await resolvePageAccessToken(args.pageId, args.systemToken);
+
+  try {
+    // Step 1: Initialize Reel upload session
+    const startRes = await metaFetch(`/${args.pageId}/video_reels`, {
+      method: 'POST',
+      token: pageToken,
+      params: { upload_phase: 'start' },
+    });
+    const videoId = String(startRes?.video_id || '');
+    const uploadUrl =
+      String(startRes?.upload_url || '') ||
+      `https://rupload.facebook.com/video-upload/${GRAPH_VERSION}/${videoId}`;
+    if (!videoId) throw new Error('Meta did not return a Reel video_id.');
+
+    // Step 2: Hosted URL transfer to rupload.facebook.com
+    const uploadRes = await fetch(uploadUrl, {
+      method: 'POST',
+      headers: {
+        Authorization: `OAuth ${pageToken}`,
+        file_url: args.videoUrl,
+      },
+    });
+    const uploadData = await uploadRes.json().catch(() => ({}));
+    if (!uploadRes.ok || uploadData?.error || uploadData?.success === false) {
+      throw new Error(
+        uploadData?.error?.message || uploadData?.debug_info?.message || `Reel transfer HTTP ${uploadRes.status}`
+      );
+    }
+
+    // Step 3: Publish Reel
+    const finishRes = await metaFetch(`/${args.pageId}/video_reels`, {
+      method: 'POST',
+      token: pageToken,
+      params: {
+        upload_phase: 'finish',
+        video_id: videoId,
+        video_state: 'PUBLISHED',
+        description: args.caption,
+      },
+    });
+    const postId = String(finishRes?.post_id || `${args.pageId}_${videoId}`);
+    return {
+      postId,
+      permalinkUrl: `https://www.facebook.com/reel/${videoId}`,
+    };
+  } catch {
+    // Graceful fallback: publish as a native Facebook Page Video (auto-surfaced in Reels tab on mobile)
+    const vidRes = await metaFetch(`/${args.pageId}/videos`, {
+      method: 'POST',
+      token: pageToken,
+      params: {
+        file_url: args.videoUrl,
+        description: args.caption,
+      },
+    });
+    const vidId = String(vidRes?.id || '');
+    return {
+      postId: `${args.pageId}_${vidId}`,
+      permalinkUrl: `https://www.facebook.com/${args.pageId}/videos/${vidId}`,
+    };
+  }
+}
+
+/**
+ * Publishes a Video Reel directly to Instagram Business (`media_type=REELS`).
+ */
+export async function publishInstagramReel(args: {
+  instagramAccountId: string;
+  token: string;
+  videoUrl: string;
+  caption: string;
+}): Promise<{ mediaId: string; permalinkUrl?: string }> {
+  const container = await metaFetch(`/${args.instagramAccountId}/media`, {
+    method: 'POST',
+    token: args.token,
+    params: {
+      media_type: 'REELS',
+      video_url: args.videoUrl,
+      caption: args.caption,
+      share_to_feed: 'true',
+    },
+  });
+  const creationId = String(container?.id || '');
+  if (!creationId) throw new Error('Instagram did not return a Reel container ID.');
+
+  // Poll Instagram video processing status until FINISHED (up to ~60s)
+  let ready = false;
+  for (let i = 0; i < 24; i++) {
+    await new Promise((r) => setTimeout(r, 2500));
+    const check = await metaFetch(`/${creationId}`, {
+      method: 'GET',
+      token: args.token,
+      params: { fields: 'status_code,status' },
+    });
+    const st = String(check?.status_code || '').toUpperCase();
+    if (st === 'FINISHED') {
+      ready = true;
+      break;
+    }
+    if (st === 'ERROR' || st === 'EXPIRED') {
+      throw new Error(
+        `Instagram Reel processing failed (${check?.status || st}). Ensure video is MP4/MOV, H.264, under 90s.`
+      );
+    }
+  }
+  if (!ready) {
+    throw new Error('Instagram Reel is still processing — try a shorter/smaller MP4 video (under 30MB).');
+  }
+
+  const published = await metaFetch(`/${args.instagramAccountId}/media_publish`, {
+    method: 'POST',
+    token: args.token,
+    params: { creation_id: creationId },
+  });
+  const mediaId = String(published?.id || '');
+  let permalinkUrl: string | undefined;
+  if (mediaId) {
+    try {
+      const details = await metaFetch(`/${mediaId}`, {
+        method: 'GET',
+        token: args.token,
+        params: { fields: 'permalink' },
+      });
+      permalinkUrl = details?.permalink;
+    } catch {
+      // non-fatal
+    }
+  }
+  return { mediaId, permalinkUrl };
 }

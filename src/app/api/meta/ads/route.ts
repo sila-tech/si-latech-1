@@ -5,6 +5,7 @@ import {
   getLiveMetaConfig,
   launchClickToWhatsAppAd,
   toggleMetaObjectStatus,
+  deleteMetaObject,
 } from '@/lib/meta-server';
 import type { CustomMetaLocation } from '@/lib/meta-config';
 
@@ -118,6 +119,42 @@ export async function PATCH(req: NextRequest) {
   } catch (err: any) {
     return NextResponse.json(
       { ok: false, error: err?.message || 'Failed to update Meta status.' },
+      { status: 400 }
+    );
+  }
+}
+
+export async function DELETE(req: NextRequest) {
+  if (!verifyAdminRequest(req)) {
+    return NextResponse.json(
+      { ok: false, error: 'Unauthorized: Admin authentication required.' },
+      { status: 401 }
+    );
+  }
+
+  try {
+    const token = getMetaAccessToken();
+    if (!token) {
+      return NextResponse.json(
+        { ok: false, error: 'META_ACCESS_TOKEN is not configured on the server.' },
+        { status: 400 }
+      );
+    }
+
+    const body = await req.json();
+    const objectId = String(body?.objectId || body?.adId || body?.campaignId || '').trim();
+    if (!objectId) {
+      return NextResponse.json(
+        { ok: false, error: 'objectId (adId or campaignId) is required.' },
+        { status: 400 }
+      );
+    }
+
+    const res = await deleteMetaObject(objectId, token);
+    return NextResponse.json({ ok: true, ...res });
+  } catch (err: any) {
+    return NextResponse.json(
+      { ok: false, error: err?.message || 'Failed to delete Meta ad/campaign.' },
       { status: 400 }
     );
   }

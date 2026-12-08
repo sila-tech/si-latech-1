@@ -5,6 +5,8 @@ import {
   getLiveMetaConfig,
   publishToFacebookPage,
   publishToInstagram,
+  publishFacebookReel,
+  publishInstagramReel,
 } from '@/lib/meta-server';
 
 export async function POST(req: NextRequest) {
@@ -29,14 +31,22 @@ export async function POST(req: NextRequest) {
     }
 
     const body = await req.json();
+    const mediaType: 'photo' | 'reel' = body?.mediaType === 'reel' ? 'reel' : 'photo';
     const caption = String(body?.caption || '').trim();
+    const videoUrl = String(body?.videoUrl || '').trim();
     const imageUrls: string[] = Array.isArray(body?.imageUrls)
       ? body.imageUrls.map((u: any) => String(u || '').trim()).filter(Boolean)
       : [];
     const publishFacebook = body?.publishFacebook !== false;
     const publishInstagram = Boolean(body?.publishInstagram);
 
-    if (!caption && imageUrls.length === 0) {
+    if (mediaType === 'reel' && !videoUrl) {
+      return NextResponse.json(
+        { ok: false, error: 'Please upload a Reel video (MP4/MOV) first.' },
+        { status: 400 }
+      );
+    }
+    if (mediaType === 'photo' && !caption && imageUrls.length === 0) {
       return NextResponse.json(
         { ok: false, error: 'Please provide a caption or at least 1 photo.' },
         { status: 400 }
@@ -61,12 +71,20 @@ export async function POST(req: NextRequest) {
 
     if (publishFacebook) {
       try {
-        const fb = await publishToFacebookPage({
-          pageId: config.pageId,
-          systemToken: token,
-          caption,
-          imageUrls,
-        });
+        const fb =
+          mediaType === 'reel'
+            ? await publishFacebookReel({
+                pageId: config.pageId,
+                systemToken: token,
+                videoUrl,
+                caption,
+              })
+            : await publishToFacebookPage({
+                pageId: config.pageId,
+                systemToken: token,
+                caption,
+                imageUrls,
+              });
         results.facebook = { ok: true, ...fb };
       } catch (err: any) {
         results.facebook = {
@@ -78,12 +96,20 @@ export async function POST(req: NextRequest) {
 
     if (publishInstagram) {
       try {
-        const ig = await publishToInstagram({
-          instagramAccountId: config.instagramAccountId,
-          token,
-          caption,
-          imageUrls,
-        });
+        const ig =
+          mediaType === 'reel'
+            ? await publishInstagramReel({
+                instagramAccountId: config.instagramAccountId,
+                token,
+                videoUrl,
+                caption,
+              })
+            : await publishToInstagram({
+                instagramAccountId: config.instagramAccountId,
+                token,
+                caption,
+                imageUrls,
+              });
         results.instagram = { ok: true, ...ig };
       } catch (err: any) {
         results.instagram = {

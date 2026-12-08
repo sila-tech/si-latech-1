@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
+import { doc, setDoc, collection, addDoc, serverTimestamp } from 'firebase/firestore';
 import { getStorage, ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { useFirestore, useFirebase } from '@/firebase';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -36,6 +36,9 @@ import {
   Eye,
   MousePointerClick,
   Wallet,
+  Trash2,
+  Film,
+  CreditCard,
 } from 'lucide-react';
 import {
   DEFAULT_META_CONFIG,
@@ -121,6 +124,12 @@ interface MetaStatusPayload {
     currency: string;
     accountStatus: number;
     statusLabel: string;
+    isPrepayAccount?: boolean;
+    availableBalanceDisplay?: string;
+    balanceKes?: number;
+    amountSpentKes?: number;
+    spendCapKes?: number;
+    billingTopUpUrl?: string;
   } | null;
   adAccountError?: string | null;
   accountInsights?: MetaAccountInsights;
@@ -247,6 +256,7 @@ export function MetaOneClickHub({
   const firestore = useFirestore();
   const { firebaseApp } = useFirebase();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const reelInputRef = useRef<HTMLInputElement>(null);
 
   // Connection & remote status
   const [statusLoading, setStatusLoading] = useState(true);
@@ -268,10 +278,14 @@ export function MetaOneClickHub({
   const [metaConfig, setMetaConfig] = useState<MetaSettingsConfig>({ ...DEFAULT_META_CONFIG });
 
   // Publisher State
+  const [postMode, setPostMode] = useState<'photo' | 'reel'>('photo');
   const [publishFacebook, setPublishFacebook] = useState(true);
   const [publishInstagram, setPublishInstagram] = useState(true);
   const [aspectRatio, setAspectRatio] = useState<MetaAspectRatio>('1:1');
   const [caption, setCaption] = useState(CAPTION_TEMPLATES[0].caption);
+  const [reelVideoUrl, setReelVideoUrl] = useState<string>('');
+  const [reelFileName, setReelFileName] = useState<string>('');
+  const [isUploadingReel, setIsUploadingReel] = useState(false);
   const [selectedPhotos, setSelectedPhotos] = useState<SelectedPhoto[]>(
     BUILT_IN_SITE_PHOTOS.map((p) => ({
       id: p.id,
@@ -319,6 +333,14 @@ export function MetaOneClickHub({
     creativeMode: string;
   } | null>(null);
   const [togglingObjectId, setTogglingObjectId] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [deletingObjectId, setDeletingObjectId] = useState<string | null>(null);
+
+  // Ad Wallet Top-Up Finance Logger
+  const [showLogTopUp, setShowLogTopUp] = useState(false);
+  const [topUpAmountKes, setTopUpAmountKes] = useState('2000');
+  const [topUpReference, setTopUpReference] = useState('');
+  const [isLoggingTopUp, setIsLoggingTopUp] = useState(false);
 
   useEffect(() => {
     if (importedCaption && importedCaption.trim()) {
@@ -516,7 +538,109 @@ export function MetaOneClickHub({
     }
   };
 
+  const handleReelUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !firebaseApp) return;
+
+    const maxBytes = 100 * 1024 * 1024;
+    if (file.size > maxBytes) {
+      toast({
+        title: 'Video too large',
+        description: 'Please upload an MP4 or MOV Reel under 100 MB (9:16 vertical recommended).',
+        variant: 'destructive',
+      });
+      if (reelInputRef.current) reelInputRef.current.value = '';
+      return;
+    }
+
+    setIsUploadingReel(true);
+    try {
+      const storage = getStorage(firebaseApp);
+      const stamp = Date.now();
+      const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+      const reelRef = ref(storage, `portfolio/meta-reels/${stamp}_${safeName}`);
+      await uploadBytes(reelRef, file, { contentType: file.type || 'video/mp4' });
+      const downloadUrl = await getDownloadURL(reelRef);
+      setReelVideoUrl(downloadUrl);
+      setReelFileName(file.name);
+      toast({
+        title: 'Reel Video Ready!',
+        description: `${file.name} uploaded. Ready to publish to Facebook & Instagram Reels.`,
+      });
+    } catch (err: any) {
+      toast({
+        title: 'Reel upload failed',
+        description: err?.message || 'Could not upload video to Storage.',
+        variant: 'destructive',
+      });
+    } finally {
+      setIsUploadingReel(false);
+      if (reelInputRef.current) reelInputRef.current.value = '';
+    }
+  };
+
   const handlePublishNow = async () => {
+    if (postMode === 'reel') {
+      if (!reelVideoUrl) {
+        toast({
+          title: 'Upload a Reel video first (MP4/MOV)',
+          variant: 'destructive',
+        });
+        return;
+      }
+      setIsPublishing(true);
+      setLastPublishResult(null);
+      try {
+        const res = await fetch('/api/meta/publish', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-admin-auth': getAdminAuthHeader(),
+          },
+          body: JSON.stringify({
+            mediaType: 'reel',
+            videoUrl: reelVideoUrl,
+            caption: caption.trim(),
+            publishFacebook,
+            publishInstagram,
+            pageId: metaConfig.pageId,
+            instagramAccountId: metaConfig.instagramAccountId,
+          }),
+        });
+        const json = await res.json();
+        setLastPublishResult(json.results || null);
+
+        if (!res.ok || !json.ok) {
+          toast({
+            title: 'Reel publishing failed',
+            description: json.error || 'Check Meta token permissions or video format (MP4 H.264 9:16).',
+            variant: 'destructive',
+          });
+        } else {
+          toast({
+            title: 'Reel Published to Meta!',
+            description:
+              [
+                json.results?.facebook?.ok ? 'Facebook Reel ✓' : null,
+                json.results?.instagram?.ok ? 'Instagram Reel ✓' : null,
+              ]
+                .filter(Boolean)
+                .join(' · ') || 'Reel is live!',
+          });
+          await loadMetaStatus();
+        }
+      } catch (err: any) {
+        toast({
+          title: 'Network error',
+          description: err?.message || 'Could not publish Reel.',
+          variant: 'destructive',
+        });
+      } finally {
+        setIsPublishing(false);
+      }
+      return;
+    }
+
     if (!caption.trim() && selectedPhotos.length === 0) {
       toast({ title: 'Add a caption or at least 1 photo first', variant: 'destructive' });
       return;
@@ -538,6 +662,7 @@ export function MetaOneClickHub({
           'x-admin-auth': getAdminAuthHeader(),
         },
         body: JSON.stringify({
+          mediaType: 'photo',
           caption: caption.trim(),
           imageUrls: formattedUrls,
           publishFacebook,
@@ -730,6 +855,79 @@ export function MetaOneClickHub({
       }
     } finally {
       setTogglingObjectId(null);
+    }
+  };
+
+  const handleDeleteObject = async (objectId: string, name: string, kind: 'Ad' | 'Campaign') => {
+    setDeletingObjectId(objectId);
+    try {
+      const res = await fetch('/api/meta/ads', {
+        method: 'DELETE',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-admin-auth': getAdminAuthHeader(),
+        },
+        body: JSON.stringify({ objectId }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.ok) {
+        toast({
+          title: `Delete ${kind} failed`,
+          description: json.error || 'Meta could not delete this item.',
+          variant: 'destructive',
+        });
+      } else {
+        setConfirmDeleteId(null);
+        toast({
+          title: `${kind} Deleted from Meta`,
+          description: name,
+        });
+        await loadMetaStatus();
+      }
+    } catch (err: any) {
+      toast({
+        title: 'Network error',
+        description: err?.message || `Could not delete ${kind.toLowerCase()}.`,
+        variant: 'destructive',
+      });
+    } finally {
+      setDeletingObjectId(null);
+    }
+  };
+
+  const handleLogAdTopUp = async () => {
+    if (!firestore) return;
+    const amt = Number(topUpAmountKes);
+    if (!Number.isFinite(amt) || amt <= 0) {
+      toast({ title: 'Enter a valid KES amount', variant: 'destructive' });
+      return;
+    }
+    setIsLoggingTopUp(true);
+    try {
+      const refNote = topUpReference.trim() ? ` · Ref: ${topUpReference.trim()}` : '';
+      await addDoc(collection(firestore, 'finances'), {
+        type: 'expense',
+        category: 'Marketing & Ads',
+        amount: amt,
+        description: `Meta Ads Prepaid Top-Up (${statusData?.adAccount?.name || metaConfig.adAccountId})${refNote}`,
+        date: new Date().toISOString().slice(0, 10),
+        status: 'approved',
+        createdAt: serverTimestamp(),
+      });
+      toast({
+        title: 'Ad Top-Up Logged in Finances',
+        description: `Recorded ${currency} ${amt.toLocaleString()} under Marketing & Ads.`,
+      });
+      setTopUpReference('');
+      setShowLogTopUp(false);
+    } catch (err: any) {
+      toast({
+        title: 'Could not log top-up',
+        description: err?.message || 'Firestore write failed.',
+        variant: 'destructive',
+      });
+    } finally {
+      setIsLoggingTopUp(false);
     }
   };
 
@@ -1056,6 +1254,118 @@ export function MetaOneClickHub({
             </div>
           </CardHeader>
 
+          {/* Prepaid Ad Wallet & Add Funds Bar */}
+          {statusData?.adAccount && (
+            <div className="px-4 sm:px-5 py-3.5 bg-gradient-to-r from-emerald-50/90 via-white to-sky-50/60 border-b border-slate-100 space-y-3">
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                <div className="flex items-start sm:items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-emerald-600/10 border border-emerald-200 flex items-center justify-center shrink-0">
+                    <CreditCard className="h-5 w-5 text-emerald-700" />
+                  </div>
+                  <div className="text-xs">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-black text-slate-900 text-sm">
+                        {statusData.adAccount.availableBalanceDisplay ||
+                          `${currency} ${(statusData.adAccount.balanceKes || 0).toLocaleString()}`}
+                      </span>
+                      {statusData.adAccount.isPrepayAccount && (
+                        <Badge className="bg-emerald-100 text-emerald-800 border-0 text-[10px] font-bold">
+                          Prepaid M-Pesa / Card Wallet
+                        </Badge>
+                      )}
+                    </div>
+                    <p className="text-[11px] text-slate-500 mt-0.5">
+                      Lifetime Spent:{' '}
+                      <strong className="font-mono text-slate-700">
+                        {currency}{' '}
+                        {(statusData.adAccount.amountSpentKes || 0).toLocaleString('en-KE', {
+                          maximumFractionDigits: 2,
+                        })}
+                      </strong>{' '}
+                      · Meta processes M-Pesa &amp; card top-ups securely on Meta Billing Hub.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <a
+                    href={
+                      statusData.adAccount.billingTopUpUrl ||
+                      `https://business.facebook.com/billing_hub/accounts/details?asset_id=${metaConfig.adAccountId}&payment_account_id=${metaConfig.adAccountId}`
+                    }
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 h-8 px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-2xs transition-colors"
+                  >
+                    <Wallet className="h-3.5 w-3.5" />
+                    Add Funds (M-Pesa / Card)
+                    <ExternalLink className="h-3 w-3 opacity-85" />
+                  </a>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setShowLogTopUp((v) => !v)}
+                    className="h-8 text-xs font-bold rounded-xl gap-1 bg-white"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    Log Top-Up in Finances
+                  </Button>
+                </div>
+              </div>
+
+              {showLogTopUp && (
+                <div className="rounded-xl border border-emerald-200 bg-white p-3 flex flex-wrap items-end gap-2.5 text-xs">
+                  <div className="space-y-1">
+                    <label className="font-bold text-slate-700 block text-[11px]">
+                      Top-Up Amount ({currency})
+                    </label>
+                    <Input
+                      type="number"
+                      min="100"
+                      step="100"
+                      value={topUpAmountKes}
+                      onChange={(e) => setTopUpAmountKes(e.target.value)}
+                      className="h-8 w-36 font-mono font-bold text-xs"
+                    />
+                  </div>
+                  <div className="space-y-1 flex-1 min-w-[180px]">
+                    <label className="font-bold text-slate-700 block text-[11px]">
+                      M-Pesa Code / Note (optional)
+                    </label>
+                    <Input
+                      value={topUpReference}
+                      onChange={(e) => setTopUpReference(e.target.value)}
+                      placeholder="e.g. UCD78K91PL · M-Pesa top-up"
+                      className="h-8 text-xs"
+                    />
+                  </div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={handleLogAdTopUp}
+                    disabled={isLoggingTopUp}
+                    className="h-8 bg-[#095388] hover:bg-[#073F68] text-white text-xs font-bold rounded-lg"
+                  >
+                    {isLoggingTopUp ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin mr-1" />
+                    ) : null}
+                    Save to Finances
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => setShowLogTopUp(false)}
+                    className="h-8 text-xs text-slate-500"
+                  >
+                    Cancel
+                  </Button>
+                </div>
+              )}
+            </div>
+          )}
+
           {/* Top KPI Summary Cards */}
           <div className="p-4 sm:p-5 bg-slate-50/70 border-b border-slate-100 grid grid-cols-2 md:grid-cols-5 gap-3">
             <div className="bg-white rounded-xl border border-slate-200 p-3">
@@ -1209,8 +1519,8 @@ export function MetaOneClickHub({
                           </div>
                         </div>
 
-                        <div className="flex items-center gap-3 shrink-0 justify-end">
-                          <div className="text-right">
+                        <div className="flex items-center gap-2 shrink-0 justify-end">
+                          <div className="text-right mr-1">
                             <span className="text-[10px] font-bold uppercase text-slate-400 block">
                               WhatsApp Chats
                             </span>
@@ -1222,7 +1532,7 @@ export function MetaOneClickHub({
                             size="sm"
                             variant={isActive ? 'outline' : 'default'}
                             onClick={() => handleToggleObject(ad.id, ad.name, ad.status)}
-                            disabled={togglingObjectId === ad.id}
+                            disabled={togglingObjectId === ad.id || deletingObjectId === ad.id}
                             className={`h-8 text-xs font-bold rounded-lg gap-1.5 ${
                               isActive
                                 ? 'border-amber-300 text-amber-800 hover:bg-amber-50'
@@ -1238,6 +1548,43 @@ export function MetaOneClickHub({
                             )}
                             {isActive ? 'Pause Ad' : 'Resume Ad'}
                           </Button>
+                          {confirmDeleteId === ad.id ? (
+                            <div className="flex items-center gap-1">
+                              <Button
+                                size="sm"
+                                variant="destructive"
+                                onClick={() => handleDeleteObject(ad.id, ad.name, 'Ad')}
+                                disabled={deletingObjectId === ad.id}
+                                className="h-8 text-[11px] font-bold rounded-lg px-2.5 gap-1"
+                              >
+                                {deletingObjectId === ad.id ? (
+                                  <Loader2 className="h-3 w-3 animate-spin" />
+                                ) : (
+                                  <Trash2 className="h-3 w-3" />
+                                )}
+                                Confirm?
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => setConfirmDeleteId(null)}
+                                className="h-8 px-2 text-[11px] text-slate-500"
+                              >
+                                <X className="h-3.5 w-3.5" />
+                              </Button>
+                            </div>
+                          ) : (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => setConfirmDeleteId(ad.id)}
+                              disabled={togglingObjectId === ad.id || deletingObjectId === ad.id}
+                              title="Delete Ad from Meta"
+                              className="h-8 px-2.5 text-xs font-bold rounded-lg border-rose-200 text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </Button>
+                          )}
                         </div>
                       </div>
                     );
@@ -1278,8 +1625,8 @@ export function MetaOneClickHub({
                         </p>
                       </div>
 
-                      <div className="flex items-center gap-3 shrink-0 justify-end">
-                        <div className="text-right">
+                      <div className="flex items-center gap-2 shrink-0 justify-end">
+                        <div className="text-right mr-1">
                           <span className="text-[10px] font-bold uppercase text-slate-400 block">
                             WhatsApp Chats
                           </span>
@@ -1291,7 +1638,7 @@ export function MetaOneClickHub({
                           size="sm"
                           variant={isActive ? 'outline' : 'default'}
                           onClick={() => handleToggleObject(c.id, c.name, c.status)}
-                          disabled={togglingObjectId === c.id}
+                          disabled={togglingObjectId === c.id || deletingObjectId === c.id}
                           className={`h-8 text-xs font-bold rounded-lg gap-1.5 ${
                             isActive
                               ? 'border-amber-300 text-amber-800 hover:bg-amber-50'
@@ -1307,6 +1654,43 @@ export function MetaOneClickHub({
                           )}
                           {isActive ? 'Pause Campaign' : 'Resume Campaign'}
                         </Button>
+                        {confirmDeleteId === c.id ? (
+                          <div className="flex items-center gap-1">
+                            <Button
+                              size="sm"
+                              variant="destructive"
+                              onClick={() => handleDeleteObject(c.id, c.name, 'Campaign')}
+                              disabled={deletingObjectId === c.id}
+                              className="h-8 text-[11px] font-bold rounded-lg px-2.5 gap-1"
+                            >
+                              {deletingObjectId === c.id ? (
+                                <Loader2 className="h-3 w-3 animate-spin" />
+                              ) : (
+                                <Trash2 className="h-3 w-3" />
+                              )}
+                              Confirm?
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => setConfirmDeleteId(null)}
+                              className="h-8 px-2 text-[11px] text-slate-500"
+                            >
+                              <X className="h-3.5 w-3.5" />
+                            </Button>
+                          </div>
+                        ) : (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => setConfirmDeleteId(c.id)}
+                            disabled={togglingObjectId === c.id || deletingObjectId === c.id}
+                            title="Delete Campaign from Meta"
+                            className="h-8 px-2.5 text-xs font-bold rounded-lg border-rose-200 text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </Button>
+                        )}
                       </div>
                     </div>
                   );
@@ -1332,6 +1716,34 @@ export function MetaOneClickHub({
           </CardHeader>
 
           <CardContent className="p-5 space-y-4 text-xs">
+            {/* Post Format Switcher: Photo Post vs Video Reel (9:16) */}
+            <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-slate-100 border border-slate-200">
+              <button
+                type="button"
+                onClick={() => setPostMode('photo')}
+                className={`flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-bold transition-all ${
+                  postMode === 'photo'
+                    ? 'bg-[#095388] text-white shadow-2xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <ImageIcon className="h-3.5 w-3.5" />
+                Photo / Carousel Post
+              </button>
+              <button
+                type="button"
+                onClick={() => setPostMode('reel')}
+                className={`flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-bold transition-all ${
+                  postMode === 'reel'
+                    ? 'bg-[#095388] text-white shadow-2xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <Film className="h-3.5 w-3.5" />
+                Video Reel (9:16)
+              </button>
+            </div>
+
             {/* Platform Toggles */}
             <div className="flex flex-wrap gap-3">
               <label className="flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 cursor-pointer font-bold text-slate-800">
@@ -1341,7 +1753,7 @@ export function MetaOneClickHub({
                   onChange={(e) => setPublishFacebook(e.target.checked)}
                   className="rounded border-slate-300"
                 />
-                Facebook (SilaPrecast &amp; Ecoslabs)
+                Facebook {postMode === 'reel' ? 'Reels' : '(SilaPrecast & Ecoslabs)'}
               </label>
               <label className="flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 cursor-pointer font-bold text-slate-800">
                 <input
@@ -1350,49 +1762,51 @@ export function MetaOneClickHub({
                   onChange={(e) => setPublishInstagram(e.target.checked)}
                   className="rounded border-slate-300"
                 />
-                Instagram (@silaprecast)
+                Instagram {postMode === 'reel' ? 'Reels (@silaprecast)' : '(@silaprecast)'}
               </label>
             </div>
 
-            {/* Auto Aspect Ratio Selector */}
-            <div className="rounded-xl border border-sky-200 bg-sky-50/60 p-3 space-y-2">
-              <span className="font-bold text-slate-800 text-[11px] flex items-center gap-1.5">
-                <Crop className="h-3.5 w-3.5 text-[#095388]" />
-                Auto-Build Photo Aspect Ratio (Prevents Instagram Rejections)
-              </span>
-              <div className="grid grid-cols-3 gap-1.5">
-                {[
-                  { id: '1:1' as const, label: '1:1 Square', sub: '1080×1080 · FB + IG' },
-                  { id: '4:5' as const, label: '4:5 Portrait', sub: '1080×1350 · Tall Feed' },
-                  { id: 'original' as const, label: 'Original', sub: 'Raw size (FB only)' },
-                ].map((opt) => (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => setAspectRatio(opt.id)}
-                    className={`p-2 rounded-lg border text-left transition-all ${
-                      aspectRatio === opt.id
-                        ? 'bg-[#095388] text-white border-[#095388]'
-                        : 'bg-white text-slate-700 border-slate-200 hover:border-slate-400'
-                    }`}
-                  >
-                    <span className="font-bold text-[11px] block">{opt.label}</span>
-                    <span
-                      className={`text-[9.5px] block ${
-                        aspectRatio === opt.id ? 'text-sky-100' : 'text-slate-500'
+            {/* Auto Aspect Ratio Selector (Photo Mode Only) */}
+            {postMode === 'photo' && (
+              <div className="rounded-xl border border-sky-200 bg-sky-50/60 p-3 space-y-2">
+                <span className="font-bold text-slate-800 text-[11px] flex items-center gap-1.5">
+                  <Crop className="h-3.5 w-3.5 text-[#095388]" />
+                  Auto-Build Photo Aspect Ratio (Prevents Instagram Rejections)
+                </span>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {[
+                    { id: '1:1' as const, label: '1:1 Square', sub: '1080×1080 · FB + IG' },
+                    { id: '4:5' as const, label: '4:5 Portrait', sub: '1080×1350 · Tall Feed' },
+                    { id: 'original' as const, label: 'Original', sub: 'Raw size (FB only)' },
+                  ].map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setAspectRatio(opt.id)}
+                      className={`p-2 rounded-lg border text-left transition-all ${
+                        aspectRatio === opt.id
+                          ? 'bg-[#095388] text-white border-[#095388]'
+                          : 'bg-white text-slate-700 border-slate-200 hover:border-slate-400'
                       }`}
                     >
-                      {opt.sub}
-                    </span>
-                  </button>
-                ))}
+                      <span className="font-bold text-[11px] block">{opt.label}</span>
+                      <span
+                        className={`text-[9.5px] block ${
+                          aspectRatio === opt.id ? 'text-sky-100' : 'text-slate-500'
+                        }`}
+                      >
+                        {opt.sub}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+                {publishInstagram && aspectRatio === 'original' && (
+                  <p className="text-[10.5px] text-amber-800 font-semibold">
+                    Instagram requires uniform 1:1 or 4:5 ratios — publishing will automatically use 1:1 Square so Instagram succeeds!
+                  </p>
+                )}
               </div>
-              {publishInstagram && aspectRatio === 'original' && (
-                <p className="text-[10.5px] text-amber-800 font-semibold">
-                  Instagram requires uniform 1:1 or 4:5 ratios — publishing will automatically use 1:1 Square so Instagram succeeds!
-                </p>
-              )}
-            </div>
+            )}
 
             {/* Quick Winning Templates */}
             <div className="space-y-1.5">
@@ -1430,7 +1844,91 @@ export function MetaOneClickHub({
               />
             </div>
 
-            {/* Site Photos Selector + Auto-Crop Upload */}
+            {/* Media Section: Either Video Reel Uploader OR Site Photos Selector */}
+            {postMode === 'reel' ? (
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="font-bold text-slate-700 flex items-center gap-1.5">
+                    <Film className="h-3.5 w-3.5 text-[#095388]" />
+                    Vertical Reel Video (MP4 / MOV · 9:16 · up to 100 MB)
+                  </label>
+                  <div>
+                    <input
+                      ref={reelInputRef}
+                      type="file"
+                      accept="video/mp4,video/quicktime,video/*"
+                      onChange={handleReelUpload}
+                      className="hidden"
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => reelInputRef.current?.click()}
+                      disabled={isUploadingReel}
+                      className="h-7 text-[11px] font-bold rounded-lg gap-1"
+                    >
+                      {isUploadingReel ? (
+                        <Loader2 className="h-3 w-3 animate-spin" />
+                      ) : (
+                        <Upload className="h-3 w-3" />
+                      )}
+                      {isUploadingReel
+                        ? 'Uploading Video...'
+                        : reelVideoUrl
+                        ? 'Replace Reel Video'
+                        : 'Upload Reel Video'}
+                    </Button>
+                  </div>
+                </div>
+
+                {reelVideoUrl ? (
+                  <div className="rounded-xl border border-emerald-200 bg-slate-950 p-3 flex flex-col items-center gap-2 relative">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setReelVideoUrl('');
+                        setReelFileName('');
+                      }}
+                      className="absolute top-2 right-2 bg-black/70 hover:bg-black text-white rounded-full p-1"
+                      title="Remove video"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                    <video
+                      src={reelVideoUrl}
+                      controls
+                      playsInline
+                      className="aspect-[9/16] max-h-64 rounded-lg bg-black shadow-md"
+                    />
+                    <span className="text-[11px] text-emerald-300 font-mono truncate max-w-full">
+                      ✓ {reelFileName || 'Reel video ready'}
+                    </span>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => reelInputRef.current?.click()}
+                    disabled={isUploadingReel}
+                    className="w-full rounded-xl border-2 border-dashed border-slate-300 hover:border-[#095388] bg-slate-50/70 hover:bg-sky-50/40 p-6 flex flex-col items-center justify-center gap-2 text-center transition-colors"
+                  >
+                    {isUploadingReel ? (
+                      <Loader2 className="h-7 w-7 text-[#095388] animate-spin" />
+                    ) : (
+                      <Film className="h-7 w-7 text-[#095388]" />
+                    )}
+                    <span className="font-bold text-slate-800 text-xs">
+                      {isUploadingReel
+                        ? 'Uploading your Reel to Firebase Storage...'
+                        : 'Click to upload a 9:16 site video (MP4 or MOV)'}
+                    </span>
+                    <span className="text-[10.5px] text-slate-500">
+                      Publishes directly to Facebook Page Reels &amp; Instagram Reels (@silaprecast)
+                    </span>
+                  </button>
+                )}
+              </div>
+            ) : (
             <div className="space-y-2">
               <div className="flex items-center justify-between gap-2">
                 <label className="font-bold text-slate-700 flex items-center gap-1.5">
@@ -1535,17 +2033,24 @@ export function MetaOneClickHub({
                 </div>
               )}
             </div>
+            )}
 
             {/* Publish CTA */}
             <Button
               type="button"
               onClick={handlePublishNow}
-              disabled={isPublishing || !isConnected}
+              disabled={isPublishing || isUploadingReel || !isConnected}
               className="w-full h-11 bg-[#095388] hover:bg-[#073F68] text-white font-bold text-sm rounded-xl gap-2 shadow-sm"
             >
               {isPublishing ? (
                 <>
-                  <Loader2 className="h-4 w-4 animate-spin" /> Publishing to Meta...
+                  <Loader2 className="h-4 w-4 animate-spin" />{' '}
+                  {postMode === 'reel' ? 'Publishing Reel to Meta...' : 'Publishing to Meta...'}
+                </>
+              ) : postMode === 'reel' ? (
+                <>
+                  <Film className="h-4 w-4" />
+                  Publish Reel Now (FB + IG Reels)
                 </>
               ) : (
                 <>
