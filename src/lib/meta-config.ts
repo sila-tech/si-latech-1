@@ -1,10 +1,25 @@
 /**
  * @fileoverview Shared non-secret configuration, Kenya delivery corridor presets,
- * site photo library, and caption templates for the 1-Click Meta Publisher & Ad Launcher.
+ * site photo library (with Instagram-safe 1:1 & 4:5 ratios), and caption templates
+ * for the 1-Click Meta Publisher & Ad Launcher.
  *
  * SECURITY: Never place Meta Access Tokens here or in Firestore.
  * META_ACCESS_TOKEN lives strictly in server environment / Google Secret Manager.
  */
+
+export type MetaAspectRatio = '1:1' | '4:5' | 'original';
+export type MetaDatePreset = 'today' | 'last_7d' | 'last_30d' | 'maximum';
+
+export interface CustomMetaLocation {
+  key: string;
+  name: string;
+  type: 'city' | 'region' | 'country' | 'subcity' | 'zip' | 'custom_pin';
+  countryName?: string;
+  region?: string;
+  radiusKm?: number;
+  latitude?: number;
+  longitude?: number;
+}
 
 export interface MetaSettingsConfig {
   pageId: string;
@@ -91,16 +106,78 @@ export const KENYA_DELIVERY_CORRIDORS: KenyaDeliveryCorridor[] = [
     longitude: 37.5822,
     radiusKm: 30,
   },
+  {
+    id: 'nairobi_west',
+    label: 'Nairobi, Karen, Kikuyu & Limuru (+22 km)',
+    shortLabel: 'Nairobi / Kikuyu / Karen',
+    latitude: -1.2864,
+    longitude: 36.7500,
+    radiusKm: 22,
+  },
+  {
+    id: 'kitengela_kajiado',
+    label: 'Kitengela, Ongata Rongai & Kajiado (+22 km)',
+    shortLabel: 'Kitengela / Rongai',
+    latitude: -1.4667,
+    longitude: 36.9500,
+    radiusKm: 22,
+  },
+  {
+    id: 'machakos_syokimau',
+    label: 'Syokimau, Athi River & Machakos (+25 km)',
+    shortLabel: 'Syokimau / Machakos',
+    latitude: -1.4500,
+    longitude: 37.1300,
+    radiusKm: 25,
+  },
+  {
+    id: 'muranga_kirinyaga',
+    label: "Murang'a, Kenol & Kerugoya (+28 km)",
+    shortLabel: "Murang'a / Kirinyaga",
+    latitude: -0.7167,
+    longitude: 37.1500,
+    radiusKm: 28,
+  },
+  {
+    id: 'nakuru_naivasha',
+    label: 'Nakuru & Naivasha (+35 km)',
+    shortLabel: 'Nakuru / Naivasha',
+    latitude: -0.3031,
+    longitude: 36.0800,
+    radiusKm: 35,
+  },
+  {
+    id: 'mombasa_coast',
+    label: 'Mombasa & Kilifi (+30 km)',
+    shortLabel: 'Mombasa / Kilifi',
+    latitude: -4.0435,
+    longitude: 39.6682,
+    radiusKm: 30,
+  },
+  {
+    id: 'kisumu_eldoret',
+    label: 'Eldoret & Uasin Gishu (+30 km)',
+    shortLabel: 'Eldoret',
+    latitude: 0.5143,
+    longitude: 35.2698,
+    radiusKm: 30,
+  },
 ];
 
 export interface BuiltInSitePhoto {
   id: string;
   label: string;
   tag: string;
-  /** Public HTTPS URL reachable by Meta Graph API servers */
+  /** Original full-size public URL */
   publicUrl: string;
-  /** Local relative path for fast Admin thumbnail preview */
+  /** Instagram-safe 1080x1080 (1:1) public URL */
+  url1x1: string;
+  /** Instagram-safe 1080x1350 (4:5) public URL */
+  url4x5: string;
+  /** Local relative preview paths */
   previewPath: string;
+  preview1x1: string;
+  preview4x5: string;
 }
 
 export const BUILT_IN_SITE_PHOTOS: BuiltInSitePhoto[] = [
@@ -109,35 +186,55 @@ export const BUILT_IN_SITE_PHOTOS: BuiltInSitePhoto[] = [
     label: 'T-Beam Site Deck',
     tag: 'T-Beam',
     publicUrl: 'https://silaprecast.co.ke/visuals/tbeam-site-1.jpg',
+    url1x1: 'https://silaprecast.co.ke/visuals/meta-1x1/tbeam-site-1.jpg',
+    url4x5: 'https://silaprecast.co.ke/visuals/meta-4x5/tbeam-site-1.jpg',
     previewPath: '/visuals/tbeam-site-1.jpg',
+    preview1x1: '/visuals/meta-1x1/tbeam-site-1.jpg',
+    preview4x5: '/visuals/meta-4x5/tbeam-site-1.jpg',
   },
   {
     id: 'flat-beam-site-1',
     label: 'Flat Beam Site Layout',
     tag: 'Flat Beam',
     publicUrl: 'https://silaprecast.co.ke/visuals/flat-beam-site-1.jpg',
+    url1x1: 'https://silaprecast.co.ke/visuals/meta-1x1/flat-beam-site-1.jpg',
+    url4x5: 'https://silaprecast.co.ke/visuals/meta-4x5/flat-beam-site-1.jpg',
     previewPath: '/visuals/flat-beam-site-1.jpg',
+    preview1x1: '/visuals/meta-1x1/flat-beam-site-1.jpg',
+    preview4x5: '/visuals/meta-4x5/flat-beam-site-1.jpg',
   },
   {
     id: 'tbeam-cross-section',
     label: 'T-Beam Cross-Section',
     tag: 'Spec',
     publicUrl: 'https://silaprecast.co.ke/visuals/tbeam-cross-section.jpg',
+    url1x1: 'https://silaprecast.co.ke/visuals/meta-1x1/tbeam-cross-section.jpg',
+    url4x5: 'https://silaprecast.co.ke/visuals/meta-4x5/tbeam-cross-section.jpg',
     previewPath: '/visuals/tbeam-cross-section.jpg',
+    preview1x1: '/visuals/meta-1x1/tbeam-cross-section.jpg',
+    preview4x5: '/visuals/meta-4x5/tbeam-cross-section.jpg',
   },
   {
     id: 'flat-beam-site-2',
     label: 'Flat Beam Hollow Blocks',
     tag: 'Flat Beam',
     publicUrl: 'https://silaprecast.co.ke/visuals/flat-beam-site-2.jpg',
+    url1x1: 'https://silaprecast.co.ke/visuals/meta-1x1/flat-beam-site-2.jpg',
+    url4x5: 'https://silaprecast.co.ke/visuals/meta-4x5/flat-beam-site-2.jpg',
     previewPath: '/visuals/flat-beam-site-2.jpg',
+    preview1x1: '/visuals/meta-1x1/flat-beam-site-2.jpg',
+    preview4x5: '/visuals/meta-4x5/flat-beam-site-2.jpg',
   },
   {
     id: 'tbeam-site-2',
     label: 'T-Beam Full Span View',
     tag: 'T-Beam',
     publicUrl: 'https://silaprecast.co.ke/visuals/tbeam-site-2.jpg',
+    url1x1: 'https://silaprecast.co.ke/visuals/meta-1x1/tbeam-site-2.jpg',
+    url4x5: 'https://silaprecast.co.ke/visuals/meta-4x5/tbeam-site-2.jpg',
     previewPath: '/visuals/tbeam-site-2.jpg',
+    preview1x1: '/visuals/meta-1x1/tbeam-site-2.jpg',
+    preview4x5: '/visuals/meta-4x5/tbeam-site-2.jpg',
   },
 ];
 

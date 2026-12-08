@@ -10,6 +10,8 @@ import {
   DEFAULT_META_CONFIG,
   KENYA_DELIVERY_CORRIDORS,
   normalizeAdAccountId,
+  type CustomMetaLocation,
+  type MetaDatePreset,
   type MetaSettingsConfig,
 } from './meta-config';
 
@@ -148,7 +150,9 @@ async function metaFetch(
   if (!res.ok || data?.error) {
     const errObj: GraphErrorShape = data?.error || {};
     const detail = errObj.error_user_msg || errObj.message || `Meta API HTTP ${res.status}`;
-    const codeTag = errObj.code ? ` (code ${errObj.code}${errObj.error_subcode ? `/${errObj.error_subcode}` : ''})` : '';
+    const codeTag = errObj.code
+      ? ` (code ${errObj.code}${errObj.error_subcode ? `/${errObj.error_subcode}` : ''})`
+      : '';
     const err = new Error(`${detail}${codeTag}`);
     (err as any).metaError = errObj;
     (err as any).status = res.status;
@@ -156,6 +160,20 @@ async function metaFetch(
   }
 
   return data;
+}
+
+function extractConversationsCount(actions: any): number {
+  if (!Array.isArray(actions)) return 0;
+  const preferred = actions.find(
+    (a) => a?.action_type === 'onsite_conversion.messaging_conversation_started_7d'
+  );
+  if (preferred) return Number(preferred.value || 0);
+  const fallback = actions.find(
+    (a) =>
+      a?.action_type === 'onsite_conversion.total_messaging_connection' ||
+      a?.action_type === 'onsite_conversion.messaging_first_reply'
+  );
+  return Number(fallback?.value || 0);
 }
 
 export async function resolvePageAccessToken(
@@ -173,6 +191,35 @@ export async function resolvePageAccessToken(
     pageName: pageData?.name || 'Facebook Page',
     igId: pageData?.instagram_business_account?.id,
   };
+}
+
+export async function searchMetaGeoLocations(
+  q: string,
+  token: string
+): Promise<CustomMetaLocation[]> {
+  const trimmed = q.trim();
+  if (trimmed.length < 2) return [];
+
+  const res = await metaFetch('/search', {
+    method: 'GET',
+    token,
+    params: {
+      type: 'adgeolocation',
+      q: trimmed,
+      location_types: JSON.stringify(['city', 'region', 'subcity', 'country']),
+      limit: '12',
+    },
+  });
+
+  const rows: any[] = Array.isArray(res?.data) ? res.data : [];
+  return rows.map((r) => ({
+    key: String(r.key || ''),
+    name: String(r.name || ''),
+    type: (r.type || 'city') as CustomMetaLocation['type'],
+    countryName: r.country_name ? String(r.country_name) : undefined,
+    region: r.region ? String(r.region) : undefined,
+    radiusKm: r.type === 'city' ? 20 : undefined,
+  }));
 }
 
 export async function publishToFacebookPage(args: {
@@ -205,7 +252,6 @@ export async function publishToFacebookPage(args: {
     });
     postId = photoRes.post_id || `${args.pageId}_${photoRes.id}`;
   } else {
-    // Upload each photo unpublished, then attach all to one multi-photo feed post
     const uploadedIds: string[] = [];
     for (const imgUrl of photos) {
       const up = await metaFetch(`/${args.pageId}/photos`, {
@@ -248,7 +294,7 @@ export async function publishToFacebookPage(args: {
 }
 
 async function waitForIgContainer(containerId: string, token: string): Promise<void> {
-  for (let i = 0; i < 8; i++) {
+  for (let i = 0; i < 10; i++) {
     const status = await metaFetch(`/${containerId}`, {
       method: 'GET',
       token,
@@ -288,7 +334,6 @@ export async function publishToInstagram(args: {
     containerId = res.id;
     await waitForIgContainer(containerId, args.token);
   } else {
-    // Carousel (2–10 items)
     const childIds: string[] = [];
     for (const imgUrl of photos) {
       const child = await metaFetch(`/${args.instagramAccountId}/media`, {
@@ -347,6 +392,17 @@ export interface MetaPostSummary {
   permalinkUrl?: string;
 }
 
+export interface MetaAccountInsights {
+  spend: number;
+  impressions: number;
+  reach: number;
+  clicks: number;
+  ctr: number;
+  cpc: number;
+  conversations: number;
+  costPerConversation: number | null;
+}
+
 export interface MetaCampaignSummary {
   id: string;
   name: string;
@@ -354,15 +410,48 @@ export interface MetaCampaignSummary {
   effectiveStatus: string;
   objective: string;
   dailyBudgetKes: number | null;
-  spend7d: number;
-  impressions7d: number;
-  clicks7d: number;
-  conversations7d: number;
+  spend: number;
+  impressions: number;
+  reach: number;
+  clicks: number;
+  ctr: number;
+  conversations: number;
+  costPerConversation: number | null;
   createdTime?: string;
 }
 
-export async function fetchMetaDashboardData(config: MetaSettingsConfig, token: string) {
+export interface MetaAdSummary {
+  id: string;
+  name: string;
+  status: string;
+  effectiveStatus: string;
+  campaignId: string;
+  campaignName: string;
+  campaignStatus: string;
+  adSetName: string;
+  dailyBudgetKes: number | null;
+  thumbnailUrl?: string;
+  spend: number;
+  impressions: number;
+  reach: number;
+  clicks: number;
+  ctr: number;
+  conversations: number;
+  costPerConversation: number | null;
+  createdTime?: string;
+}
+
+export async function fetchMetaDashboardData(
+  config: MetaSettingsConfig,
+  token: string,
+  datePreset: MetaDatePreset = 'last_7d'
+) {
   const actId = normalizeAdAccountId(config.adAccountId);
+  const safePreset: MetaDatePreset = ['today', 'last_7d', 'last_30d', 'maximum'].includes(
+    datePreset
+  )
+    ? datePreset
+    : 'last_7d';
 
   // 1. Page & IG identity
   let pageInfo: { id: string; name: string; igId?: string; pageToken: string } | null = null;
@@ -432,7 +521,7 @@ export async function fetchMetaDashboardData(config: MetaSettingsConfig, token: 
     adAccountError = err?.message || 'Unable to access Ad Account';
   }
 
-  // 4. Recent Page posts (ready to 1-click boost into WhatsApp Ads)
+  // 4. Recent Page posts
   let recentPosts: MetaPostSummary[] = [];
   if (pageInfo) {
     try {
@@ -441,7 +530,7 @@ export async function fetchMetaDashboardData(config: MetaSettingsConfig, token: 
         token: pageInfo.pageToken,
         params: {
           fields: 'id,message,created_time,full_picture,permalink_url',
-          limit: '10',
+          limit: '12',
         },
       });
       recentPosts = (postsRes?.data || []).map((p: any) => ({
@@ -456,27 +545,62 @@ export async function fetchMetaDashboardData(config: MetaSettingsConfig, token: 
     }
   }
 
-  // 5. Recent Campaigns + 7-day Insights
+  // 5. Account-level KPI summary + Campaigns + Individual Ads
+  let accountInsights: MetaAccountInsights = {
+    spend: 0,
+    impressions: 0,
+    reach: 0,
+    clicks: 0,
+    ctr: 0,
+    cpc: 0,
+    conversations: 0,
+    costPerConversation: null,
+  };
   let campaigns: MetaCampaignSummary[] = [];
+  let ads: MetaAdSummary[] = [];
+
   if (adAccount) {
+    try {
+      const accInsRes = await metaFetch(`/${actId}/insights`, {
+        method: 'GET',
+        token,
+        params: {
+          date_preset: safePreset,
+          fields: 'spend,impressions,reach,clicks,ctr,cpc,actions',
+        },
+      });
+      const row = accInsRes?.data?.[0];
+      if (row) {
+        const spend = Number(row.spend || 0);
+        const conversations = extractConversationsCount(row.actions);
+        accountInsights = {
+          spend,
+          impressions: Number(row.impressions || 0),
+          reach: Number(row.reach || 0),
+          clicks: Number(row.clicks || 0),
+          ctr: Number(row.ctr || 0),
+          cpc: Number(row.cpc || 0),
+          conversations,
+          costPerConversation: conversations > 0 ? spend / conversations : null,
+        };
+      }
+    } catch {
+      // ignore
+    }
+
     try {
       const campRes = await metaFetch(`/${actId}/campaigns`, {
         method: 'GET',
         token,
         params: {
-          fields:
-            'id,name,status,effective_status,objective,daily_budget,created_time,insights.date_preset(last_7d){spend,impressions,clicks,actions}',
-          limit: '15',
+          fields: `id,name,status,effective_status,objective,daily_budget,created_time,insights.date_preset(${safePreset}){spend,impressions,reach,clicks,ctr,actions}`,
+          limit: '20',
         },
       });
       campaigns = (campRes?.data || []).map((c: any) => {
         const insight = c?.insights?.data?.[0] || {};
-        const actions: any[] = Array.isArray(insight.actions) ? insight.actions : [];
-        const msgAction = actions.find(
-          (a) =>
-            a.action_type === 'onsite_conversion.messaging_conversation_started_7d' ||
-            a.action_type === 'onsite_conversion.total_messaging_connection'
-        );
+        const spend = Number(insight.spend || 0);
+        const conversations = extractConversationsCount(insight.actions);
         return {
           id: c.id,
           name: c.name || 'Untitled Campaign',
@@ -484,11 +608,52 @@ export async function fetchMetaDashboardData(config: MetaSettingsConfig, token: 
           effectiveStatus: c.effective_status || c.status || 'PAUSED',
           objective: c.objective || '',
           dailyBudgetKes: c.daily_budget ? Number(c.daily_budget) / 100 : null,
-          spend7d: Number(insight.spend || 0),
-          impressions7d: Number(insight.impressions || 0),
-          clicks7d: Number(insight.clicks || 0),
-          conversations7d: Number(msgAction?.value || 0),
+          spend,
+          impressions: Number(insight.impressions || 0),
+          reach: Number(insight.reach || 0),
+          clicks: Number(insight.clicks || 0),
+          ctr: Number(insight.ctr || 0),
+          conversations,
+          costPerConversation: conversations > 0 ? spend / conversations : null,
           createdTime: c.created_time,
+        };
+      });
+    } catch {
+      // ignore
+    }
+
+    try {
+      const adsRes = await metaFetch(`/${actId}/ads`, {
+        method: 'GET',
+        token,
+        params: {
+          fields: `id,name,status,effective_status,campaign_id,campaign{name,status},adset{name,daily_budget},creative{thumbnail_url},created_time,insights.date_preset(${safePreset}){spend,impressions,reach,clicks,ctr,actions}`,
+          limit: '25',
+        },
+      });
+      ads = (adsRes?.data || []).map((a: any) => {
+        const insight = a?.insights?.data?.[0] || {};
+        const spend = Number(insight.spend || 0);
+        const conversations = extractConversationsCount(insight.actions);
+        return {
+          id: a.id,
+          name: a.name || 'Untitled Ad',
+          status: a.status || 'PAUSED',
+          effectiveStatus: a.effective_status || a.status || 'PAUSED',
+          campaignId: a.campaign_id || '',
+          campaignName: a?.campaign?.name || 'Campaign',
+          campaignStatus: a?.campaign?.status || 'PAUSED',
+          adSetName: a?.adset?.name || '',
+          dailyBudgetKes: a?.adset?.daily_budget ? Number(a.adset.daily_budget) / 100 : null,
+          thumbnailUrl: a?.creative?.thumbnail_url,
+          spend,
+          impressions: Number(insight.impressions || 0),
+          reach: Number(insight.reach || 0),
+          clicks: Number(insight.clicks || 0),
+          ctr: Number(insight.ctr || 0),
+          conversations,
+          costPerConversation: conversations > 0 ? spend / conversations : null,
+          createdTime: a.created_time,
         };
       });
     } catch {
@@ -497,15 +662,16 @@ export async function fetchMetaDashboardData(config: MetaSettingsConfig, token: 
   }
 
   return {
+    datePreset: safePreset,
     page: pageInfo ? { id: pageInfo.id, name: pageInfo.name } : null,
     pageError,
-    instagram: igIdToCheck
-      ? { id: igIdToCheck, username: instagramUsername }
-      : null,
+    instagram: igIdToCheck ? { id: igIdToCheck, username: instagramUsername } : null,
     adAccount,
     adAccountError,
+    accountInsights,
     recentPosts,
     campaigns,
+    ads,
   };
 }
 
@@ -521,24 +687,71 @@ export async function launchClickToWhatsAppAd(args: {
   ageMin: number;
   ageMax: number;
   corridorIds: string[];
+  customLocations?: CustomMetaLocation[];
   launchStatus: 'PAUSED' | 'ACTIVE';
 }) {
   const actId = normalizeAdAccountId(args.config.adAccountId);
   const safeBudgetKes = Math.max(150, Math.round(Number(args.dailyBudgetKes) || 300));
-  const dailyBudgetMinor = safeBudgetKes * 100; // Meta KES minor unit (cents)
+  const dailyBudgetMinor = safeBudgetKes * 100;
   const targetStatus = args.launchStatus === 'ACTIVE' ? 'ACTIVE' : 'PAUSED';
 
   const selectedCorridors = KENYA_DELIVERY_CORRIDORS.filter((c) =>
     args.corridorIds.includes(c.id)
   );
-  const customLocations = (
-    selectedCorridors.length > 0 ? selectedCorridors : KENYA_DELIVERY_CORRIDORS.slice(0, 5)
-  ).map((c) => ({
+  const customPins = selectedCorridors.map((c) => ({
     latitude: c.latitude,
     longitude: c.longitude,
     radius: c.radiusKm,
     distance_unit: 'kilometer',
   }));
+
+  const geoLocations: Record<string, any> = {};
+  const extraLocs = Array.isArray(args.customLocations) ? args.customLocations : [];
+
+  const cities = extraLocs
+    .filter((l) => l.type === 'city' && l.key)
+    .map((l) => ({
+      key: l.key,
+      radius: Math.max(10, Math.min(80, Math.round(l.radiusKm || 20))),
+      distance_unit: 'kilometer',
+    }));
+  const regions = extraLocs
+    .filter((l) => l.type === 'region' && l.key)
+    .map((l) => ({ key: l.key }));
+  const countries = extraLocs
+    .filter((l) => l.type === 'country' && l.key)
+    .map((l) => l.key);
+  const subcities = extraLocs
+    .filter((l) => l.type === 'subcity' && l.key)
+    .map((l) => ({ key: l.key }));
+  const zips = extraLocs
+    .filter((l) => l.type === 'zip' && l.key)
+    .map((l) => ({ key: l.key }));
+  const userCustomPins = extraLocs
+    .filter((l) => l.type === 'custom_pin' && typeof l.latitude === 'number' && typeof l.longitude === 'number')
+    .map((l) => ({
+      latitude: l.latitude,
+      longitude: l.longitude,
+      radius: Math.max(5, Math.min(80, Math.round(l.radiusKm || 20))),
+      distance_unit: 'kilometer',
+    }));
+
+  const allPins = [...customPins, ...userCustomPins];
+  if (allPins.length > 0) geoLocations.custom_locations = allPins;
+  if (cities.length > 0) geoLocations.cities = cities;
+  if (regions.length > 0) geoLocations.regions = regions;
+  if (countries.length > 0) geoLocations.countries = countries;
+  if (subcities.length > 0) geoLocations.subcities = subcities;
+  if (zips.length > 0) geoLocations.zips = zips;
+
+  if (Object.keys(geoLocations).length === 0) {
+    geoLocations.custom_locations = KENYA_DELIVERY_CORRIDORS.slice(0, 5).map((c) => ({
+      latitude: c.latitude,
+      longitude: c.longitude,
+      radius: c.radiusKm,
+      distance_unit: 'kilometer',
+    }));
+  }
 
   // Step 1: Create Engagement Campaign
   const campaign = await metaFetch(`/${actId}/campaigns`, {
@@ -553,11 +766,9 @@ export async function launchClickToWhatsAppAd(args: {
   });
   const campaignId = campaign.id as string;
 
-  // Step 2: Create Click-to-WhatsApp Ad Set (Age 26–60, Kenya corridors, No Audience Network)
+  // Step 2: Create Click-to-WhatsApp Ad Set
   const targeting: any = {
-    geo_locations: {
-      custom_locations: customLocations,
-    },
+    geo_locations: geoLocations,
     age_min: Math.max(18, Math.min(65, Math.round(args.ageMin || 26))),
     age_max: Math.max(18, Math.min(65, Math.round(args.ageMax || 60))),
     publisher_platforms: ['facebook', 'instagram'],
@@ -605,7 +816,6 @@ export async function launchClickToWhatsAppAd(args: {
     });
     adSetId = adSet.id as string;
   } catch (err) {
-    // Pause created campaign so we never leave an orphan active campaign
     await metaFetch(`/${campaignId}`, {
       method: 'POST',
       token: args.token,
@@ -614,7 +824,7 @@ export async function launchClickToWhatsAppAd(args: {
     throw err;
   }
 
-  // Step 3: Create Ad Creative (existing Page post OR fallback WhatsApp CTA link creative)
+  // Step 3: Create Ad Creative
   let creativeId = '';
   let creativeMode: 'existing_post' | 'inline_whatsapp_creative' = 'existing_post';
 
@@ -632,7 +842,6 @@ export async function launchClickToWhatsAppAd(args: {
         });
         creativeId = cr.id as string;
       } catch {
-        // Fallback when Meta requires an explicit WHATSAPP_MESSAGE CTA spec on multi-photo organic posts
         if (!args.fallbackImageUrl) {
           throw new Error(
             'Meta requires a lead photo URL to attach the WhatsApp button to this post.'
@@ -642,7 +851,9 @@ export async function launchClickToWhatsAppAd(args: {
         const spec: any = {
           page_id: args.config.pageId,
           link_data: {
-            message: args.fallbackMessage || 'Save up to 40% on your slab! 🏗️ Message us on WhatsApp for an instant SilaPrecast & EcoSlabs quote.',
+            message:
+              args.fallbackMessage ||
+              'Save up to 40% on your slab! 🏗️ Message us on WhatsApp for an instant SilaPrecast & EcoSlabs quote.',
             link: `https://wa.me/${cleanPhone.replace(/\D/g, '')}`,
             picture: args.fallbackImageUrl,
             name: 'Save up to 40% on your slab! — SilaPrecast & EcoSlabs',
@@ -672,7 +883,8 @@ export async function launchClickToWhatsAppAd(args: {
         link_data: {
           message: args.fallbackMessage || 'Save up to 40% on your slab! 🏗️',
           link: `https://wa.me/${cleanPhone.replace(/\D/g, '')}`,
-          picture: args.fallbackImageUrl || 'https://silaprecast.co.ke/visuals/tbeam-site-1.jpg',
+          picture:
+            args.fallbackImageUrl || 'https://silaprecast.co.ke/visuals/meta-1x1/tbeam-site-1.jpg',
           name: 'Save up to 40% on your slab! — SilaPrecast & EcoSlabs',
           call_to_action: {
             type: 'WHATSAPP_MESSAGE',
@@ -726,15 +938,15 @@ export async function launchClickToWhatsAppAd(args: {
   }
 }
 
-export async function toggleCampaignStatus(
-  campaignId: string,
+export async function toggleMetaObjectStatus(
+  objectId: string,
   nextStatus: 'ACTIVE' | 'PAUSED',
   token: string
 ) {
-  await metaFetch(`/${campaignId}`, {
+  await metaFetch(`/${objectId}`, {
     method: 'POST',
     token,
     params: { status: nextStatus },
   });
-  return { campaignId, status: nextStatus };
+  return { objectId, status: nextStatus };
 }

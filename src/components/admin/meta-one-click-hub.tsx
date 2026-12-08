@@ -29,6 +29,13 @@ import {
   X,
   KeyRound,
   Sparkles,
+  Crop,
+  Search,
+  Plus,
+  BarChart3,
+  Eye,
+  MousePointerClick,
+  Wallet,
 } from 'lucide-react';
 import {
   DEFAULT_META_CONFIG,
@@ -36,6 +43,9 @@ import {
   KENYA_DELIVERY_CORRIDORS,
   BUILT_IN_SITE_PHOTOS,
   CAPTION_TEMPLATES,
+  type CustomMetaLocation,
+  type MetaAspectRatio,
+  type MetaDatePreset,
   type MetaSettingsConfig,
 } from '@/lib/meta-config';
 
@@ -47,6 +57,17 @@ interface MetaPostSummary {
   permalinkUrl?: string;
 }
 
+interface MetaAccountInsights {
+  spend: number;
+  impressions: number;
+  reach: number;
+  clicks: number;
+  ctr: number;
+  cpc: number;
+  conversations: number;
+  costPerConversation: number | null;
+}
+
 interface MetaCampaignSummary {
   id: string;
   name: string;
@@ -54,16 +75,41 @@ interface MetaCampaignSummary {
   effectiveStatus: string;
   objective: string;
   dailyBudgetKes: number | null;
-  spend7d: number;
-  impressions7d: number;
-  clicks7d: number;
-  conversations7d: number;
+  spend: number;
+  impressions: number;
+  reach: number;
+  clicks: number;
+  ctr: number;
+  conversations: number;
+  costPerConversation: number | null;
+  createdTime?: string;
+}
+
+interface MetaAdSummary {
+  id: string;
+  name: string;
+  status: string;
+  effectiveStatus: string;
+  campaignId: string;
+  campaignName: string;
+  campaignStatus: string;
+  adSetName: string;
+  dailyBudgetKes: number | null;
+  thumbnailUrl?: string;
+  spend: number;
+  impressions: number;
+  reach: number;
+  clicks: number;
+  ctr: number;
+  conversations: number;
+  costPerConversation: number | null;
   createdTime?: string;
 }
 
 interface MetaStatusPayload {
   ok: boolean;
   configured: boolean;
+  datePreset?: MetaDatePreset;
   config: MetaSettingsConfig;
   message?: string;
   page?: { id: string; name: string } | null;
@@ -77,20 +123,117 @@ interface MetaStatusPayload {
     statusLabel: string;
   } | null;
   adAccountError?: string | null;
+  accountInsights?: MetaAccountInsights;
   recentPosts?: MetaPostSummary[];
   campaigns?: MetaCampaignSummary[];
+  ads?: MetaAdSummary[];
 }
 
 interface SelectedPhoto {
   id: string;
   label: string;
   publicUrl: string;
+  url1x1: string;
+  url4x5: string;
   previewUrl: string;
+  preview1x1: string;
+  preview4x5: string;
+  isBuiltIn?: boolean;
 }
 
 function getAdminAuthHeader(): string {
   if (typeof window === 'undefined') return '';
   return sessionStorage.getItem('sila-admin-auth') || '';
+}
+
+/**
+ * Center-crops and scales any uploaded photo File into an exact Meta/Instagram-safe JPEG Blob.
+ */
+async function renderCroppedJpegBlob(
+  file: File,
+  targetW: number,
+  targetH: number
+): Promise<Blob> {
+  let source: ImageBitmap | HTMLImageElement;
+  let width = 0;
+  let height = 0;
+
+  if (typeof createImageBitmap === 'function') {
+    const bmp = await createImageBitmap(file);
+    source = bmp;
+    width = bmp.width;
+    height = bmp.height;
+  } else {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new window.Image();
+      const objUrl = URL.createObjectURL(file);
+      el.onload = () => {
+        URL.revokeObjectURL(objUrl);
+        resolve(el);
+      };
+      el.onerror = (err) => {
+        URL.revokeObjectURL(objUrl);
+        reject(err);
+      };
+      el.src = objUrl;
+    });
+    source = img;
+    width = img.naturalWidth;
+    height = img.naturalHeight;
+  }
+
+  const targetRatio = targetW / targetH;
+  const curRatio = width / height;
+
+  let sx = 0;
+  let sy = 0;
+  let sw = width;
+  let sh = height;
+
+  if (curRatio > targetRatio) {
+    sw = Math.round(height * targetRatio);
+    sx = Math.round((width - sw) / 2);
+  } else {
+    sh = Math.round(width / targetRatio);
+    sy = Math.round((height - sh) / 2);
+  }
+
+  const canvas = document.createElement('canvas');
+  canvas.width = targetW;
+  canvas.height = targetH;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('Canvas 2D context unavailable');
+
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, targetW, targetH);
+  ctx.drawImage(source as CanvasImageSource, sx, sy, sw, sh, 0, 0, targetW, targetH);
+
+  if ('close' in source && typeof source.close === 'function') {
+    source.close();
+  }
+
+  return new Promise<Blob>((resolve, reject) => {
+    canvas.toBlob(
+      (blob) => {
+        if (blob) resolve(blob);
+        else reject(new Error('Failed to encode cropped JPEG'));
+      },
+      'image/jpeg',
+      0.92
+    );
+  });
+}
+
+function getPhotoUrlForRatio(photo: SelectedPhoto, ratio: MetaAspectRatio): string {
+  if (ratio === '1:1') return photo.url1x1 || photo.publicUrl;
+  if (ratio === '4:5') return photo.url4x5 || photo.publicUrl;
+  return photo.publicUrl;
+}
+
+function getPhotoPreviewForRatio(photo: SelectedPhoto, ratio: MetaAspectRatio): string {
+  if (ratio === '1:1') return photo.preview1x1 || photo.previewUrl;
+  if (ratio === '4:5') return photo.preview4x5 || photo.previewUrl;
+  return photo.previewUrl;
 }
 
 export function MetaOneClickHub({ importedCaption }: { importedCaption?: string }) {
@@ -102,6 +245,8 @@ export function MetaOneClickHub({ importedCaption }: { importedCaption?: string 
   // Connection & remote status
   const [statusLoading, setStatusLoading] = useState(true);
   const [statusData, setStatusData] = useState<MetaStatusPayload | null>(null);
+  const [datePreset, setDatePreset] = useState<MetaDatePreset>('last_7d');
+  const [perfView, setPerfView] = useState<'ads' | 'campaigns'>('ads');
   const [showConfigDrawer, setShowConfigDrawer] = useState(false);
   const [savingConfig, setSavingConfig] = useState(false);
 
@@ -111,13 +256,19 @@ export function MetaOneClickHub({ importedCaption }: { importedCaption?: string 
   // Publisher State
   const [publishFacebook, setPublishFacebook] = useState(true);
   const [publishInstagram, setPublishInstagram] = useState(true);
+  const [aspectRatio, setAspectRatio] = useState<MetaAspectRatio>('1:1');
   const [caption, setCaption] = useState(CAPTION_TEMPLATES[0].caption);
   const [selectedPhotos, setSelectedPhotos] = useState<SelectedPhoto[]>(
     BUILT_IN_SITE_PHOTOS.map((p) => ({
       id: p.id,
       label: p.label,
       publicUrl: p.publicUrl,
+      url1x1: p.url1x1,
+      url4x5: p.url4x5,
       previewUrl: p.previewPath,
+      preview1x1: p.preview1x1,
+      preview4x5: p.preview4x5,
+      isBuiltIn: true,
     }))
   );
   const [isUploadingPhotos, setIsUploadingPhotos] = useState(false);
@@ -137,6 +288,12 @@ export function MetaOneClickHub({ importedCaption }: { importedCaption?: string 
   const [ageMin, setAgeMin] = useState<string>('26');
   const [ageMax, setAgeMax] = useState<string>('60');
   const [corridorIds, setCorridorIds] = useState<string[]>(DEFAULT_META_CONFIG.defaultCorridorIds);
+  const [showAllCorridors, setShowAllCorridors] = useState(false);
+  const [customLocations, setCustomLocations] = useState<CustomMetaLocation[]>([]);
+  const [locQuery, setLocQuery] = useState('');
+  const [locRadiusKm, setLocRadiusKm] = useState<string>('20');
+  const [locResults, setLocResults] = useState<CustomMetaLocation[]>([]);
+  const [locSearching, setLocSearching] = useState(false);
   const [launchStatus, setLaunchStatus] = useState<'PAUSED' | 'ACTIVE'>('PAUSED');
   const [isLaunchingAd, setIsLaunchingAd] = useState(false);
   const [lastAdLaunch, setLastAdLaunch] = useState<{
@@ -147,7 +304,7 @@ export function MetaOneClickHub({ importedCaption }: { importedCaption?: string 
     adsManagerUrl: string;
     creativeMode: string;
   } | null>(null);
-  const [togglingCampaignId, setTogglingCampaignId] = useState<string | null>(null);
+  const [togglingObjectId, setTogglingObjectId] = useState<string | null>(null);
 
   useEffect(() => {
     if (importedCaption && importedCaption.trim()) {
@@ -155,41 +312,44 @@ export function MetaOneClickHub({ importedCaption }: { importedCaption?: string 
     }
   }, [importedCaption]);
 
-  const loadMetaStatus = useCallback(async (overrideAdAcc?: string) => {
-    setStatusLoading(true);
-    try {
-      const qs = overrideAdAcc ? `?adAccountId=${encodeURIComponent(overrideAdAcc)}` : '';
-      const res = await fetch(`/api/meta/status${qs}`, {
-        headers: { 'x-admin-auth': getAdminAuthHeader() },
-      });
-      const json: MetaStatusPayload = await res.json();
-      setStatusData(json);
-      if (json.config) {
-        setMetaConfig(json.config);
-        setDailyBudgetKes(String(json.config.defaultDailyBudgetKes || 300));
-        setAgeMin(String(json.config.defaultAgeMin || 26));
-        setAgeMax(String(json.config.defaultAgeMax || 60));
-        if (json.config.defaultCorridorIds?.length) {
-          setCorridorIds(json.config.defaultCorridorIds);
+  const loadMetaStatus = useCallback(
+    async (opts?: { adAccountId?: string; preset?: MetaDatePreset }) => {
+      setStatusLoading(true);
+      try {
+        const params = new URLSearchParams();
+        if (opts?.adAccountId) params.set('adAccountId', opts.adAccountId);
+        params.set('datePreset', opts?.preset || datePreset);
+
+        const res = await fetch(`/api/meta/status?${params.toString()}`, {
+          headers: { 'x-admin-auth': getAdminAuthHeader() },
+        });
+        const json: MetaStatusPayload = await res.json();
+        setStatusData(json);
+        if (json.config) {
+          setMetaConfig(json.config);
+          setDailyBudgetKes((prev) => prev || String(json.config.defaultDailyBudgetKes || 300));
+          setAgeMin((prev) => prev || String(json.config.defaultAgeMin || 26));
+          setAgeMax((prev) => prev || String(json.config.defaultAgeMax || 60));
         }
+        if (json.recentPosts && json.recentPosts.length > 0) {
+          setSelectedPostId((prev) => prev || json.recentPosts![0].id);
+        }
+      } catch {
+        toast({
+          title: 'Status check failed',
+          description: 'Could not reach the Meta integration API.',
+          variant: 'destructive',
+        });
+      } finally {
+        setStatusLoading(false);
       }
-      if (json.recentPosts && json.recentPosts.length > 0) {
-        setSelectedPostId((prev) => prev || json.recentPosts![0].id);
-      }
-    } catch {
-      toast({
-        title: 'Status check failed',
-        description: 'Could not reach the Meta integration API.',
-        variant: 'destructive',
-      });
-    } finally {
-      setStatusLoading(false);
-    }
-  }, [toast]);
+    },
+    [datePreset, toast]
+  );
 
   useEffect(() => {
-    loadMetaStatus();
-  }, [loadMetaStatus]);
+    loadMetaStatus({ preset: datePreset });
+  }, [datePreset, loadMetaStatus]);
 
   const handleSaveMetaSettings = async () => {
     if (!firestore) return;
@@ -218,7 +378,7 @@ export function MetaOneClickHub({ importedCaption }: { importedCaption?: string 
         description: 'Page, Instagram & Ad Account settings updated.',
       });
       setShowConfigDrawer(false);
-      await loadMetaStatus(cleaned.adAccountId);
+      await loadMetaStatus({ adAccountId: cleaned.adAccountId });
     } catch (err: any) {
       toast({
         title: 'Save Failed',
@@ -232,9 +392,9 @@ export function MetaOneClickHub({ importedCaption }: { importedCaption?: string 
 
   const toggleBuiltInPhoto = (photo: (typeof BUILT_IN_SITE_PHOTOS)[number]) => {
     setSelectedPhotos((prev) => {
-      const exists = prev.some((p) => p.publicUrl === photo.publicUrl);
+      const exists = prev.some((p) => p.id === photo.id);
       if (exists) {
-        return prev.filter((p) => p.publicUrl !== photo.publicUrl);
+        return prev.filter((p) => p.id !== photo.id);
       }
       if (prev.length >= 10) {
         toast({ title: 'Maximum 10 photos per post' });
@@ -246,12 +406,22 @@ export function MetaOneClickHub({ importedCaption }: { importedCaption?: string 
           id: photo.id,
           label: photo.label,
           publicUrl: photo.publicUrl,
+          url1x1: photo.url1x1,
+          url4x5: photo.url4x5,
           previewUrl: photo.previewPath,
+          preview1x1: photo.preview1x1,
+          preview4x5: photo.preview4x5,
+          isBuiltIn: true,
         },
       ];
     });
   };
 
+  /**
+   * Automatically builds BOTH Instagram-safe 1:1 (1080x1080) and 4:5 (1080x1350)
+   * center-cropped JPEGs (plus original) for every uploaded photo so Instagram
+   * aspect ratio errors (code 36003/2207009) never happen!
+   */
   const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
     if (files.length === 0 || !firebaseApp) return;
@@ -259,27 +429,54 @@ export function MetaOneClickHub({ importedCaption }: { importedCaption?: string 
     try {
       const storage = getStorage(firebaseApp);
       const uploaded: SelectedPhoto[] = [];
+
       for (const file of files.slice(0, 10 - selectedPhotos.length)) {
-        const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
-        const storageRef = ref(storage, `portfolio/meta-posts/${Date.now()}_${safeName}`);
-        await uploadBytes(storageRef, file);
-        const url = await getDownloadURL(storageRef);
+        const stamp = Date.now();
+        const baseName = file.name.replace(/\.[^.]+$/, '').replace(/[^a-zA-Z0-9_-]/g, '_');
+
+        const [blob1x1, blob4x5] = await Promise.all([
+          renderCroppedJpegBlob(file, 1080, 1080),
+          renderCroppedJpegBlob(file, 1080, 1350),
+        ]);
+
+        const ref1x1 = ref(storage, `portfolio/meta-posts/${stamp}_${baseName}_1x1.jpg`);
+        const ref4x5 = ref(storage, `portfolio/meta-posts/${stamp}_${baseName}_4x5.jpg`);
+        const refOrig = ref(storage, `portfolio/meta-posts/${stamp}_${baseName}_orig.jpg`);
+
+        await Promise.all([
+          uploadBytes(ref1x1, blob1x1, { contentType: 'image/jpeg' }),
+          uploadBytes(ref4x5, blob4x5, { contentType: 'image/jpeg' }),
+          uploadBytes(refOrig, file, { contentType: file.type || 'image/jpeg' }),
+        ]);
+
+        const [url1x1, url4x5, urlOrig] = await Promise.all([
+          getDownloadURL(ref1x1),
+          getDownloadURL(ref4x5),
+          getDownloadURL(refOrig),
+        ]);
+
         uploaded.push({
-          id: `up-${Date.now()}-${safeName}`,
+          id: `up-${stamp}-${baseName}`,
           label: file.name,
-          publicUrl: url,
-          previewUrl: url,
+          publicUrl: urlOrig,
+          url1x1,
+          url4x5,
+          previewUrl: urlOrig,
+          preview1x1: url1x1,
+          preview4x5: url4x5,
+          isBuiltIn: false,
         });
       }
+
       setSelectedPhotos((prev) => [...prev, ...uploaded]);
       toast({
-        title: `${uploaded.length} photo(s) uploaded`,
-        description: 'Ready to publish directly to Facebook & Instagram.',
+        title: `${uploaded.length} photo(s) auto-formatted for FB & IG`,
+        description: 'Built exact 1:1 (1080×1080) & 4:5 (1080×1350) Instagram-safe versions.',
       });
     } catch (err: any) {
       toast({
         title: 'Upload failed',
-        description: err?.message || 'Could not upload photo to storage.',
+        description: err?.message || 'Could not auto-crop and upload photo.',
         variant: 'destructive',
       });
     } finally {
@@ -293,9 +490,16 @@ export function MetaOneClickHub({ importedCaption }: { importedCaption?: string 
       toast({ title: 'Add a caption or at least 1 photo first', variant: 'destructive' });
       return;
     }
+
+    // If Instagram is selected while ratio is 'original', automatically use 1:1 for safety
+    const effectiveRatio: MetaAspectRatio =
+      publishInstagram && aspectRatio === 'original' ? '1:1' : aspectRatio;
+
     setIsPublishing(true);
     setLastPublishResult(null);
     try {
+      const formattedUrls = selectedPhotos.map((p) => getPhotoUrlForRatio(p, effectiveRatio));
+
       const res = await fetch('/api/meta/publish', {
         method: 'POST',
         headers: {
@@ -304,7 +508,7 @@ export function MetaOneClickHub({ importedCaption }: { importedCaption?: string 
         },
         body: JSON.stringify({
           caption: caption.trim(),
-          imageUrls: selectedPhotos.map((p) => p.publicUrl),
+          imageUrls: formattedUrls,
           publishFacebook,
           publishInstagram,
           pageId: metaConfig.pageId,
@@ -329,7 +533,7 @@ export function MetaOneClickHub({ importedCaption }: { importedCaption?: string 
           description:
             [
               json.results?.facebook?.ok ? 'Facebook ✓' : null,
-              json.results?.instagram?.ok ? 'Instagram ✓' : null,
+              json.results?.instagram?.ok ? `Instagram (${effectiveRatio}) ✓` : null,
             ]
               .filter(Boolean)
               .join(' · ') || 'Post live!',
@@ -353,9 +557,58 @@ export function MetaOneClickHub({ importedCaption }: { importedCaption?: string 
     );
   };
 
+  const handleSearchLocations = async () => {
+    const q = locQuery.trim();
+    if (q.length < 2) {
+      toast({ title: 'Type at least 2 letters (e.g. Kikuyu, Nakuru, UK)' });
+      return;
+    }
+    setLocSearching(true);
+    try {
+      const res = await fetch(`/api/meta/locations?q=${encodeURIComponent(q)}`, {
+        headers: { 'x-admin-auth': getAdminAuthHeader() },
+      });
+      const json = await res.json();
+      if (!res.ok || !json.ok) {
+        toast({
+          title: 'Location search failed',
+          description: json.error || 'Could not search Meta locations.',
+          variant: 'destructive',
+        });
+        setLocResults([]);
+      } else {
+        setLocResults(json.locations || []);
+        if (!json.locations?.length) {
+          toast({ title: `No Meta locations found for "${q}"` });
+        }
+      }
+    } catch {
+      toast({ title: 'Search error', variant: 'destructive' });
+    } finally {
+      setLocSearching(false);
+    }
+  };
+
+  const addCustomLocation = (loc: CustomMetaLocation) => {
+    const withRadius: CustomMetaLocation = {
+      ...loc,
+      radiusKm: loc.type === 'city' ? Math.max(10, Number(locRadiusKm) || 20) : undefined,
+    };
+    setCustomLocations((prev) => {
+      if (prev.some((x) => x.key === withRadius.key && x.type === withRadius.type)) return prev;
+      return [...prev, withRadius];
+    });
+    setLocResults([]);
+    setLocQuery('');
+  };
+
+  const removeCustomLocation = (key: string, type: string) => {
+    setCustomLocations((prev) => prev.filter((x) => !(x.key === key && x.type === type)));
+  };
+
   const handleLaunchAd = async () => {
-    if (corridorIds.length === 0) {
-      toast({ title: 'Select at least 1 Kenya delivery corridor', variant: 'destructive' });
+    if (corridorIds.length === 0 && customLocations.length === 0) {
+      toast({ title: 'Select or add at least 1 target location', variant: 'destructive' });
       return;
     }
     setIsLaunchingAd(true);
@@ -374,13 +627,14 @@ export function MetaOneClickHub({ importedCaption }: { importedCaption?: string 
           fallbackMessage: chosenPost?.message || caption.trim(),
           fallbackImageUrl:
             chosenPost?.fullPicture ||
-            selectedPhotos[0]?.publicUrl ||
-            BUILT_IN_SITE_PHOTOS[0].publicUrl,
+            (selectedPhotos[0] ? getPhotoUrlForRatio(selectedPhotos[0], '1:1') : undefined) ||
+            BUILT_IN_SITE_PHOTOS[0].url1x1,
           dailyBudgetKes: Number(dailyBudgetKes) || 300,
           durationDays: durationDays === '0' ? undefined : Number(durationDays),
           ageMin: Number(ageMin) || 26,
           ageMax: Number(ageMax) || 60,
           corridorIds,
+          customLocations,
           launchStatus,
           pageId: metaConfig.pageId,
           instagramAccountId: metaConfig.instagramAccountId,
@@ -417,9 +671,9 @@ export function MetaOneClickHub({ importedCaption }: { importedCaption?: string 
     }
   };
 
-  const handleToggleCampaign = async (camp: MetaCampaignSummary) => {
-    const nextStatus = camp.status === 'ACTIVE' ? 'PAUSED' : 'ACTIVE';
-    setTogglingCampaignId(camp.id);
+  const handleToggleObject = async (objectId: string, name: string, currentStatus: string) => {
+    const nextStatus = currentStatus === 'ACTIVE' ? 'PAUSED' : 'ACTIVE';
+    setTogglingObjectId(objectId);
     try {
       const res = await fetch('/api/meta/ads', {
         method: 'PATCH',
@@ -427,28 +681,46 @@ export function MetaOneClickHub({ importedCaption }: { importedCaption?: string 
           'Content-Type': 'application/json',
           'x-admin-auth': getAdminAuthHeader(),
         },
-        body: JSON.stringify({ campaignId: camp.id, status: nextStatus }),
+        body: JSON.stringify({ objectId, status: nextStatus }),
       });
       const json = await res.json();
       if (!res.ok || !json.ok) {
         toast({
           title: 'Update failed',
-          description: json.error || 'Could not change campaign status.',
+          description: json.error || 'Could not update status on Meta.',
           variant: 'destructive',
         });
       } else {
         toast({
-          title: nextStatus === 'ACTIVE' ? 'Campaign Resumed' : 'Campaign Paused',
-          description: camp.name,
+          title: nextStatus === 'ACTIVE' ? 'Resumed Live on Meta' : 'Paused on Meta',
+          description: name,
         });
         await loadMetaStatus();
       }
     } finally {
-      setTogglingCampaignId(null);
+      setTogglingObjectId(null);
     }
   };
 
   const isConnected = Boolean(statusData?.configured);
+  const insights = statusData?.accountInsights;
+  const currency = statusData?.adAccount?.currency || 'KES';
+  const visibleCorridors = showAllCorridors
+    ? KENYA_DELIVERY_CORRIDORS
+    : KENYA_DELIVERY_CORRIDORS.slice(0, 6);
+  const totalTargetLocations = corridorIds.length + customLocations.length;
+
+  const activeAdsCount = (statusData?.ads || []).filter((a) => a.effectiveStatus === 'ACTIVE').length;
+  const activeCampaignsCount = (statusData?.campaigns || []).filter(
+    (c) => c.effectiveStatus === 'ACTIVE'
+  ).length;
+
+  const datePresetLabel: Record<MetaDatePreset, string> = {
+    today: 'Today',
+    last_7d: 'Last 7 Days',
+    last_30d: 'Last 30 Days',
+    maximum: 'All Time',
+  };
 
   return (
     <div className="space-y-6">
@@ -459,11 +731,11 @@ export function MetaOneClickHub({ importedCaption }: { importedCaption?: string 
             <div className="flex flex-wrap items-center gap-2">
               <h3 className="text-base font-black text-slate-900 flex items-center gap-2">
                 <Rocket className="h-4 w-4 text-[#095388]" />
-                Meta 1-Click Direct Publisher &amp; WhatsApp Ad Launcher
+                Meta 1-Click Publisher, Ad Launcher &amp; Performance Center
               </h3>
               {statusLoading ? (
                 <Badge className="bg-slate-100 text-slate-600 border-0 text-[10px]">
-                  <Loader2 className="h-3 w-3 animate-spin mr-1" /> Checking Meta API...
+                  <Loader2 className="h-3 w-3 animate-spin mr-1" /> Syncing Meta...
                 </Badge>
               ) : isConnected ? (
                 <Badge className="bg-emerald-100 text-emerald-800 border border-emerald-200 text-[10px] font-bold">
@@ -471,12 +743,12 @@ export function MetaOneClickHub({ importedCaption }: { importedCaption?: string 
                 </Badge>
               ) : (
                 <Badge className="bg-amber-100 text-amber-900 border border-amber-300 text-[10px] font-bold">
-                  <KeyRound className="h-3 w-3 mr-1" /> Token Needed (One-Time 5-Min Setup)
+                  <KeyRound className="h-3 w-3 mr-1" /> Token Needed
                 </Badge>
               )}
             </div>
             <p className="text-xs text-slate-500">
-              Publish directly to <strong>SilaPrecast &amp; Ecoslabs</strong> + <strong>@silaprecast</strong> and launch locked Kenya Click-to-WhatsApp ads right from your dashboard.
+              Auto-formats photos to Instagram ratios, posts in 1 click, targets custom towns, and lets you monitor &amp; pause ads right here.
             </p>
           </div>
 
@@ -503,7 +775,6 @@ export function MetaOneClickHub({ importedCaption }: { importedCaption?: string 
           </div>
         </div>
 
-        {/* Live Connected Account Pills OR One-Time Setup Guide */}
         <CardContent className="p-4 sm:p-5 space-y-4">
           {isConnected ? (
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
@@ -518,7 +789,7 @@ export function MetaOneClickHub({ importedCaption }: { importedCaption?: string 
                   </p>
                 ) : (
                   <p className="text-rose-600 font-semibold mt-0.5 text-[11px]">
-                    {statusData?.pageError || 'Page not linked to token'}
+                    {statusData?.pageError || 'Page not linked'}
                   </p>
                 )}
                 <span className="text-[10px] font-mono text-slate-400">ID: {metaConfig.pageId}</span>
@@ -533,7 +804,7 @@ export function MetaOneClickHub({ importedCaption }: { importedCaption?: string 
                   @{statusData?.instagram?.username || 'silaprecast'}
                 </p>
                 <span className="text-[10px] font-mono text-slate-400">
-                  ID: {metaConfig.instagramAccountId}
+                  Auto-Crop: 1:1 / 4:5 Active
                 </span>
               </div>
 
@@ -549,7 +820,7 @@ export function MetaOneClickHub({ importedCaption }: { importedCaption?: string 
                       ) : (
                         <AlertTriangle className="h-3.5 w-3.5 text-amber-500 shrink-0" />
                       )}
-                      {statusData.adAccount.name} ({statusData.adAccount.currency})
+                      {statusData.adAccount.name} ({currency})
                     </p>
                     <span
                       className={`text-[10px] font-bold ${
@@ -558,58 +829,26 @@ export function MetaOneClickHub({ importedCaption }: { importedCaption?: string 
                           : 'text-amber-700'
                       }`}
                     >
-                      {statusData.adAccount.statusLabel}
+                      {statusData.adAccount.statusLabel} · {activeAdsCount} active ad
+                      {activeAdsCount === 1 ? '' : 's'}
                     </span>
                   </>
                 ) : (
                   <p className="text-rose-600 font-semibold mt-0.5 text-[11px]">
-                    {statusData?.adAccountError || 'Ad account not linked to token'}
+                    {statusData?.adAccountError || 'Ad account not linked'}
                   </p>
                 )}
               </div>
             </div>
           ) : (
-            <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-4 space-y-2.5 text-xs text-amber-950">
-              <div className="flex items-start gap-2.5">
-                <KeyRound className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
-                <div className="space-y-1.5">
-                  <p className="font-bold text-sm">
-                    1-Click Controls Ready — Add Your Free Permanent Meta Token to Activate
-                  </p>
-                  <p className="text-amber-900/90 leading-relaxed">
-                    Your Page (<code className="font-mono">{metaConfig.pageId}</code>), Instagram (
-                    <code className="font-mono">@silaprecast</code>), and Ad Account (
-                    <code className="font-mono">act_{metaConfig.adAccountId}</code>) are already pre-wired. To activate 1-click posting &amp; ads with <strong>zero Meta App Review</strong>:
-                  </p>
-                  <ol className="list-decimal pl-4 space-y-1 text-[11.5px] text-amber-950/90">
-                    <li>
-                      Open{' '}
-                      <a
-                        href="https://business.facebook.com/settings/system-users"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="font-bold underline text-[#095388]"
-                      >
-                        Meta Business Settings → System Users
-                      </a>{' '}
-                      and click <strong>Add</strong> (Admin role, e.g. <em>SilaPrecast Website Bot</em>).
-                    </li>
-                    <li>
-                      Click <strong>Assign Assets</strong> → assign your Page (<strong>SilaPrecast &amp; Ecoslabs</strong>, Full Control), Instagram (<strong>@silaprecast</strong>), and Ad Account (<strong>Manage Campaigns</strong>).
-                    </li>
-                    <li>
-                      Click <strong>Generate New Token</strong> (select your Meta App, set Expiry = <strong>Never</strong>, tick: <code className="font-mono">pages_manage_posts</code>, <code className="font-mono">pages_read_engagement</code>, <code className="font-mono">instagram_basic</code>, <code className="font-mono">instagram_content_publish</code>, <code className="font-mono">ads_management</code>, <code className="font-mono">ads_read</code>).
-                    </li>
-                    <li>
-                      Set that token as server secret <code className="font-mono font-bold">META_ACCESS_TOKEN</code> (via Google Secret Manager / <code className="font-mono">.env.local</code>) and click <strong>Refresh</strong> above — both 1-click buttons activate immediately!
-                    </li>
-                  </ol>
-                </div>
-              </div>
+            <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-4 text-xs text-amber-950">
+              <p className="font-bold">
+                Add <code className="font-mono">META_ACCESS_TOKEN</code> on the server to activate live Meta posting &amp; ads.
+              </p>
             </div>
           )}
 
-          {/* Collapsible Non-Secret Account IDs Drawer */}
+          {/* Collapsible Account IDs Drawer */}
           {showConfigDrawer && (
             <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3 text-xs">
               <div className="flex items-center justify-between">
@@ -696,9 +935,314 @@ export function MetaOneClickHub({ importedCaption }: { importedCaption?: string 
         </CardContent>
       </Card>
 
+      {/* LIVE AD PERFORMANCE & PAUSE/RESUME DASHBOARD (Prominent Right Below Status!) */}
+      {isConnected && (
+        <Card className="bg-white border border-slate-200/80 rounded-2xl shadow-xs overflow-hidden">
+          <CardHeader className="p-4 sm:p-5 border-b border-slate-100 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div>
+              <CardTitle className="text-base font-black text-slate-900 flex items-center gap-2">
+                <BarChart3 className="h-4 w-4 text-[#095388]" />
+                Live Ad Performance &amp; Pause / Resume Controls ({datePresetLabel[datePreset]})
+              </CardTitle>
+              <CardDescription className="text-xs text-slate-500">
+                Real-time Meta spend, reach, clicks, and WhatsApp conversations — pause or resume any ad or campaign in 1 click.
+              </CardDescription>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {/* Date Range Selector */}
+              <div className="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200">
+                {(['today', 'last_7d', 'last_30d', 'maximum'] as MetaDatePreset[]).map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    onClick={() => setDatePreset(preset)}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all ${
+                      datePreset === preset
+                        ? 'bg-[#095388] text-white shadow-2xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    {datePresetLabel[preset]}
+                  </button>
+                ))}
+              </div>
+
+              <a
+                href={`https://adsmanager.facebook.com/adsmanager/manage/campaigns?act=${metaConfig.adAccountId}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-xs font-bold text-[#095388] hover:underline flex items-center gap-1 px-2"
+              >
+                Ads Manager <ExternalLink className="h-3.5 w-3.5" />
+              </a>
+            </div>
+          </CardHeader>
+
+          {/* Top KPI Summary Cards */}
+          <div className="p-4 sm:p-5 bg-slate-50/70 border-b border-slate-100 grid grid-cols-2 md:grid-cols-5 gap-3">
+            <div className="bg-white rounded-xl border border-slate-200 p-3">
+              <span className="text-[10px] font-bold uppercase text-slate-400 flex items-center gap-1">
+                <Wallet className="h-3 w-3 text-[#095388]" /> Total Spend
+              </span>
+              <p className="font-mono text-lg font-black text-slate-950 mt-1">
+                {currency} {(insights?.spend || 0).toLocaleString('en-KE', { maximumFractionDigits: 0 })}
+              </p>
+              <span className="text-[10px] text-slate-500">
+                {activeCampaignsCount} active campaign{activeCampaignsCount === 1 ? '' : 's'}
+              </span>
+            </div>
+
+            <div className="bg-emerald-50/80 rounded-xl border border-emerald-200 p-3">
+              <span className="text-[10px] font-bold uppercase text-emerald-700 flex items-center gap-1">
+                <MessageCircle className="h-3 w-3 text-emerald-600" /> WhatsApp Chats
+              </span>
+              <p className="font-mono text-lg font-black text-emerald-900 mt-1">
+                {(insights?.conversations || 0).toLocaleString()}
+              </p>
+              <span className="text-[10px] font-semibold text-emerald-700">
+                {insights?.costPerConversation != null
+                  ? `${currency} ${Math.round(insights.costPerConversation)} / chat`
+                  : 'Waiting for chats'}
+              </span>
+            </div>
+
+            <div className="bg-white rounded-xl border border-slate-200 p-3">
+              <span className="text-[10px] font-bold uppercase text-slate-400 flex items-center gap-1">
+                <Eye className="h-3 w-3 text-sky-600" /> Reach / Impr.
+              </span>
+              <p className="font-mono text-lg font-black text-slate-950 mt-1">
+                {(insights?.reach || 0).toLocaleString()}
+              </p>
+              <span className="text-[10px] text-slate-500">
+                {(insights?.impressions || 0).toLocaleString()} impressions
+              </span>
+            </div>
+
+            <div className="bg-white rounded-xl border border-slate-200 p-3">
+              <span className="text-[10px] font-bold uppercase text-slate-400 flex items-center gap-1">
+                <MousePointerClick className="h-3 w-3 text-amber-500" /> Clicks &amp; CTR
+              </span>
+              <p className="font-mono text-lg font-black text-slate-950 mt-1">
+                {(insights?.clicks || 0).toLocaleString()}
+              </p>
+              <span className="text-[10px] text-slate-500">
+                {(insights?.ctr || 0).toFixed(2)}% CTR
+                {insights?.cpc ? ` · ${currency} ${insights.cpc.toFixed(1)}/click` : ''}
+              </span>
+            </div>
+
+            <div className="bg-slate-900 text-white rounded-xl p-3 col-span-2 md:col-span-1">
+              <span className="text-[10px] font-bold uppercase text-slate-400 block">
+                Running Right Now
+              </span>
+              <p className="font-mono text-lg font-black text-emerald-400 mt-1">
+                {activeAdsCount} Active Ad{activeAdsCount === 1 ? '' : 's'}
+              </p>
+              <span className="text-[10px] text-slate-300">
+                {(statusData?.ads || []).length} total ads · {(statusData?.campaigns || []).length} campaigns
+              </span>
+            </div>
+          </div>
+
+          {/* Toggle Between Individual Ads & Campaigns */}
+          <div className="px-4 sm:px-5 pt-3 pb-2 border-b border-slate-100 flex items-center justify-between gap-2">
+            <div className="inline-flex rounded-lg bg-slate-100 p-0.5 border border-slate-200">
+              <button
+                type="button"
+                onClick={() => setPerfView('ads')}
+                className={`px-3 py-1 rounded-md text-xs font-bold transition-all ${
+                  perfView === 'ads'
+                    ? 'bg-white text-slate-900 shadow-2xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                Individual Ads ({(statusData?.ads || []).length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setPerfView('campaigns')}
+                className={`px-3 py-1 rounded-md text-xs font-bold transition-all ${
+                  perfView === 'campaigns'
+                    ? 'bg-white text-slate-900 shadow-2xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                Campaigns ({(statusData?.campaigns || []).length})
+              </button>
+            </div>
+            <span className="text-[11px] text-slate-500 hidden sm:inline">
+              Click <strong>Pause</strong> on any active ad or campaign to stop spend immediately.
+            </span>
+          </div>
+
+          <CardContent className="p-0 max-h-[420px] overflow-y-auto">
+            {perfView === 'ads' ? (
+              (statusData?.ads || []).length === 0 ? (
+                <p className="p-5 text-xs text-slate-500 italic">
+                  No individual ads found yet on act_{metaConfig.adAccountId}. Launch one below!
+                </p>
+              ) : (
+                <div className="divide-y divide-slate-100">
+                  {(statusData?.ads || []).map((ad) => {
+                    const isActive = ad.status === 'ACTIVE';
+                    return (
+                      <div
+                        key={ad.id}
+                        className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs hover:bg-slate-50/70"
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          {ad.thumbnailUrl ? (
+                            <img
+                              src={ad.thumbnailUrl}
+                              alt={ad.name}
+                              className="w-12 h-12 rounded-lg object-cover border border-slate-200 shrink-0"
+                            />
+                          ) : (
+                            <div className="w-12 h-12 rounded-lg bg-slate-100 border border-slate-200 flex items-center justify-center shrink-0">
+                              <ImageIcon className="h-5 w-5 text-slate-400" />
+                            </div>
+                          )}
+                          <div className="min-w-0 space-y-0.5">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="font-bold text-slate-900 truncate">{ad.name}</span>
+                              <Badge
+                                className={`text-[10px] font-bold border-0 ${
+                                  ad.effectiveStatus === 'ACTIVE'
+                                    ? 'bg-emerald-100 text-emerald-800'
+                                    : ad.effectiveStatus.includes('ISSUE') ||
+                                      ad.effectiveStatus.includes('DISAPPROVED')
+                                    ? 'bg-rose-100 text-rose-800'
+                                    : 'bg-slate-100 text-slate-600'
+                                }`}
+                              >
+                                {ad.effectiveStatus}
+                              </Badge>
+                            </div>
+                            <p className="text-[10.5px] text-slate-500 truncate">
+                              Campaign: <strong>{ad.campaignName}</strong>
+                              {ad.dailyBudgetKes ? ` · ${currency} ${ad.dailyBudgetKes}/day` : ''}
+                            </p>
+                            <p className="text-[11px] text-slate-600 font-mono">
+                              Spend: {currency} {ad.spend.toLocaleString('en-KE', { maximumFractionDigits: 0 })} · Reach: {ad.reach.toLocaleString()} · Clicks: {ad.clicks.toLocaleString()} ({ad.ctr.toFixed(1)}%)
+                              {ad.costPerConversation != null
+                                ? ` · ${currency} ${Math.round(ad.costPerConversation)}/chat`
+                                : ''}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-3 shrink-0 justify-end">
+                          <div className="text-right">
+                            <span className="text-[10px] font-bold uppercase text-slate-400 block">
+                              WhatsApp Chats
+                            </span>
+                            <span className="font-mono font-black text-sm text-emerald-700">
+                              {ad.conversations}
+                            </span>
+                          </div>
+                          <Button
+                            size="sm"
+                            variant={isActive ? 'outline' : 'default'}
+                            onClick={() => handleToggleObject(ad.id, ad.name, ad.status)}
+                            disabled={togglingObjectId === ad.id}
+                            className={`h-8 text-xs font-bold rounded-lg gap-1.5 ${
+                              isActive
+                                ? 'border-amber-300 text-amber-800 hover:bg-amber-50'
+                                : 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                            }`}
+                          >
+                            {togglingObjectId === ad.id ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            ) : isActive ? (
+                              <Pause className="h-3.5 w-3.5" />
+                            ) : (
+                              <Play className="h-3.5 w-3.5" />
+                            )}
+                            {isActive ? 'Pause Ad' : 'Resume Ad'}
+                          </Button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )
+            ) : (statusData?.campaigns || []).length === 0 ? (
+              <p className="p-5 text-xs text-slate-500 italic">
+                No campaigns found on act_{metaConfig.adAccountId}.
+              </p>
+            ) : (
+              <div className="divide-y divide-slate-100">
+                {(statusData?.campaigns || []).map((c) => {
+                  const isActive = c.status === 'ACTIVE';
+                  return (
+                    <div
+                      key={c.id}
+                      className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs hover:bg-slate-50/70"
+                    >
+                      <div className="space-y-0.5 min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-bold text-slate-900 truncate">{c.name}</span>
+                          <Badge
+                            className={`text-[10px] font-bold border-0 ${
+                              c.effectiveStatus === 'ACTIVE'
+                                ? 'bg-emerald-100 text-emerald-800'
+                                : 'bg-slate-100 text-slate-600'
+                            }`}
+                          >
+                            {c.effectiveStatus}
+                          </Badge>
+                        </div>
+                        <p className="text-[11px] text-slate-600 font-mono">
+                          Spend: {currency} {c.spend.toLocaleString('en-KE', { maximumFractionDigits: 0 })} · Reach: {c.reach.toLocaleString()} · Impr: {c.impressions.toLocaleString()} · Clicks: {c.clicks.toLocaleString()} ({c.ctr.toFixed(1)}%)
+                          {c.costPerConversation != null
+                            ? ` · ${currency} ${Math.round(c.costPerConversation)}/chat`
+                            : ''}
+                        </p>
+                      </div>
+
+                      <div className="flex items-center gap-3 shrink-0 justify-end">
+                        <div className="text-right">
+                          <span className="text-[10px] font-bold uppercase text-slate-400 block">
+                            WhatsApp Chats
+                          </span>
+                          <span className="font-mono font-black text-sm text-emerald-700">
+                            {c.conversations}
+                          </span>
+                        </div>
+                        <Button
+                          size="sm"
+                          variant={isActive ? 'outline' : 'default'}
+                          onClick={() => handleToggleObject(c.id, c.name, c.status)}
+                          disabled={togglingObjectId === c.id}
+                          className={`h-8 text-xs font-bold rounded-lg gap-1.5 ${
+                            isActive
+                              ? 'border-amber-300 text-amber-800 hover:bg-amber-50'
+                              : 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                          }`}
+                        >
+                          {togglingObjectId === c.id ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : isActive ? (
+                            <Pause className="h-3.5 w-3.5" />
+                          ) : (
+                            <Play className="h-3.5 w-3.5" />
+                          )}
+                          {isActive ? 'Pause Campaign' : 'Resume Campaign'}
+                        </Button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
+
       {/* Main Two-Column Action Grid: Left = 1-Click Post Publisher, Right = 1-Click WhatsApp Ad Launcher */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
-        {/* LEFT COLUMN: 1-CLICK POST PUBLISHER */}
+        {/* LEFT COLUMN: 1-CLICK POST PUBLISHER WITH AUTO ASPECT RATIO BUILDER */}
         <Card className="xl:col-span-6 bg-white border border-slate-200/80 rounded-2xl shadow-xs">
           <CardHeader className="p-5 border-b border-slate-100">
             <CardTitle className="text-base font-black text-slate-900 flex items-center gap-2">
@@ -706,7 +1250,7 @@ export function MetaOneClickHub({ importedCaption }: { importedCaption?: string 
               1. One-Click Post to Facebook &amp; Instagram
             </CardTitle>
             <CardDescription className="text-xs text-slate-500">
-              Select real site photos (or upload new ones), tweak your caption, and publish to both channels in one click.
+              Automatically builds photos to exact Instagram &amp; Facebook ratios (`1:1` or `4:5`) so multi-photo carousels publish cleanly every time.
             </CardDescription>
           </CardHeader>
 
@@ -731,6 +1275,46 @@ export function MetaOneClickHub({ importedCaption }: { importedCaption?: string 
                 />
                 Instagram (@silaprecast)
               </label>
+            </div>
+
+            {/* Auto Aspect Ratio Selector */}
+            <div className="rounded-xl border border-sky-200 bg-sky-50/60 p-3 space-y-2">
+              <span className="font-bold text-slate-800 text-[11px] flex items-center gap-1.5">
+                <Crop className="h-3.5 w-3.5 text-[#095388]" />
+                Auto-Build Photo Aspect Ratio (Prevents Instagram Rejections)
+              </span>
+              <div className="grid grid-cols-3 gap-1.5">
+                {[
+                  { id: '1:1' as const, label: '1:1 Square', sub: '1080×1080 · FB + IG' },
+                  { id: '4:5' as const, label: '4:5 Portrait', sub: '1080×1350 · Tall Feed' },
+                  { id: 'original' as const, label: 'Original', sub: 'Raw size (FB only)' },
+                ].map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setAspectRatio(opt.id)}
+                    className={`p-2 rounded-lg border text-left transition-all ${
+                      aspectRatio === opt.id
+                        ? 'bg-[#095388] text-white border-[#095388]'
+                        : 'bg-white text-slate-700 border-slate-200 hover:border-slate-400'
+                    }`}
+                  >
+                    <span className="font-bold text-[11px] block">{opt.label}</span>
+                    <span
+                      className={`text-[9.5px] block ${
+                        aspectRatio === opt.id ? 'text-sky-100' : 'text-slate-500'
+                      }`}
+                    >
+                      {opt.sub}
+                    </span>
+                  </button>
+                ))}
+              </div>
+              {publishInstagram && aspectRatio === 'original' && (
+                <p className="text-[10.5px] text-amber-800 font-semibold">
+                  Instagram requires uniform 1:1 or 4:5 ratios — publishing will automatically use 1:1 Square so Instagram succeeds!
+                </p>
+              )}
             </div>
 
             {/* Quick Winning Templates */}
@@ -769,12 +1353,13 @@ export function MetaOneClickHub({ importedCaption }: { importedCaption?: string 
               />
             </div>
 
-            {/* Site Photos Selector + Upload */}
+            {/* Site Photos Selector + Auto-Crop Upload */}
             <div className="space-y-2">
               <div className="flex items-center justify-between gap-2">
                 <label className="font-bold text-slate-700 flex items-center gap-1.5">
                   <ImageIcon className="h-3.5 w-3.5 text-[#095388]" />
-                  Photos ({selectedPhotos.length} selected)
+                  Photos ({selectedPhotos.length} selected ·{' '}
+                  {aspectRatio === 'original' ? 'Original' : `${aspectRatio} auto-framed`})
                 </label>
                 <div>
                   <input
@@ -798,7 +1383,7 @@ export function MetaOneClickHub({ importedCaption }: { importedCaption?: string 
                     ) : (
                       <Upload className="h-3 w-3" />
                     )}
-                    Upload New Photos
+                    {isUploadingPhotos ? 'Formatting & Uploading...' : 'Upload & Auto-Crop'}
                   </Button>
                 </div>
               </div>
@@ -806,25 +1391,29 @@ export function MetaOneClickHub({ importedCaption }: { importedCaption?: string 
               {/* Built-in Verified Site Photos Grid */}
               <div className="grid grid-cols-5 gap-2">
                 {BUILT_IN_SITE_PHOTOS.map((photo) => {
-                  const selIndex = selectedPhotos.findIndex((p) => p.publicUrl === photo.publicUrl);
+                  const selIndex = selectedPhotos.findIndex((p) => p.id === photo.id);
                   const isSelected = selIndex >= 0;
+                  const thumbSrc =
+                    aspectRatio === '4:5'
+                      ? photo.preview4x5
+                      : aspectRatio === '1:1'
+                      ? photo.preview1x1
+                      : photo.previewPath;
                   return (
                     <button
                       key={photo.id}
                       type="button"
                       onClick={() => toggleBuiltInPhoto(photo)}
-                      className={`relative rounded-lg overflow-hidden border-2 aspect-square transition-all ${
+                      className={`relative rounded-lg overflow-hidden border-2 transition-all ${
+                        aspectRatio === '4:5' ? 'aspect-[4/5]' : 'aspect-square'
+                      } ${
                         isSelected
                           ? 'border-[#095388] ring-2 ring-[#095388]/20'
                           : 'border-slate-200 opacity-55 hover:opacity-100'
                       }`}
                       title={photo.label}
                     >
-                      <img
-                        src={photo.previewPath}
-                        alt={photo.label}
-                        className="w-full h-full object-cover"
-                      />
+                      <img src={thumbSrc} alt={photo.label} className="w-full h-full object-cover" />
                       {isSelected && (
                         <span className="absolute top-1 right-1 w-5 h-5 rounded-full bg-[#095388] text-white text-[10px] font-black flex items-center justify-center shadow">
                           {selIndex + 1}
@@ -838,20 +1427,20 @@ export function MetaOneClickHub({ importedCaption }: { importedCaption?: string 
                 })}
               </div>
 
-              {/* Any Newly Uploaded Custom Photos */}
-              {selectedPhotos.some(
-                (p) => !BUILT_IN_SITE_PHOTOS.some((b) => b.publicUrl === p.publicUrl)
-              ) && (
+              {/* Newly Uploaded Custom Photos */}
+              {selectedPhotos.some((p) => !p.isBuiltIn) && (
                 <div className="flex flex-wrap gap-2 pt-1">
                   {selectedPhotos
-                    .filter((p) => !BUILT_IN_SITE_PHOTOS.some((b) => b.publicUrl === p.publicUrl))
+                    .filter((p) => !p.isBuiltIn)
                     .map((custom) => (
                       <div
                         key={custom.id}
-                        className="relative w-16 h-16 rounded-lg overflow-hidden border-2 border-emerald-500"
+                        className={`relative w-16 rounded-lg overflow-hidden border-2 border-emerald-500 ${
+                          aspectRatio === '4:5' ? 'h-20' : 'h-16'
+                        }`}
                       >
                         <img
-                          src={custom.previewUrl}
+                          src={getPhotoPreviewForRatio(custom, aspectRatio)}
                           alt={custom.label}
                           className="w-full h-full object-cover"
                         />
@@ -884,7 +1473,8 @@ export function MetaOneClickHub({ importedCaption }: { importedCaption?: string 
               ) : (
                 <>
                   <Send className="h-4 w-4" />
-                  Publish Now ({selectedPhotos.length} Photo{selectedPhotos.length === 1 ? '' : 's'})
+                  Publish Now ({selectedPhotos.length} Photo{selectedPhotos.length === 1 ? '' : 's'} ·{' '}
+                  {publishInstagram && aspectRatio === 'original' ? '1:1 Auto' : aspectRatio})
                 </>
               )}
             </Button>
@@ -938,7 +1528,7 @@ export function MetaOneClickHub({ importedCaption }: { importedCaption?: string 
                 )}
                 {lastPublishResult.facebook?.postId && (
                   <p className="text-[10.5px] text-emerald-800 pt-1">
-                    Auto-loaded into the <strong>Click-to-WhatsApp Ad Launcher</strong> on the right → ready to promote in 1 click!
+                    Auto-loaded into the <strong>Click-to-WhatsApp Ad Launcher</strong> on the right → ready to promote!
                   </p>
                 )}
               </div>
@@ -946,7 +1536,7 @@ export function MetaOneClickHub({ importedCaption }: { importedCaption?: string 
           </CardContent>
         </Card>
 
-        {/* RIGHT COLUMN: 1-CLICK CLICK-TO-WHATSAPP AD LAUNCHER */}
+        {/* RIGHT COLUMN: 1-CLICK CLICK-TO-WHATSAPP AD LAUNCHER WITH CUSTOM LOCATION SEARCH */}
         <Card className="xl:col-span-6 bg-white border border-slate-200/80 rounded-2xl shadow-xs">
           <CardHeader className="p-5 border-b border-slate-100">
             <CardTitle className="text-base font-black text-slate-900 flex items-center gap-2">
@@ -954,7 +1544,7 @@ export function MetaOneClickHub({ importedCaption }: { importedCaption?: string 
               2. One-Click Click-to-WhatsApp Ad Launcher
             </CardTitle>
             <CardDescription className="text-xs text-slate-500">
-              Pre-configured with your proven winning settings: WhatsApp ({metaConfig.whatsappNumber}), Age {ageMin}–{ageMax}, Kenya corridors, and zero Audience Network waste.
+              Target your Kenya delivery corridors plus search and add any extra town, county, or diaspora country before launching.
             </CardDescription>
           </CardHeader>
 
@@ -993,7 +1583,7 @@ export function MetaOneClickHub({ importedCaption }: { importedCaption?: string 
             {/* Budget & Duration */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1.5">
-                <label className="font-bold text-slate-700 block">Daily Budget (KES)</label>
+                <label className="font-bold text-slate-700 block">Daily Budget ({currency})</label>
                 <Input
                   type="number"
                   min="150"
@@ -1014,7 +1604,7 @@ export function MetaOneClickHub({ importedCaption }: { importedCaption?: string 
                           : 'bg-white text-slate-600 border-slate-200'
                       }`}
                     >
-                      KES {amt}
+                      {currency} {amt}
                     </button>
                   ))}
                 </div>
@@ -1027,9 +1617,9 @@ export function MetaOneClickHub({ importedCaption }: { importedCaption?: string 
                   onChange={(e) => setDurationDays(e.target.value)}
                   className="w-full h-9 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-800"
                 >
-                  <option value="5">5 Days (Est. KES {(Number(dailyBudgetKes || 300) * 5).toLocaleString()})</option>
-                  <option value="7">7 Days (Est. KES {(Number(dailyBudgetKes || 300) * 7).toLocaleString()})</option>
-                  <option value="14">14 Days (Est. KES {(Number(dailyBudgetKes || 300) * 14).toLocaleString()})</option>
+                  <option value="5">5 Days (Est. {currency} {(Number(dailyBudgetKes || 300) * 5).toLocaleString()})</option>
+                  <option value="7">7 Days (Est. {currency} {(Number(dailyBudgetKes || 300) * 7).toLocaleString()})</option>
+                  <option value="14">14 Days (Est. {currency} {(Number(dailyBudgetKes || 300) * 14).toLocaleString()})</option>
                   <option value="0">Continuous (Pause Manually Anytime)</option>
                 </select>
                 <div className="flex items-center gap-2 pt-0.5">
@@ -1055,14 +1645,26 @@ export function MetaOneClickHub({ importedCaption }: { importedCaption?: string 
               </div>
             </div>
 
-            {/* Locked Kenya Delivery Corridors */}
-            <div className="space-y-1.5">
-              <label className="font-bold text-slate-700 block flex items-center gap-1.5">
-                <MapPin className="h-3.5 w-3.5 text-[#095388]" />
-                Locked Kenya Delivery Corridors ({corridorIds.length} active)
-              </label>
+            {/* Locked Kenya Delivery Corridors + Add More Locations */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <label className="font-bold text-slate-700 flex items-center gap-1.5">
+                  <MapPin className="h-3.5 w-3.5 text-[#095388]" />
+                  Target Locations ({totalTargetLocations} active)
+                </label>
+                <button
+                  type="button"
+                  onClick={() => setShowAllCorridors((v) => !v)}
+                  className="text-[11px] font-bold text-[#095388] hover:underline"
+                >
+                  {showAllCorridors
+                    ? 'Show fewer presets'
+                    : `+ ${KENYA_DELIVERY_CORRIDORS.length - 6} more Kenya towns`}
+                </button>
+              </div>
+
               <div className="flex flex-wrap gap-1.5">
-                {KENYA_DELIVERY_CORRIDORS.map((c) => {
+                {visibleCorridors.map((c) => {
                   const active = corridorIds.includes(c.id);
                   return (
                     <button
@@ -1080,6 +1682,104 @@ export function MetaOneClickHub({ importedCaption }: { importedCaption?: string 
                     </button>
                   );
                 })}
+              </div>
+
+              {/* Dynamic Custom Location Search (Meta Geo-Targeting API) */}
+              <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 space-y-2">
+                <span className="text-[11px] font-bold text-slate-700 block">
+                  Add Any Extra Town, County, or Diaspora Country
+                </span>
+                <div className="flex flex-wrap sm:flex-nowrap gap-1.5">
+                  <div className="relative flex-1 min-w-[160px]">
+                    <Search className="h-3.5 w-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                    <Input
+                      value={locQuery}
+                      onChange={(e) => setLocQuery(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          handleSearchLocations();
+                        }
+                      }}
+                      placeholder="Type town or country (e.g. Kikuyu, Nakuru, UK)..."
+                      className="h-8 pl-8 text-xs bg-white"
+                    />
+                  </div>
+                  <select
+                    value={locRadiusKm}
+                    onChange={(e) => setLocRadiusKm(e.target.value)}
+                    className="h-8 rounded-lg border border-slate-200 bg-white px-2 text-[11px] font-bold text-slate-700"
+                    title="Radius for city targets"
+                  >
+                    <option value="15">+15 km</option>
+                    <option value="20">+20 km</option>
+                    <option value="30">+30 km</option>
+                    <option value="50">+50 km</option>
+                  </select>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={handleSearchLocations}
+                    disabled={locSearching || !isConnected}
+                    className="h-8 text-xs font-bold rounded-lg gap-1 bg-white"
+                  >
+                    {locSearching ? (
+                      <Loader2 className="h-3 w-3 animate-spin" />
+                    ) : (
+                      <Plus className="h-3.5 w-3.5" />
+                    )}
+                    Search
+                  </Button>
+                </div>
+
+                {/* Search Results Dropdown */}
+                {locResults.length > 0 && (
+                  <div className="rounded-lg border border-slate-200 bg-white divide-y divide-slate-100 max-h-40 overflow-y-auto shadow-sm">
+                    {locResults.map((loc) => (
+                      <button
+                        key={`${loc.type}-${loc.key}`}
+                        type="button"
+                        onClick={() => addCustomLocation(loc)}
+                        className="w-full px-3 py-2 text-left hover:bg-sky-50 flex items-center justify-between gap-2 text-[11px]"
+                      >
+                        <div>
+                          <span className="font-bold text-slate-900">{loc.name}</span>
+                          <span className="text-slate-500 ml-1.5">
+                            {[loc.region, loc.countryName].filter(Boolean).join(', ')}
+                          </span>
+                        </div>
+                        <Badge variant="outline" className="text-[9.5px] uppercase shrink-0">
+                          + Add {loc.type}
+                        </Badge>
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                {/* Added Custom Locations Chips */}
+                {customLocations.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5 pt-1">
+                    {customLocations.map((loc) => (
+                      <span
+                        key={`${loc.type}-${loc.key}`}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-bold"
+                      >
+                        <span>
+                          {loc.name}
+                          {loc.type === 'city' && loc.radiusKm ? ` (+${loc.radiusKm} km)` : ''}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => removeCustomLocation(loc.key, loc.type)}
+                          className="hover:text-emerald-200"
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
 
@@ -1114,7 +1814,9 @@ export function MetaOneClickHub({ importedCaption }: { importedCaption?: string 
                   }`}
                 >
                   <span className="font-bold text-[11px] block">Launch Active Immediately</span>
-                  <span className="text-[10px] opacity-80">Starts spending KES {dailyBudgetKes}/day</span>
+                  <span className="text-[10px] opacity-80">
+                    Starts spending {currency} {dailyBudgetKes}/day
+                  </span>
                 </button>
               </div>
             </div>
@@ -1134,8 +1836,8 @@ export function MetaOneClickHub({ importedCaption }: { importedCaption?: string 
                 <>
                   <Rocket className="h-4 w-4" />
                   {launchStatus === 'ACTIVE'
-                    ? `Launch Live WhatsApp Ad (KES ${dailyBudgetKes}/day)`
-                    : `Create Paused WhatsApp Ad (KES ${dailyBudgetKes}/day)`}
+                    ? `Launch Live WhatsApp Ad (${currency} ${dailyBudgetKes}/day)`
+                    : `Create Paused WhatsApp Ad (${currency} ${dailyBudgetKes}/day)`}
                 </>
               )}
             </Button>
@@ -1144,10 +1846,10 @@ export function MetaOneClickHub({ importedCaption }: { importedCaption?: string 
               <div className="rounded-xl border border-emerald-200 bg-emerald-50/80 p-3 flex flex-wrap items-center justify-between gap-2 text-[11.5px]">
                 <div>
                   <p className="font-bold text-emerald-900">
-                    Campaign Created ({lastAdLaunch.status}) · KES {lastAdLaunch.dailyBudgetKes}/day
+                    Campaign Created ({lastAdLaunch.status}) · {currency} {lastAdLaunch.dailyBudgetKes}/day
                   </p>
                   <p className="text-[10.5px] font-mono text-emerald-800">
-                    Campaign ID: {lastAdLaunch.campaignId}
+                    Campaign ID: {lastAdLaunch.campaignId} · Ad ID: {lastAdLaunch.adId}
                   </p>
                 </div>
                 <a
@@ -1163,101 +1865,6 @@ export function MetaOneClickHub({ importedCaption }: { importedCaption?: string 
           </CardContent>
         </Card>
       </div>
-
-      {/* BOTTOM SECTION: LIVE META CAMPAIGNS + 1-CLICK PAUSE / RESUME */}
-      {isConnected && (
-        <Card className="bg-white border border-slate-200/80 rounded-2xl shadow-xs">
-          <CardHeader className="p-5 border-b border-slate-100 flex flex-row items-center justify-between">
-            <div>
-              <CardTitle className="text-base font-black text-slate-900">
-                Live Meta Campaigns (Last 7 Days)
-              </CardTitle>
-              <CardDescription className="text-xs text-slate-500">
-                Track spend &amp; WhatsApp conversations started, and pause or resume any campaign in one click.
-              </CardDescription>
-            </div>
-            <a
-              href={`https://adsmanager.facebook.com/adsmanager/manage/campaigns?act=${metaConfig.adAccountId}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-xs font-bold text-[#095388] hover:underline flex items-center gap-1"
-            >
-              Ads Manager <ExternalLink className="h-3.5 w-3.5" />
-            </a>
-          </CardHeader>
-          <CardContent className="p-0">
-            {(statusData?.campaigns || []).length === 0 ? (
-              <p className="p-5 text-xs text-slate-500 italic">
-                No campaigns found yet on ad account act_{metaConfig.adAccountId}. Launch your first Click-to-WhatsApp ad above!
-              </p>
-            ) : (
-              <div className="divide-y divide-slate-100">
-                {(statusData?.campaigns || []).map((c) => {
-                  const isActive = c.status === 'ACTIVE';
-                  const costPerMsg =
-                    c.conversations7d > 0 ? c.spend7d / c.conversations7d : null;
-                  return (
-                    <div
-                      key={c.id}
-                      className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs hover:bg-slate-50/70"
-                    >
-                      <div className="space-y-0.5 min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-bold text-slate-900 truncate">{c.name}</span>
-                          <Badge
-                            className={`text-[10px] font-bold border-0 ${
-                              isActive
-                                ? 'bg-emerald-100 text-emerald-800'
-                                : 'bg-slate-100 text-slate-600'
-                            }`}
-                          >
-                            {c.effectiveStatus}
-                          </Badge>
-                        </div>
-                        <p className="text-[11px] text-slate-500 font-mono">
-                          Spend (7d): KES {c.spend7d.toLocaleString('en-KE', { maximumFractionDigits: 0 })} · Impr: {c.impressions7d.toLocaleString()} · Clicks: {c.clicks7d.toLocaleString()}
-                          {costPerMsg !== null ? ` · KES ${Math.round(costPerMsg)}/msg` : ''}
-                        </p>
-                      </div>
-
-                      <div className="flex items-center gap-3 shrink-0">
-                        <div className="text-right">
-                          <span className="text-[10px] font-bold uppercase text-slate-400 block">
-                            WhatsApp Chats (7d)
-                          </span>
-                          <span className="font-mono font-black text-sm text-emerald-700">
-                            {c.conversations7d}
-                          </span>
-                        </div>
-                        <Button
-                          size="sm"
-                          variant={isActive ? 'outline' : 'default'}
-                          onClick={() => handleToggleCampaign(c)}
-                          disabled={togglingCampaignId === c.id}
-                          className={`h-8 text-xs font-bold rounded-lg gap-1.5 ${
-                            isActive
-                              ? 'border-amber-300 text-amber-800 hover:bg-amber-50'
-                              : 'bg-emerald-600 hover:bg-emerald-700 text-white'
-                          }`}
-                        >
-                          {togglingCampaignId === c.id ? (
-                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                          ) : isActive ? (
-                            <Pause className="h-3.5 w-3.5" />
-                          ) : (
-                            <Play className="h-3.5 w-3.5" />
-                          )}
-                          {isActive ? 'Pause' : 'Resume'}
-                        </Button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </CardContent>
-        </Card>
-      )}
     </div>
   );
 }

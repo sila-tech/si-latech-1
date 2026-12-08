@@ -4,8 +4,9 @@ import {
   getMetaAccessToken,
   getLiveMetaConfig,
   launchClickToWhatsAppAd,
-  toggleCampaignStatus,
+  toggleMetaObjectStatus,
 } from '@/lib/meta-server';
+import type { CustomMetaLocation } from '@/lib/meta-config';
 
 export async function POST(req: NextRequest) {
   if (!verifyAdminRequest(req)) {
@@ -22,7 +23,7 @@ export async function POST(req: NextRequest) {
         {
           ok: false,
           error:
-            'META_ACCESS_TOKEN is not configured on the server yet. Add your permanent Meta System User token to launch ads.',
+            'META_ACCESS_TOKEN is not configured on the server yet. Add your Meta token to launch ads.',
         },
         { status: 400 }
       );
@@ -40,9 +41,10 @@ export async function POST(req: NextRequest) {
     const durationDays = body?.durationDays ? Number(body.durationDays) : undefined;
     const ageMin = Number(body?.ageMin) || config.defaultAgeMin || 26;
     const ageMax = Number(body?.ageMax) || config.defaultAgeMax || 60;
-    const corridorIds: string[] = Array.isArray(body?.corridorIds)
-      ? body.corridorIds
-      : config.defaultCorridorIds;
+    const corridorIds: string[] = Array.isArray(body?.corridorIds) ? body.corridorIds : [];
+    const customLocations: CustomMetaLocation[] = Array.isArray(body?.customLocations)
+      ? body.customLocations
+      : [];
     const launchStatus: 'PAUSED' | 'ACTIVE' =
       body?.launchStatus === 'ACTIVE' ? 'ACTIVE' : 'PAUSED';
 
@@ -63,6 +65,7 @@ export async function POST(req: NextRequest) {
       ageMin,
       ageMax,
       corridorIds,
+      customLocations,
       launchStatus,
     });
 
@@ -100,21 +103,21 @@ export async function PATCH(req: NextRequest) {
     }
 
     const body = await req.json();
-    const campaignId = String(body?.campaignId || '').trim();
+    const objectId = String(body?.objectId || body?.adId || body?.campaignId || '').trim();
     const nextStatus = body?.status === 'ACTIVE' ? 'ACTIVE' : 'PAUSED';
 
-    if (!campaignId) {
+    if (!objectId) {
       return NextResponse.json(
-        { ok: false, error: 'campaignId is required.' },
+        { ok: false, error: 'objectId (adId or campaignId) is required.' },
         { status: 400 }
       );
     }
 
-    const updated = await toggleCampaignStatus(campaignId, nextStatus, token);
+    const updated = await toggleMetaObjectStatus(objectId, nextStatus, token);
     return NextResponse.json({ ok: true, ...updated });
   } catch (err: any) {
     return NextResponse.json(
-      { ok: false, error: err?.message || 'Failed to update campaign status.' },
+      { ok: false, error: err?.message || 'Failed to update Meta status.' },
       { status: 400 }
     );
   }

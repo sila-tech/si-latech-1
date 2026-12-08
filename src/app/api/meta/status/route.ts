@@ -5,6 +5,7 @@ import {
   getLiveMetaConfig,
   fetchMetaDashboardData,
 } from '@/lib/meta-server';
+import type { MetaDatePreset } from '@/lib/meta-config';
 
 export async function GET(req: NextRequest) {
   if (!verifyAdminRequest(req)) {
@@ -16,6 +17,7 @@ export async function GET(req: NextRequest) {
 
   try {
     const adAccountOverride = req.nextUrl.searchParams.get('adAccountId') || undefined;
+    const datePreset = (req.nextUrl.searchParams.get('datePreset') || 'last_7d') as MetaDatePreset;
     const config = await getLiveMetaConfig(
       adAccountOverride ? { adAccountId: adAccountOverride } : undefined
     );
@@ -30,7 +32,7 @@ export async function GET(req: NextRequest) {
       });
     }
 
-    const data = await fetchMetaDashboardData(config, token);
+    const data = await fetchMetaDashboardData(config, token, datePreset);
     return NextResponse.json({
       ok: true,
       configured: true,
