@@ -920,7 +920,7 @@ export async function launchClickToWhatsAppAd(args: {
       },
     };
     if (args.config.instagramAccountId) {
-      spec.instagram_actor_id = args.config.instagramAccountId;
+      spec.instagram_user_id = args.config.instagramAccountId;
     }
     return spec;
   };
@@ -995,12 +995,22 @@ export async function launchClickToWhatsAppAd(args: {
       dailyBudgetKes: safeBudgetKes,
       adsManagerUrl: `https://adsmanager.facebook.com/adsmanager/manage/campaigns?act=${args.config.adAccountId}`,
     };
-  } catch (err) {
-    await metaFetch(`/${campaignId}`, {
-      method: 'POST',
-      token: args.token,
-      params: { status: 'PAUSED' },
-    }).catch(() => {});
+  } catch (err: any) {
+    if (campaignId) {
+      await deleteMetaObject(campaignId, args.token).catch(() =>
+        metaFetch(`/${campaignId}`, {
+          method: 'POST',
+          token: args.token,
+          params: { status: 'PAUSED' },
+        }).catch(() => {})
+      );
+    }
+    const rawMsg = String(err?.message || '');
+    if (rawMsg.includes('development mode') || rawMsg.includes('1885183')) {
+      throw new Error(
+        'Meta blocked ad creative creation because your Meta App "SilaPrecast AutoPost" (ID 1392508709479532) is still in Development Mode. Flip the "App Mode" toggle to LIVE at https://developers.facebook.com/apps/1392508709479532/settings/basic/ and retry!'
+      );
+    }
     throw err;
   }
 }
