@@ -19,5 +19,3 @@ env:
     secret: YCLOUD_API_KEY
   - variable: WHATSAPP_BUSINESS_NUMBER
     value: "+254185218251"
-  - variable: YCLOUD_API_KEY
-    secret: YCLOUD_API_KEY
