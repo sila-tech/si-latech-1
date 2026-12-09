@@ -198,6 +198,7 @@ async function handleInboundClientMessage(inbound: NormalizedInbound) {
       leadSource: isAdLead ? 'meta_whatsapp_ad' : 'whatsapp_ai',
       pendingAreaSqm: updatedThread.pendingAreaSqm ?? undefined,
       pendingRooms: updatedThread.pendingRooms ?? undefined,
+      pendingBeamsOnly: (updatedThread as any).pendingBeamsOnly ?? undefined,
     },
     defaultBeamType: settings.defaultBeamType,
     autoSaveQuote: true,
@@ -229,10 +230,12 @@ async function handleInboundClientMessage(inbound: NormalizedInbound) {
     threadUpdates.latestQuote = quoteSummary;
     threadUpdates.pendingAreaSqm = null;
     threadUpdates.pendingRooms = null;
-  } else if (aiResult.extractedRooms?.length || aiResult.extractedAreaSqm) {
-    // Remember measurements while waiting for client to choose Flat Beam vs T-Beam!
+    threadUpdates.pendingBeamsOnly = null;
+  } else if (aiResult.extractedRooms?.length || aiResult.extractedAreaSqm || aiResult.extractedBeamsOnly) {
+    // Remember measurements / beams-only order while waiting for client to choose Flat Beam vs T-Beam!
     if (aiResult.extractedAreaSqm) threadUpdates.pendingAreaSqm = aiResult.extractedAreaSqm;
     if (aiResult.extractedRooms?.length) threadUpdates.pendingRooms = aiResult.extractedRooms;
+    if (aiResult.extractedBeamsOnly) threadUpdates.pendingBeamsOnly = aiResult.extractedBeamsOnly;
   }
 
   // Rule 2: If AI did NOT truly understand the message, leave it silent for human handling!
@@ -280,7 +283,7 @@ async function handleInboundClientMessage(inbound: NormalizedInbound) {
       toPhone: cleanPhone,
       pdfUrl: quoteSummary.pdfUrl,
       filename: quoteSummary.pdfFilename,
-      caption: `Official SilaPrecast & EcoSlabs Quote ${quoteSummary.invoiceNumber} — KES ${quoteSummary.grandTotal.toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+      caption: `Official SilaPrecast & EcoSlabs Quotation / Proforma Invoice (${quoteSummary.invoiceNumber})`,
       fromNumberOverride: settings.fromNumber,
     });
     if (!docSend.ok) docSendError = docSend.error;

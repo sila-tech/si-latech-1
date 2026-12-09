@@ -87,6 +87,7 @@ export async function GET(req: NextRequest) {
           ? rates.profitMarginPercentage
           : 15,
       singleBeamsOnly: true,
+      beamsOnlyOrder: q.beamsOnlyOrder || undefined,
     };
 
     const pdf = await generateQuotePdfDetails(clientInfo, rooms);

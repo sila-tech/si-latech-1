@@ -50,6 +50,7 @@ export interface ThreadLeadContext {
   leadSource?: string;
   pendingAreaSqm?: number;
   pendingRooms?: Array<{ name: string; length: number; width: number }>;
+  pendingBeamsOnly?: { pieces: number; lengthM: number; totalMetres: number };
 }
 
 export interface SavedWhatsAppQuote {
@@ -86,6 +87,7 @@ export interface AiCloserOutput {
   extractedBeamType?: 'flat' | 'tbeam';
   extractedRooms?: Array<{ name: string; length: number; width: number }>;
   extractedAreaSqm?: number;
+  extractedBeamsOnly?: { pieces: number; lengthM: number; totalMetres: number };
   bothSystemsComparison?: {
     areaSqm: number;
     flatSupplyPerSqm: number;
@@ -158,6 +160,7 @@ function regexFallbackAnalyze(
   extractedBeamType?: 'flat' | 'tbeam';
   extractedRooms?: Array<{ name: string; length: number; width: number }>;
   extractedAreaSqm?: number;
+  extractedBeamsOnly?: { pieces: number; lengthM: number; totalMetres: number };
   replyText: string;
 } {
   const lower = message.trim().toLowerCase();
@@ -245,35 +248,16 @@ function regexFallbackAnalyze(
       lenM = Number((lenM * 0.3048).toFixed(2));
     }
     if (pcs > 0 && pcs <= 500 && lenM >= 0.5 && lenM <= 12) {
-      const totalM = Number((pcs * lenM).toFixed(1));
-      const flatTotal = Math.round(totalM * rates.beamFlatRate).toLocaleString('en-KE');
-      const tbeamTotal = Math.round(totalM * rates.beamTbeamRate).toLocaleString('en-KE');
-
-      let beamOrderReply = '';
-      if (activeBeamType === 'flat') {
-        beamOrderReply =
-          `${pcs} pcs × ${lenM}m = *${totalM}m* of flat beams at *KES ${rates.beamFlatRate}/m* = *KES ${flatTotal}*.\n` +
-          `When do you need them${!extractedLocation && !context.location ? ', and which town is the site' : ''}?`;
-      } else if (activeBeamType === 'tbeam') {
-        beamOrderReply =
-          `${pcs} pcs × ${lenM}m = *${totalM}m* of T-beams at *KES ${rates.beamTbeamRate}/m* = *KES ${tbeamTotal}*.\n` +
-          `When do you need them${!extractedLocation && !context.location ? ', and which town is the site' : ''}?`;
-      } else {
-        beamOrderReply =
-          `${pcs} pcs × ${lenM}m = *${totalM}m* total:\n` +
-          `• Flat beams (KES ${rates.beamFlatRate}/m): *KES ${flatTotal}*\n` +
-          `• T-beams (KES ${rates.beamTbeamRate}/m): *KES ${tbeamTotal}*\n` +
-          `Which type do you need, and when?`;
-      }
-
+      const totalMetres = Number((pcs * lenM).toFixed(1));
       return {
-        intent: 'PRICE_INQUIRY',
+        intent: 'PROVIDE_MEASUREMENTS',
         shouldReply: true,
         confidence: 'high',
         extractedName,
         extractedLocation,
         extractedBeamType,
-        replyText: beamOrderReply,
+        extractedBeamsOnly: { pieces: pcs, lengthM: lenM, totalMetres },
+        replyText: `Got ${pcs} pcs × ${lenM}m (${totalMetres}m) — preparing your official invoice PDF.`,
       };
     }
   }
@@ -580,6 +564,7 @@ async function callGeminiCloser(
   extractedBeamType?: 'flat' | 'tbeam';
   extractedRooms?: Array<{ name: string; length: number; width: number }>;
   extractedAreaSqm?: number;
+  extractedBeamsOnly?: { pieces: number; lengthM: number; totalMetres: number };
   replyText: string;
 } | null> {
   const apiKey = (process.env.GEMINI_API_KEY || process.env.GOOGLE_GENAI_API_KEY || '').trim();
@@ -619,12 +604,12 @@ LIVE SYSTEM PRICING (ALWAYS PULLED FROM FIRESTORE settings/pricing — SINGLE BE
 NON-NEGOTIABLE ARCHITECTURE & STYLE RULES:
 1. **ALWAYS RESPOND IN ENGLISH ONLY**: Even if the client writes in Swahili or Sheng (e.g. "Nataka beams za kuwekelea mahali... about 10pcs za 4.5m"), understand it fully and ALWAYS reply in clear, natural English.
 2. **USE SHORT WHATSAPP TEXTS — NEVER LONG PARAGRAPHS**: Keep every reply to 1–3 short lines max. Sound like a real person texting on WhatsApp, NOT a brochure.
-3. **ANSWER EXACTLY WHAT THE CLIENT ASKED**:
-   - Client: "How much is flat beams per metre" → Reply: "Flat beams are KES ${rates.beamFlatRate}/m. How many pieces and what length do you need?"
-   - Client: "I want beams only" → Reply: "Sure, we supply beams only! Flat beams are KES ${rates.beamFlatRate}/m and T-beams are KES ${rates.beamTbeamRate}/m. Do you have your measurements?"
-   - Client: "Cost of beam per metre and cost of a block" → Reply: "Flat beams are KES ${rates.beamFlatRate}/m and blocks are KES ${rates.blockFlatRate} each (T-beams KES ${rates.beamTbeamRate}/m, blocks KES ${rates.blockTbeamRate}). Do you have your measurements?"
-   - Client: "Nataka beams za kuwekelea mahali........about 10pcs za 4.5m" → Calculate 10 × 4.5m = 45m, multiply by KES ${rates.beamFlatRate}/m (= KES ${(45 * rates.beamFlatRate).toLocaleString()}), and ask: "10 pcs × 4.5m = 45m of flat beams at KES ${rates.beamFlatRate}/m is KES ${(45 * rates.beamFlatRate).toLocaleString()}. When do you need them, and which town?"
-   - Client: "Maybe next month" → Reply: "Noted! Just reach out when you're ready and we'll arrange your order."
+3. **NEVER WRITE TOTAL ORDER/SLAB AMOUNTS IN TEXT — ALWAYS ISSUE AN OFFICIAL QUOTE / INVOICE PDF**:
+   - You MAY answer unit rates when asked directly (e.g. "Flat beams are KES ${rates.beamFlatRate}/m, blocks are KES ${rates.blockFlatRate} each").
+   - Whenever the client gives measurements (e.g. "120 sqm", "4x5, 3x4") OR a beam order (e.g. "Nataka beams za kuwekelea mahali... about 10pcs za 4.5m"), DO NOT write the total KES amount in chat text! Extract the measurements/pieces into JSON so our backend automatically generates & attaches the official SilaPrecast Quote / Invoice PDF.
+   - Example: Client: "How much is flat beams per metre" → "Flat beams are KES ${rates.beamFlatRate}/m. How many pieces and what lengths do you need?"
+   - Example: Client: "I want beams only" → "Sure, we supply beams only! Flat beams are KES ${rates.beamFlatRate}/m and T-beams are KES ${rates.beamTbeamRate}/m. How many pieces and what lengths do you need?"
+   - Example: Client: "Maybe next month" → "Noted! Just reach out when you're ready and we'll arrange your order."
 4. CHECK CONVERSATION HISTORY FIRST: Has previous conversation = ${hasPreviousConversation ? 'YES — DO NOT repeat greetings or already-answered info; continue naturally!' : 'NO (brand new conversation)'}.
 5. REPLY ONLY IF YOU TRULY UNDERSTAND: If the message is ambiguous, personal, a voice note, a short acknowledgement ("ok", "sawa", "asante", "thanks") in an ongoing chat, or a dispute, set "shouldReply": false, "confidence": "low", "replyText": "".
 6. NEVER mention internal factory buy rates, Promax wholesale rates, profit margins %, or internal VAT deductions.
@@ -813,6 +798,7 @@ export async function createAndSaveWhatsAppQuote(args: {
   beamType: 'flat' | 'tbeam';
   rooms?: Array<{ name: string; length: number; width: number }>;
   areaSqm?: number;
+  beamsOnlyOrder?: { pieces: number; lengthM: number; totalMetres: number };
   rates: Record<string, number>;
   isSimulation?: boolean;
   leadSource?: string;
@@ -821,7 +807,18 @@ export async function createAndSaveWhatsAppQuote(args: {
   const isTBeam = args.beamType === 'tbeam';
 
   let calcRooms: Room[] = [];
-  if (args.rooms && args.rooms.length > 0) {
+  if (args.beamsOnlyOrder) {
+    calcRooms = [
+      {
+        id: 'wa-beams-1',
+        name: `Beams Only (${args.beamsOnlyOrder.pieces} pcs × ${args.beamsOnlyOrder.lengthM}m)`,
+        length: args.beamsOnlyOrder.lengthM,
+        width: 1,
+        beamType: args.beamType,
+        singleBeamOnly: true,
+      },
+    ];
+  } else if (args.rooms && args.rooms.length > 0) {
     calcRooms = args.rooms.map((r, idx) => ({
       id: `wa-rm-${idx + 1}`,
       name: r.name || `Room ${idx + 1}`,
@@ -852,6 +849,8 @@ export async function createAndSaveWhatsAppQuote(args: {
     projectLocation: args.location || '',
     projectName: args.location
       ? `${args.clientName || 'WhatsApp Client'} — ${args.location}`
+      : args.beamsOnlyOrder
+      ? `Beams Order (${args.beamsOnlyOrder.pieces}×${args.beamsOnlyOrder.lengthM}m) — ${args.clientName || args.phone}`
       : `WhatsApp Quote — ${args.clientName || args.phone}`,
     beamType: args.beamType,
     beamFlatRate: args.rates.beamFlatRate,
@@ -860,6 +859,7 @@ export async function createAndSaveWhatsAppQuote(args: {
     blockTbeamRate: args.rates.blockTbeamRate,
     profitMarginPercentage: args.rates.profitMarginPercentage,
     singleBeamsOnly: true,
+    beamsOnlyOrder: args.beamsOnlyOrder,
     invoiceNumber,
   };
 
@@ -945,6 +945,7 @@ export async function createAndSaveWhatsAppQuote(args: {
     pricingRates: args.rates,
     profitMarginPercentage: args.rates.profitMarginPercentage,
     rooms: calcRooms,
+    ...(args.beamsOnlyOrder ? { beamsOnlyOrder: args.beamsOnlyOrder } : {}),
     totals: {
       totalArea: pdfRes.totals.totalArea,
       totalBlocks: pdfRes.totals.totalBlocks,
@@ -1035,7 +1036,7 @@ export async function runWhatsAppAiCloser(args: {
   const explicitBeamChoice: 'flat' | 'tbeam' | undefined =
     analysis.extractedBeamType || args.context.beamType;
 
-  // Check measurements in current message OR remembered from previous turn when client now picks Flat vs T-Beam!
+  // Check measurements / beams-only order in current message OR remembered from previous turn when client now picks Flat vs T-Beam!
   const currentRooms =
     analysis.extractedRooms && analysis.extractedRooms.length > 0
       ? analysis.extractedRooms
@@ -1044,17 +1045,47 @@ export async function runWhatsAppAiCloser(args: {
     analysis.extractedAreaSqm && analysis.extractedAreaSqm >= 5
       ? analysis.extractedAreaSqm
       : undefined;
-  const hasCurrentMeasurements = Boolean(currentRooms || currentArea);
+  const currentBeamsOnly = analysis.extractedBeamsOnly;
+  const hasCurrentMeasurements = Boolean(currentRooms || currentArea || currentBeamsOnly);
 
   const effectiveRooms = currentRooms || (explicitBeamChoice ? args.context.pendingRooms : undefined);
   const effectiveArea = currentArea || (explicitBeamChoice ? args.context.pendingAreaSqm : undefined);
-  const hasMeasurementsToPrice = Boolean(effectiveRooms || effectiveArea);
+  const effectiveBeamsOnly =
+    currentBeamsOnly || (explicitBeamChoice ? args.context.pendingBeamsOnly : undefined);
+  const hasMeasurementsToPrice = Boolean(effectiveRooms || effectiveArea || effectiveBeamsOnly);
 
   let savedQuote: SavedWhatsAppQuote | undefined;
   let bothSystemsComparison: AiCloserOutput['bothSystemsComparison'];
   let finalReply = analysis.replyText;
 
-  if (hasMeasurementsToPrice) {
+  if (effectiveBeamsOnly) {
+    // BEAMS-ONLY ORDER (e.g. "10pcs za 4.5m" = 45m): NEVER write total KES in text — issue Official Quote / Proforma Invoice PDF!
+    if (!explicitBeamChoice) {
+      finalReply =
+        `Got your order for *${effectiveBeamsOnly.pieces} pcs × ${effectiveBeamsOnly.lengthM}m (${effectiveBeamsOnly.totalMetres}m)*!\n` +
+        `Should I prepare your official proforma invoice PDF for *Flat Beams* or *T-Beams*?`;
+    } else {
+      if (args.autoSaveQuote !== false) {
+        savedQuote = await createAndSaveWhatsAppQuote({
+          phone: args.context.phone,
+          clientName: finalName,
+          location: finalLocation,
+          beamType: explicitBeamChoice,
+          beamsOnlyOrder: effectiveBeamsOnly,
+          rates,
+          isSimulation: args.isSimulation,
+          leadSource: args.context.leadSource,
+        });
+      }
+
+      const chosenLabel =
+        explicitBeamChoice === 'tbeam' ? 'Prestressed T-Beams' : 'Flat Precast Beams';
+      finalReply =
+        `Here is your official *${chosenLabel}* proforma invoice PDF for *${effectiveBeamsOnly.pieces} pcs × ${effectiveBeamsOnly.lengthM}m (${effectiveBeamsOnly.totalMetres}m)*${savedQuote ? ` (Ref: ${savedQuote.invoiceNumber})` : ''}.\n` +
+        (savedQuote ? `📄 View / Download Invoice PDF: ${savedQuote.pdfUrl}\n` : '') +
+        `When do you need them${!finalLocation ? ', and which town is the site' : ''}?`;
+    }
+  } else if (hasMeasurementsToPrice) {
     const areaSqm =
       effectiveRooms && effectiveRooms.length > 0
         ? effectiveRooms.reduce((sum, r) => sum + Number(r.length) * Number(r.width), 0)
@@ -1077,15 +1108,13 @@ export async function runWhatsAppAiCloser(args: {
       tbeamCompleteTotal: Math.round(areaSqm * tbeamCompletePerSqm),
     };
 
-    // CASE A: Client gave measurements WITHOUT choosing Flat Beam or T-Beam yet -> show BOTH live totals concisely and ASK which system they want before generating PDF!
+    // CASE A: Client gave slab measurements WITHOUT choosing Flat Beam or T-Beam yet -> DO NOT write total KES in text; ask which system so we issue the Official Invoice PDF!
     if (!explicitBeamChoice) {
       finalReply =
-        `Estimate for *${areaSqm.toFixed(1)} m²*${finalLocation ? ` (${finalLocation})` : ''}:\n` +
-        `• *Flat Beams* (~KES ${flatSupplyPerSqm.toLocaleString()}/m²): *~KES ${bothSystemsComparison.flatSupplyTotal.toLocaleString()}* (supply)\n` +
-        `• *T-Beams* (~KES ${tbeamSupplyPerSqm.toLocaleString()}/m²): *~KES ${bothSystemsComparison.tbeamSupplyTotal.toLocaleString()}* (supply)\n` +
-        `Which one should I prepare your official PDF quote for — *Flat Beams* or *T-Beams*?${!finalLocation ? ' Also share your site town.' : ''}`;
+        `Got your *${areaSqm.toFixed(1)} m²* measurements${finalLocation ? ` (${finalLocation})` : ''}!\n` +
+        `Would you like your official quotation / proforma invoice PDF for *Flat Precast Beams* or *Prestressed T-Beams*?${!finalLocation ? ' Also share your site town.' : ''}`;
     } else {
-      // CASE B: Client explicitly chose Flat Beam OR T-Beam -> save Project + Quote & send the exact matching Official PDF!
+      // CASE B: Client explicitly chose Flat Beam OR T-Beam -> save Project + Quote & send the Official Invoice PDF (NO total amount in text!)
       if (args.autoSaveQuote !== false) {
         savedQuote = await createAndSaveWhatsAppQuote({
           phone: args.context.phone,
@@ -1103,24 +1132,11 @@ export async function runWhatsAppAiCloser(args: {
       const displayArea = savedQuote ? savedQuote.totalArea : areaSqm;
       const chosenLabel =
         explicitBeamChoice === 'tbeam' ? 'Prestressed T-Beams' : 'Flat Precast Beams';
-      const exactTotalFormatted = savedQuote
-        ? savedQuote.grandTotal.toLocaleString('en-KE', {
-            minimumFractionDigits: 2,
-            maximumFractionDigits: 2,
-          })
-        : Math.round(
-            displayArea *
-              (explicitBeamChoice === 'tbeam' ? tbeamSupplyPerSqm : flatSupplyPerSqm)
-          ).toLocaleString('en-KE');
 
       finalReply =
-        `Official *${chosenLabel}* quote for *${displayArea.toFixed(1)} m²*${savedQuote ? ` (${savedQuote.invoiceNumber})` : ''}:\n` +
-        (savedQuote
-          ? `• Beams: *${savedQuote.totalBeamsM.toFixed(1)} m* · Blocks: *${savedQuote.totalBlocks.toLocaleString()} pcs* · Weight: *${savedQuote.totalTonnage.toFixed(2)} T*\n`
-          : '') +
-        `• Supply Total: *KES ${exactTotalFormatted}*\n` +
-        (savedQuote ? `📄 Official Quote PDF: ${savedQuote.pdfUrl}\n` : '') +
-        `Share your house plan anytime so our engineer confirms exact spans!`;
+        `Here is your official *${chosenLabel}* quotation / proforma invoice PDF for *${displayArea.toFixed(1)} m²*${savedQuote ? ` (Ref: ${savedQuote.invoiceNumber})` : ''}.\n` +
+        (savedQuote ? `📄 View / Download Invoice PDF: ${savedQuote.pdfUrl}\n` : '') +
+        `Share your house plan anytime so our engineer confirms exact spans.`;
     }
   }
 
@@ -1136,6 +1152,7 @@ export async function runWhatsAppAiCloser(args: {
     extractedBeamType: analysis.extractedBeamType,
     extractedRooms: currentRooms,
     extractedAreaSqm: currentArea,
+    extractedBeamsOnly: currentBeamsOnly,
     bothSystemsComparison,
     usedFallback,
     savedQuote,

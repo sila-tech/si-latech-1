@@ -98,7 +98,25 @@ export async function generateQuotePdfDetails(clientInfo: any, rooms: any[]): Pr
     singleBeamsOnly,
     forceSingleBeams: singleBeamsOnly,
   };
-  const totals = calculateProjectTotals(rooms, defaultsWithBeamType);
+  const beamsOnlyOrder:
+    | { pieces: number; lengthM: number; totalMetres: number }
+    | undefined =
+    clientInfo?.beamsOnlyOrder && Number(clientInfo.beamsOnlyOrder.totalMetres) > 0
+      ? {
+          pieces: Number(clientInfo.beamsOnlyOrder.pieces) || 1,
+          lengthM: Number(clientInfo.beamsOnlyOrder.lengthM) || Number(clientInfo.beamsOnlyOrder.totalMetres),
+          totalMetres: Number(clientInfo.beamsOnlyOrder.totalMetres),
+        }
+      : undefined;
+
+  const totals = beamsOnlyOrder
+    ? {
+        totalArea: 0,
+        totalBlocks: 0,
+        totalActualBeamLength: beamsOnlyOrder.totalMetres,
+        totalInvoiceBeamLength: beamsOnlyOrder.totalMetres,
+      }
+    : calculateProjectTotals(rooms, defaultsWithBeamType);
 
   const blocksTotal = totals.totalBlocks * BLOCK_PRICE;
   const beamsTotal = totals.totalInvoiceBeamLength * BEAM_PRICE_PER_METER;
@@ -193,31 +211,41 @@ export async function generateQuotePdfDetails(clientInfo: any, rooms: any[]): Pr
 
   const rightEndY = drawColLines(shipToX, 44.5, [
     `Site Location: ${location}`,
-    `System: ${systemLabel}`,
-    `Total Slab Area: ${totalArea.toFixed(2)} sq.m`,
+    `System: ${systemLabel}${beamsOnlyOrder ? ' (Beams Only)' : ''}`,
+    beamsOnlyOrder
+      ? `Beam Order: ${beamsOnlyOrder.pieces} pcs × ${beamsOnlyOrder.lengthM}m (${beamsOnlyOrder.totalMetres.toFixed(1)} m)`
+      : `Total Slab Area: ${totalArea.toFixed(2)} sq.m`,
     `Quote No.: ${invoiceNumber} | Date: ${invoiceDate}`,
   ]);
 
   const tableStartY = Math.max(leftEndY, rightEndY) + 5;
 
   // --- Official Line Items Table ---
+  const tableRows: string[][] = [
+    [
+      beamsOnlyOrder
+        ? `${isTBeam ? 'Prestressed T-Beams' : 'Prestressed Flat Beams'} (${beamsOnlyOrder.pieces} pcs × ${beamsOnlyOrder.lengthM}m)`
+        : isTBeam
+        ? 'Prestressed T-Beams (m)'
+        : 'Prestressed Flat Beams (m)',
+      `${totals.totalInvoiceBeamLength.toFixed(2)} m`,
+      fmtMoney(BEAM_PRICE_PER_METER),
+      fmtMoney(beamsTotal),
+    ],
+  ];
+  if (!beamsOnlyOrder) {
+    tableRows.push([
+      isTBeam ? 'T-Beam Hollow Blocks 150mm (pcs)' : 'Flat Beam Hollow Blocks 120mm (pcs)',
+      `${totals.totalBlocks.toLocaleString()} pcs`,
+      fmtMoney(BLOCK_PRICE),
+      fmtMoney(blocksTotal),
+    ]);
+  }
+
   autoTable(doc, {
     startY: tableStartY,
     head: [['DESCRIPTION', 'QTY / MTRS', 'RATE (KES)', 'AMOUNT (KES)']],
-    body: [
-      [
-        isTBeam ? 'Prestressed T-Beams (m)' : 'Prestressed Flat Beams (m)',
-        `${totals.totalInvoiceBeamLength.toFixed(2)} m`,
-        fmtMoney(BEAM_PRICE_PER_METER),
-        fmtMoney(beamsTotal),
-      ],
-      [
-        isTBeam ? 'T-Beam Hollow Blocks 150mm (pcs)' : 'Flat Beam Hollow Blocks 120mm (pcs)',
-        `${totals.totalBlocks.toLocaleString()} pcs`,
-        fmtMoney(BLOCK_PRICE),
-        fmtMoney(blocksTotal),
-      ],
-    ],
+    body: tableRows,
     margin: { left: 14, right: 14 },
     theme: 'grid',
     headStyles: { fillColor: [9, 83, 136], textColor: 255, fontStyle: 'bold' },
