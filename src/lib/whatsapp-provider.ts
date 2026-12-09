@@ -794,3 +794,110 @@ export async function sendOutboundWhatsAppDocument(args: {
     error: 'WhatsApp provider not linked yet.',
   };
 }
+
+/**
+ * Sends a project photo image message inside an open 24h customer service window.
+ */
+export async function sendOutboundWhatsAppImage(args: {
+  toPhone: string;
+  imageUrl: string;
+  caption?: string;
+  fromNumberOverride?: string;
+}): Promise<OutboundSendResult> {
+  const cleanTo = normalizePhone(args.toPhone);
+  const ycloudKey = (process.env.YCLOUD_API_KEY || '').trim();
+
+  if (ycloudKey) {
+    const fromNumber = formatE164(
+      args.fromNumberOverride ||
+        process.env.WHATSAPP_BUSINESS_NUMBER ||
+        DEFAULT_WHATSAPP_SETTINGS.fromNumber
+    );
+    try {
+      const res = await fetch('https://api.ycloud.com/v2/whatsapp/messages/sendDirectly', {
+        method: 'POST',
+        headers: {
+          'X-API-Key': ycloudKey,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          from: fromNumber,
+          to: `+${cleanTo}`,
+          type: 'image',
+          image: {
+            link: args.imageUrl,
+            caption: args.caption || 'SilaPrecast & EcoSlabs Project',
+          },
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        return {
+          ok: false,
+          provider: 'ycloud',
+          error: data?.error?.message || data?.message || `YCloud Image HTTP ${res.status}`,
+        };
+      }
+      return {
+        ok: true,
+        provider: 'ycloud',
+        messageId: data?.id || data?.wamid,
+      };
+    } catch (err: any) {
+      return {
+        ok: false,
+        provider: 'ycloud',
+        error: err?.message || 'Network error calling YCloud Image API',
+      };
+    }
+  }
+
+  const metaToken = (process.env.META_ACCESS_TOKEN || '').trim();
+  const metaPhoneId = (process.env.META_PHONE_NUMBER_ID || '').trim();
+  if (metaToken && metaPhoneId) {
+    try {
+      const res = await fetch(`https://graph.facebook.com/v21.0/${metaPhoneId}/messages`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${metaToken}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          messaging_product: 'whatsapp',
+          recipient_type: 'individual',
+          to: cleanTo,
+          type: 'image',
+          image: {
+            link: args.imageUrl,
+            caption: args.caption || 'SilaPrecast & EcoSlabs Project',
+          },
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        return {
+          ok: false,
+          provider: 'meta_cloud',
+          error: data?.error?.message || `Meta Cloud Image API HTTP ${res.status}`,
+        };
+      }
+      return {
+        ok: true,
+        provider: 'meta_cloud',
+        messageId: data?.messages?.[0]?.id,
+      };
+    } catch (err: any) {
+      return {
+        ok: false,
+        provider: 'meta_cloud',
+        error: err?.message || 'Network error calling Meta Cloud Image API',
+      };
+    }
+  }
+
+  return {
+    ok: false,
+    provider: 'unconfigured',
+    error: 'WhatsApp provider not linked yet.',
+  };
+}

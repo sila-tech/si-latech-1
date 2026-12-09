@@ -20,6 +20,7 @@ import {
   getWhatsAppThread,
   normalizePhone,
   sendOutboundWhatsAppDocument,
+  sendOutboundWhatsAppImage,
   sendOutboundWhatsAppText,
   upsertWhatsAppThread,
   verifyYCloudSignature,
@@ -287,6 +288,17 @@ async function handleInboundClientMessage(inbound: NormalizedInbound) {
       fromNumberOverride: settings.fromNumber,
     });
     if (!docSend.ok) docSendError = docSend.error;
+  }
+
+  if (aiResult.photoAttachments?.length && textSend.ok) {
+    for (const photo of aiResult.photoAttachments.slice(0, 3)) {
+      await sendOutboundWhatsAppImage({
+        toPhone: cleanPhone,
+        imageUrl: photo.url,
+        caption: photo.caption,
+        fromNumberOverride: settings.fromNumber,
+      }).catch(() => {});
+    }
   }
 
   const replyTs = Date.now();

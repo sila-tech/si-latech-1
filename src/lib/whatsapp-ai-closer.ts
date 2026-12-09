@@ -88,6 +88,7 @@ export interface AiCloserOutput {
   extractedRooms?: Array<{ name: string; length: number; width: number }>;
   extractedAreaSqm?: number;
   extractedBeamsOnly?: { pieces: number; lengthM: number; totalMetres: number };
+  photoAttachments?: Array<{ url: string; caption: string }>;
   bothSystemsComparison?: {
     areaSqm: number;
     flatSupplyPerSqm: number;
@@ -205,7 +206,9 @@ function regexFallbackAnalyze(
   extractedBeamType?: 'flat' | 'tbeam';
   extractedRooms?: Array<{ name: string; length: number; width: number }>;
   extractedAreaSqm?: number;
+  extractedAreaSqft?: number;
   extractedBeamsOnly?: { pieces: number; lengthM: number; totalMetres: number };
+  photoAttachments?: Array<{ url: string; caption: string }>;
   replyText: string;
 } {
   const lower = message.trim().toLowerCase();
@@ -238,14 +241,39 @@ function regexFallbackAnalyze(
     };
   }
 
-  // Detect beam type preference (current message OR remembered from earlier in this chat)
+  // Detect beam type preference (current message -> thread context -> earlier conversation history including AI turns)
   let extractedBeamType: 'flat' | 'tbeam' | undefined;
   if (/\bt[\s-]?beam|\bzero\s*formwork|\binverted\s*t/i.test(lower)) {
     extractedBeamType = 'tbeam';
   } else if (/\bflat\s*beam|\bflat\b/i.test(lower)) {
     extractedBeamType = 'flat';
   }
-  const activeBeamType = extractedBeamType || context.beamType;
+
+  let historyBeamType: 'flat' | 'tbeam' | undefined;
+  let historyLocation: string | undefined;
+  if (history.length > 0) {
+    for (let i = history.length - 1; i >= 0; i--) {
+      const hText = String(history[i]?.text || '');
+      const hLow = hText.toLowerCase();
+      if (!historyBeamType) {
+        const mentionsFlat = /\bflat\s*beam|\bflat\b/i.test(hLow);
+        const mentionsT = /\bt[\s-]?beam/i.test(hLow);
+        // Only infer from history if that turn specifically committed to ONE system (not a dual comparison)
+        if (mentionsFlat && !mentionsT) historyBeamType = 'flat';
+        else if (mentionsT && !mentionsFlat) historyBeamType = 'tbeam';
+      }
+      if (!historyLocation) {
+        for (const town of KNOWN_KENYA_TOWNS) {
+          if (new RegExp(`\\b${town.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(hText)) {
+            historyLocation = town;
+            break;
+          }
+        }
+      }
+      if (historyBeamType && historyLocation) break;
+    }
+  }
+  const activeBeamType = extractedBeamType || context.beamType || historyBeamType;
 
   // Detect Kenyan town (also parse structured "Site Location: ..." line, ignoring generic "Kenya")
   let extractedLocation: string | undefined;
@@ -327,16 +355,19 @@ function regexFallbackAnalyze(
     }
   });
 
-  // Detect total area in m² / sqm / sqft
+  // Detect total area in m² / sqm / sqft / square fts (supports commas like "1,200 square fts")
   let extractedAreaSqm: number | undefined;
+  let extractedAreaSqft: number | undefined;
   if (extractedRooms.length === 0) {
     const areaMatch = message.match(
-      /(\d+(?:\.\d+)?)\s*(sqm|sq\.?\s*m|m2|m²|square\s*met(?:er|re)s?|sqft|sq\.?\s*ft|square\s*feet)/i
+      /(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)\s*(sqm|sq\.?\s*m|m2|m²|square\s*met(?:er|re)s?|sq\.?\s*fts?|sqft|ft2|ft²|square\s*(?:feet|foot|fts?))/i
     );
     if (areaMatch) {
-      let area = parseFloat(areaMatch[1]);
-      if (/ft|feet/i.test(areaMatch[2])) {
-        area = Number((area * 0.092903).toFixed(2));
+      const rawVal = parseFloat(areaMatch[1].replace(/,/g, ''));
+      let area = rawVal;
+      if (/ft|feet|foot/i.test(areaMatch[2])) {
+        extractedAreaSqft = rawVal;
+        area = Number((rawVal * 0.092903).toFixed(2));
       }
       if (area >= 5 && area <= 10000) {
         extractedAreaSqm = area;
@@ -350,10 +381,11 @@ function regexFallbackAnalyze(
       shouldReply: true,
       confidence: 'high',
       extractedName,
-      extractedLocation,
-      extractedBeamType,
+      extractedLocation: extractedLocation || historyLocation,
+      extractedBeamType: extractedBeamType || historyBeamType,
       extractedRooms: extractedRooms.length > 0 ? extractedRooms : undefined,
       extractedAreaSqm,
+      extractedAreaSqft,
       replyText: 'Thanks! Preparing your SilaPrecast quote now.',
     };
   }
@@ -545,7 +577,7 @@ function regexFallbackAnalyze(
     };
   }
 
-  if (/\b(cabro|paving)\b/i.test(lower)) {
+  if (/\b(cabros?|paving)\b/i.test(lower)) {
     return {
       intent: 'PRODUCT_INFO',
       shouldReply: true,
@@ -557,15 +589,47 @@ function regexFallbackAnalyze(
     };
   }
 
-  if (/\b(wall\s*panel|perimeter|fenc)\b/i.test(lower)) {
+  // Client asks for project photos / samples / portfolio / previous work
+  if (
+    /\b(photos?|pictures?|pics?|picha|images?|samples?|portfolio|projects?\s*(?:you\s*have\s*done|done|completed)|previous\s*(?:work|projects?)|past\s*projects?|show\s*me\s*(?:your\s*)?(?:work|projects?))\b/i.test(
+      lower
+    )
+  ) {
     return {
       intent: 'PRODUCT_INFO',
       shouldReply: true,
       confidence: 'high',
       extractedName,
-      extractedLocation,
+      extractedLocation: extractedLocation || historyLocation,
       extractedBeamType,
-      replyText: `Yes, we supply *Precast Concrete Wall Panels* (100–150mm) for fast perimeter walls. What is the perimeter length and site town?`,
+      photoAttachments: [
+        {
+          url: 'https://silaprecast.co.ke/visuals/tbeam-site-1.jpg',
+          caption: 'Prestressed T-Beam slab deck (Zero formwork)',
+        },
+        {
+          url: 'https://silaprecast.co.ke/visuals/flat-beam-site-1.jpg',
+          caption: 'Flat Precast Beam & Hollow Block deck',
+        },
+        {
+          url: 'https://silaprecast.co.ke/visuals/tbeam-site-2.jpg',
+          caption: 'SilaPrecast & EcoSlabs full span project',
+        },
+      ],
+      replyText:
+        `Here are a few of our recent *SilaPrecast & EcoSlabs* projects! You can also view more on our portfolio: https://silaprecast.co.ke/portfolio`,
+    };
+  }
+
+  if (/\b(wall\s*panels?|perimeter|fenc\w*)\b/i.test(lower)) {
+    return {
+      intent: 'PRODUCT_INFO',
+      shouldReply: true,
+      confidence: 'high',
+      extractedName,
+      extractedLocation: extractedLocation || historyLocation,
+      extractedBeamType,
+      replyText: `Yes, we supply precast concrete wall panels (100mm–150mm) for fast perimeter walls and partitions. What is your wall length/height and site town?`,
     };
   }
 
@@ -672,23 +736,21 @@ function regexFallbackAnalyze(
     };
   }
 
-  // Rule 7 + Rule 2: Only send welcome greeting on a brand-new conversation; if there's already a conversation OR we don't clearly understand, leave it alone!
+  // Clean short greeting (new or returning client)
   if (
-    !hasPreviousConversation &&
     /\b(hi|hello|hey|habari|mambo|niaje|sasa|good\s*(morning|afternoon|evening)|saw your|slab ad|interested)\b/i.test(
       lower
-    )
+    ) &&
+    lower.length <= 60
   ) {
     return {
       intent: 'GREETING',
       shouldReply: true,
       confidence: 'high',
       extractedName,
-      extractedLocation,
+      extractedLocation: extractedLocation || historyLocation,
       extractedBeamType,
-      replyText:
-        `Hi! Welcome to *SilaPrecast & EcoSlabs* 🏗️ How can we help with your slab today?\n` +
-        `If you have your house plan or m², share it for an instant quote.`,
+      replyText: `Hi! How can we help you today?`,
     };
   }
 
@@ -1274,9 +1336,14 @@ export async function runWhatsAppAiCloser(args: {
     };
 
     // CASE A: Client gave slab measurements WITHOUT choosing Flat Beam or T-Beam yet -> DO NOT write total KES in text; ask which system so we issue the Official Invoice PDF!
+    const areaDisplayLabel =
+      (analysis as any).extractedAreaSqft
+        ? `${Number((analysis as any).extractedAreaSqft).toLocaleString('en-KE')} sq.ft (${areaSqm.toFixed(1)} m²)`
+        : `${areaSqm.toFixed(1)} m²`;
+
     if (!explicitBeamChoice) {
       finalReply =
-        `Got your *${areaSqm.toFixed(1)} m²* measurements${finalLocation ? ` (${finalLocation})` : ''}!\n` +
+        `Got your *${areaDisplayLabel}* measurements${finalLocation ? ` (${finalLocation})` : ''}!\n` +
         `Would you like your official quotation / proforma invoice PDF for *Flat Precast Beams* or *Prestressed T-Beams*?${!finalLocation ? ' Also share your site town.' : ''}`;
     } else {
       // CASE B: Client explicitly chose Flat Beam OR T-Beam -> save Project + Quote & send the Official Invoice PDF (NO total amount in text!)
@@ -1299,7 +1366,7 @@ export async function runWhatsAppAiCloser(args: {
         explicitBeamChoice === 'tbeam' ? 'Prestressed T-Beams' : 'Flat Precast Beams';
 
       finalReply =
-        `Here is your official *${chosenLabel}* quotation / proforma invoice PDF for *${displayArea.toFixed(1)} m²*${savedQuote ? ` (Ref: ${savedQuote.invoiceNumber})` : ''}.\n` +
+        `Here is your official *${chosenLabel}* quotation / proforma invoice PDF for *${(analysis as any).extractedAreaSqft ? `${Number((analysis as any).extractedAreaSqft).toLocaleString('en-KE')} sq.ft (${displayArea.toFixed(1)} m²)` : `${displayArea.toFixed(1)} m²`}*${savedQuote ? ` (Ref: ${savedQuote.invoiceNumber})` : ''}.\n` +
         (savedQuote ? `📄 View / Download Invoice PDF: ${savedQuote.pdfUrl}\n` : '') +
         `Share your house plan anytime so our engineer confirms exact spans.`;
     }
@@ -1318,6 +1385,7 @@ export async function runWhatsAppAiCloser(args: {
     extractedRooms: currentRooms,
     extractedAreaSqm: currentArea,
     extractedBeamsOnly: currentBeamsOnly,
+    photoAttachments: (analysis as any).photoAttachments,
     bothSystemsComparison,
     usedFallback,
     savedQuote,
