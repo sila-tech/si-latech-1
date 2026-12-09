@@ -141,7 +141,7 @@ export async function loadLivePricingRates(): Promise<Record<string, number>> {
 const KNOWN_KENYA_TOWNS = [
   'Ruiru', 'Kiambu', 'Thika', 'Juja', 'Kamulu', 'Ruai', 'Joska', 'Malaa', 'Utawala',
   'Nairobi', 'Kikuyu', 'Limuru', 'Karen', 'Ngong', 'Ongata Rongai', 'Rongai', 'Kitengela',
-  'Syokimau', 'Athi River', 'Machakos', 'Nyeri', 'Karatina', 'Meru', 'Embu', 'Isiolo',
+  'Syokimau', 'Athi River', 'Machakos', 'Nyeri', 'Karatina', 'Meru', 'Timau', 'Embu', 'Isiolo',
   'Nanyuki', 'Nyahururu', 'Nakuru', 'Naivasha', 'Muranga', "Murang'a", 'Kenol', 'Kirinyaga',
   'Kerugoya', 'Mombasa', 'Kilifi', 'Malindi', 'Kisumu', 'Eldoret', 'Kakamega', 'Kisii',
 ];
@@ -335,18 +335,20 @@ function regexFallbackAnalyze(
     }
   }
 
-  // Detect room dimensions: e.g. "4x5", "4.5m by 3.2m", "12ft x 15ft"
+  // Detect room dimensions: e.g. "4x5", "4.5m by 3.2m", "30by 30 ft", "43ft by 13ft and 20ft by 15ft", "43*13 ft"
   const roomMatches = Array.from(
     message.matchAll(
-      /(\d+(?:\.\d+)?)\s*(m|meters|metres|ft|feet|')?\s*(?:x|×|by|\*)\s*(\d+(?:\.\d+)?)\s*(m|meters|metres|ft|feet|')?/gi
+      /(\d+(?:\.\d+)?)\s*(m|meters?|metres?|ft|feet|')?\s*(?:x|×|by|\*)\s*(\d+(?:\.\d+)?)\s*(m|meters?|metres?|ft|feet|')?/gi
     )
   );
   const extractedRooms: Array<{ name: string; length: number; width: number }> = [];
+  let hasFeetRooms = false;
   roomMatches.forEach((m, idx) => {
     let a = parseFloat(m[1]);
     let b = parseFloat(m[3]);
     const isFeet = /ft|feet|'/i.test(m[2] || '') || /ft|feet|'/i.test(m[4] || '');
     if (isFeet) {
+      hasFeetRooms = true;
       a = Number((a * 0.3048).toFixed(2));
       b = Number((b * 0.3048).toFixed(2));
     }
@@ -373,6 +375,10 @@ function regexFallbackAnalyze(
         extractedAreaSqm = area;
       }
     }
+  } else if (hasFeetRooms) {
+    // Compute original total sq.ft for clear display alongside converted m²
+    const totalSqmFromRooms = extractedRooms.reduce((s, r) => s + r.length * r.width, 0);
+    extractedAreaSqft = Math.round(totalSqmFromRooms / 0.092903);
   }
 
   if (extractedRooms.length > 0 || extractedAreaSqm) {
@@ -511,6 +517,97 @@ function regexFallbackAnalyze(
         replyText: applyLiveRateVariables(rule.reply, rates, perSqm),
       };
     }
+  }
+
+  // Real-client pattern: M-Pesa / Bank payment confirmation received
+  if (/\b(confirmed.*(?:bill\s*payment|sent\s*to|paid\s*to|promax)|mpesa\s*ref|payment\s*confirmed)\b/i.test(lower)) {
+    return {
+      intent: 'PRODUCT_INFO',
+      shouldReply: true,
+      confidence: 'high',
+      extractedName,
+      extractedLocation: extractedLocation || historyLocation,
+      extractedBeamType,
+      replyText: `Received with thanks! We have noted your payment and will update you on casting and dispatch.`,
+    };
+  }
+
+  // Real-client pattern: Client asks for Paybill / account details directly
+  if (/\b(paybill|pay\s*bill|account\s*(?:no|number)|till\s*number|mpesa\s*details|bank\s*details|where\s*do\s*i\s*pay)\b/i.test(lower)) {
+    return {
+      intent: 'PRODUCT_INFO',
+      shouldReply: true,
+      confidence: 'high',
+      extractedName,
+      extractedLocation: extractedLocation || historyLocation,
+      extractedBeamType,
+      replyText: `Paybill: 247247, Account: 07766 (Promax EcoSlabs). Kindly share the confirmation message once done.`,
+    };
+  }
+
+  // Real-client pattern: Discount / price negotiation ("Na hiyo bei yenu ni final?", "discounted quotation", "punguza")
+  if (/\b(bei.*final|final\s*price|discount|discounted|punguz|negotiable|reduce\s*(?:the\s*)?price|best\s*price|lower\s*price)\b/i.test(lower)) {
+    return {
+      intent: 'PRICE_INQUIRY',
+      shouldReply: true,
+      confidence: 'high',
+      extractedName,
+      extractedLocation: extractedLocation || historyLocation,
+      extractedBeamType,
+      replyText: `We can look at adjusting it slightly for your order. Let me review and send you an updated quote shortly.`,
+    };
+  }
+
+  // Real-client pattern: Client already has remaining blocks on site ("I have some blocks that remained")
+  if (/\b(blocks?\s*(?:that\s*)?remain|remained\s*blocks?|remaining\s*blocks?|already\s*have\s*blocks?|nina\s*blocks?)\b/i.test(lower)) {
+    return {
+      intent: 'PRICE_INQUIRY',
+      shouldReply: true,
+      confidence: 'high',
+      extractedName,
+      extractedLocation: extractedLocation || historyLocation,
+      extractedBeamType,
+      replyText: `About how many blocks do you have remaining so we can deduct them from your quote?`,
+    };
+  }
+
+  // Real-client pattern: Client asks what other materials are needed ("Which other materials are needed?")
+  if (/\b(other\s*materials?|what\s*else\s*(?:is\s*needed|do\s*i\s*need)|additional\s*materials?|extra\s*materials?)\b/i.test(lower)) {
+    return {
+      intent: 'PRODUCT_INFO',
+      shouldReply: true,
+      confidence: 'high',
+      extractedName,
+      extractedLocation: extractedLocation || historyLocation,
+      extractedBeamType,
+      replyText: `You will need 3x2 timber for simple shuttering and props (for flat beams), plus cement, sand, ballast, and BRC A142 for concreting.`,
+    };
+  }
+
+  // Real-client pattern: Transport / driver arrangement ("Get for me transport", "Mliongea na driver?")
+  if (/\b(get\s*(?:for\s*)?me\s*transport|arrange\s*transport|mliongea\s*na\s*driver|driver\s*(?:contact|number|ready)|book\s*transport)\b/i.test(lower)) {
+    return {
+      intent: 'PRODUCT_INFO',
+      shouldReply: true,
+      confidence: 'high',
+      extractedName,
+      extractedLocation: extractedLocation || historyLocation,
+      extractedBeamType,
+      replyText: `Sure, let me check with our transport team and get back to you with the driver details.`,
+    };
+  }
+
+  // Real-client pattern: Client will review / consult partner and call back
+  if (/\b(review\s*(?:it\s*)?with|consult\s*(?:my\s*)?|talk\s*to\s*my\s*(?:partner|wife|husband|fundi|engineer)|will\s*(?:call|get\s*back)|over\s*the\s*weekend)\b/i.test(lower)) {
+    return {
+      intent: 'PRODUCT_INFO',
+      shouldReply: true,
+      confidence: 'high',
+      extractedName,
+      extractedLocation: extractedLocation || historyLocation,
+      extractedBeamType,
+      replyText: `Sure, take your time and feel free to call or text whenever you're ready. Have a good day!`,
+    };
   }
 
   // Rule 6: Granular 1-2 line direct human answers for specific Kenyan site & technical questions
@@ -703,7 +800,7 @@ function regexFallbackAnalyze(
     };
   }
 
-  if (/\b(where\s*(?:are|is)|location|located|directions|address|office\s*location|your\s*yard)\b/i.test(lower)) {
+  if (/\b(where\s*(?:are|is)|mko\s*(?:located\s*)?(?:wapi|wpy)|uko\s*(?:wapi|wpy)|located\s*(?:where|wapi|wpy)|location|located|directions|address|office\s*location|your\s*yard)\b/i.test(lower)) {
     return {
       intent: 'BOOK_INSPECTION',
       shouldReply: true,
