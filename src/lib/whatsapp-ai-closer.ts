@@ -145,11 +145,56 @@ const KNOWN_KENYA_TOWNS = [
   'Kerugoya', 'Mombasa', 'Kilifi', 'Malindi', 'Kisumu', 'Eldoret', 'Kakamega', 'Kisii',
 ];
 
+export interface CustomTrainingRule {
+  id: string;
+  triggers: string[];
+  reply: string;
+  active: boolean;
+}
+
+async function loadCustomTrainingRules(): Promise<CustomTrainingRule[]> {
+  try {
+    const db = getServerDb();
+    const snap = await getDoc(doc(db, 'settings', 'whatsapp'));
+    if (snap.exists()) {
+      const list = snap.data()?.trainingRules;
+      if (Array.isArray(list)) {
+        return list
+          .filter((r: any) => r && r.active !== false && Array.isArray(r.triggers) && typeof r.reply === 'string' && r.reply.trim())
+          .map((r: any) => ({
+            id: String(r.id || ''),
+            triggers: r.triggers.map((t: any) => String(t).trim().toLowerCase()).filter(Boolean),
+            reply: String(r.reply).trim(),
+            active: true,
+          }));
+      }
+    }
+  } catch {
+    // non-fatal
+  }
+  return [];
+}
+
+function applyLiveRateVariables(
+  template: string,
+  rates: Record<string, number>,
+  perSqm: ReturnType<typeof calculatePerSqmPricing>
+): string {
+  return template
+    .replace(/\{flat_beam_rate\}/gi, String(rates.beamFlatRate))
+    .replace(/\{tbeam_rate\}/gi, String(rates.beamTbeamRate))
+    .replace(/\{flat_block_rate\}/gi, String(rates.blockFlatRate))
+    .replace(/\{tbeam_block_rate\}/gi, String(rates.blockTbeamRate))
+    .replace(/\{flat_sqm\}/gi, Math.round(perSqm.flat.clientQuoteSupplyPerSqm).toLocaleString('en-KE'))
+    .replace(/\{tbeam_sqm\}/gi, Math.round(perSqm.tbeam.clientQuoteSupplyPerSqm).toLocaleString('en-KE'));
+}
+
 function regexFallbackAnalyze(
   message: string,
   history: WhatsAppChatTurn[],
   context: ThreadLeadContext,
-  rates: Record<string, number>
+  rates: Record<string, number>,
+  customRules: CustomTrainingRule[] = []
 ): {
   intent: AiCloserOutput['intent'];
   shouldReply: boolean;
@@ -424,8 +469,23 @@ function regexFallbackAnalyze(
     };
   }
 
-  // Rule 6: Deep Kenyan construction & SilaPrecast system terminology (short & direct)
-  if (/\b(koroga|topping|screed|brc|a142|chuma|ring\s*beam|bearing|starter\s*bar|props?|trappers?|soffit|plaster|span|c50|bs\s*8110|structural|load|weight|tonnage)\b/i.test(lower)) {
+  // 0. Check Simon's Custom Trained Rules from /admin -> WhatsApp AI (Zero-API, instant learning!)
+  for (const rule of customRules) {
+    if (rule.triggers.some((t) => t.length >= 2 && lower.includes(t))) {
+      return {
+        intent: 'PRODUCT_INFO',
+        shouldReply: true,
+        confidence: 'high',
+        extractedName,
+        extractedLocation,
+        extractedBeamType,
+        replyText: applyLiveRateVariables(rule.reply, rates, perSqm),
+      };
+    }
+  }
+
+  // Rule 6: Granular 1-2 line direct answers for specific Kenyan site & technical questions (answer ONLY what was asked!)
+  if (/\bhow\s*many\s*blocks?\b|\bblocks?\s*per\s*(?:sqm|m2|m²|square)\b/i.test(lower)) {
     return {
       intent: 'PRODUCT_INFO',
       shouldReply: true,
@@ -433,15 +493,11 @@ function regexFallbackAnalyze(
       extractedName,
       extractedLocation,
       extractedBeamType,
-      replyText:
-        `• *T-Beams (150mm, C50):* Zero formwork/props, spans up to 6.5m+, 100–150mm wall bearing.\n` +
-        `• *Flat Beams (150mm):* No trappers, light propping only, spans up to 4.0m, level soffit.\n` +
-        `• *Topping:* 50mm koroga (1:2:4) + BRC A142 over hollow blocks.\n` +
-        `Share your house plan or m² for a quick quote!`,
+      replyText: `It takes about *7.5 hollow blocks per m²* (120mm for Flat Beams, 150mm for T-Beams). Do you have your house plan or m²?`,
     };
   }
 
-  if (/\bcabro|paving|wall\s*panel|perimeter|fenc|turnkey|hollow\s*block|precast|beam|slab|ecoslab/i.test(lower) && !/\bprice|cost|how much|bei|ngapi|quote|quotation|rate|sqm|square/i.test(lower)) {
+  if (/\b(koroga|topping|screed|brc|a142|chuma|concrete\s*mix)\b/i.test(lower)) {
     return {
       intent: 'PRODUCT_INFO',
       shouldReply: true,
@@ -449,13 +505,11 @@ function regexFallbackAnalyze(
       extractedName,
       extractedLocation,
       extractedBeamType,
-      replyText:
-        `We supply *Flat Precast Beams*, *Prestressed T-Beams*, *Hollow Blocks*, *Cabros*, and *Precast Wall Panels* from Ruiru.\n` +
-        `Share your house plan or total m² (and town) for a quick quote!`,
+      replyText: `We cast a *50mm (2-inch) concrete topping (1:2:4 mix)* reinforced with *BRC Mesh A142* directly over the beams and blocks.`,
     };
   }
 
-  if (/\bdeposit|payment|pay|terms|delivery|transport|lorry|truck|days|how long|duration/i.test(lower)) {
+  if (/\b(formwork|trappers?|props?|propping|support|timber|plywood)\b/i.test(lower)) {
     return {
       intent: 'PRODUCT_INFO',
       shouldReply: true,
@@ -463,9 +517,103 @@ function regexFallbackAnalyze(
       extractedName,
       extractedLocation,
       extractedBeamType,
-      replyText:
-        `Terms: *50% deposit* to start casting, *50% balance* before dispatch from Ruiru (slabs install in 1–2 days; transport depends on tonnage & town).\n` +
-        `What is your site town and slab size (m²)?`,
+      replyText: `*T-Beams* need *zero formwork and zero props*. *Flat Beams* need no trappers — only light temporary propping.`,
+    };
+  }
+
+  if (/\b(max(?:imum)?\s*span|longest\s*beam|span|bearing|ring\s*beam|soffit|plaster|c50|bs\s*8110|structural|load|weight|tonnage)\b/i.test(lower)) {
+    return {
+      intent: 'PRODUCT_INFO',
+      shouldReply: true,
+      confidence: 'high',
+      extractedName,
+      extractedLocation,
+      extractedBeamType,
+      replyText: `Flat Beams span up to *4.0m* (level soffit ready for plaster); Prestressed T-Beams (C50/60, BS 8110) span up to *6.5m+* with 100–150mm wall bearing. Share your house plan if you'd like us to check your spans.`,
+    };
+  }
+
+  if (/\b(install|installation|labour|labor|fundi|workmanship|turnkey|complete\s*slab)\b/i.test(lower) && !/\bprice|cost|how much|bei|ngapi|quote|rate\b/i.test(lower)) {
+    return {
+      intent: 'PRODUCT_INFO',
+      shouldReply: true,
+      confidence: 'high',
+      extractedName,
+      extractedLocation,
+      extractedBeamType,
+      replyText: `Yes, we supply materials only OR full turnkey installation with our trained team (slabs install in 1–2 days). Which town is your site?`,
+    };
+  }
+
+  if (/\b(cabro|paving)\b/i.test(lower)) {
+    return {
+      intent: 'PRODUCT_INFO',
+      shouldReply: true,
+      confidence: 'high',
+      extractedName,
+      extractedLocation,
+      extractedBeamType,
+      replyText: `Yes, we supply heavy-duty *60mm & 80mm Concrete Cabros* (35–50 MPa) from our Ruiru yard. How many m² do you need, and which town?`,
+    };
+  }
+
+  if (/\b(wall\s*panel|perimeter|fenc)\b/i.test(lower)) {
+    return {
+      intent: 'PRODUCT_INFO',
+      shouldReply: true,
+      confidence: 'high',
+      extractedName,
+      extractedLocation,
+      extractedBeamType,
+      replyText: `Yes, we supply *Precast Concrete Wall Panels* (100–150mm) for fast perimeter walls. What is the perimeter length and site town?`,
+    };
+  }
+
+  if (/\b(deposit|payment|pay|terms|mpesa|bank)\b/i.test(lower)) {
+    return {
+      intent: 'PRODUCT_INFO',
+      shouldReply: true,
+      confidence: 'high',
+      extractedName,
+      extractedLocation,
+      extractedBeamType,
+      replyText: `Our terms are *50% deposit* to start casting and *50% balance* before dispatch from Ruiru.`,
+    };
+  }
+
+  if (/\b(delivery|transport|usafiri|lorry|truck)\b/i.test(lower)) {
+    return {
+      intent: 'PRODUCT_INFO',
+      shouldReply: true,
+      confidence: 'high',
+      extractedName,
+      extractedLocation,
+      extractedBeamType,
+      replyText: `We deliver nationwide from Ruiru. Transport depends on slab tonnage and distance — which town is your site?`,
+    };
+  }
+
+  if (/\b(how\s*long|duration|days|lead\s*time|casting\s*time)\b/i.test(lower)) {
+    return {
+      intent: 'PRODUCT_INFO',
+      shouldReply: true,
+      confidence: 'high',
+      extractedName,
+      extractedLocation,
+      extractedBeamType,
+      replyText: `Once materials arrive on site, typical residential slabs are laid in *1–2 days*. When are you planning to cast?`,
+    };
+  }
+
+  if (/\b(hollow\s*block|precast|beam|slab|ecoslab)\b/i.test(lower) && !/\bprice|cost|how much|bei|ngapi|quote|quotation|rate|sqm|square\b/i.test(lower)) {
+    return {
+      intent: 'PRODUCT_INFO',
+      shouldReply: true,
+      confidence: 'high',
+      extractedName,
+      extractedLocation,
+      extractedBeamType,
+      replyText: `We supply *Flat Precast Beams*, *Prestressed T-Beams*, and *Hollow Blocks* from Ruiru. Share your house plan or m² for an official quote PDF.`,
     };
   }
 
@@ -478,9 +626,9 @@ function regexFallbackAnalyze(
       extractedLocation,
       extractedBeamType,
       replyText:
-        `• *Flat Beams* (~KES ${flatSupply}/m²): Budget-friendly, no trappers, light props, spans up to 4.0m.\n` +
-        `• *T-Beams* (~KES ${tbeamSupply}/m²): Zero formwork & zero props, spans up to 6.5m+.\n` +
-        `Share your house plan or m² and I'll calculate both for you!`,
+        `• *Flat Beams* (~KES ${flatSupply}/m²): Budget-friendly, no trappers, light props, up to 4.0m spans.\n` +
+        `• *T-Beams* (~KES ${tbeamSupply}/m²): Zero formwork & zero props, up to 6.5m+ spans.\n` +
+        `Which one would you like an official quote PDF for?`,
     };
   }
 
@@ -500,7 +648,7 @@ function regexFallbackAnalyze(
     };
   }
 
-  if (/\binspect|visit|site|engineer|fundi|location|where|office|ruiru/i.test(lower)) {
+  if (/\b(where\s*(?:are|is)|location|located|directions|address|office\s*location|your\s*yard)\b/i.test(lower)) {
     return {
       intent: 'BOOK_INSPECTION',
       shouldReply: true,
@@ -508,9 +656,19 @@ function regexFallbackAnalyze(
       extractedName,
       extractedLocation,
       extractedBeamType,
-      replyText:
-        `Our yard & office is in *Ruiru, behind Rubis Petrol Station*, and we deliver & do site visits nationwide.\n` +
-        `Which town is your site, and do you have your house plan or m²?`,
+      replyText: `Our factory yard & office is in *Ruiru, behind Rubis Petrol Station*, and we deliver nationwide. Which town is your site?`,
+    };
+  }
+
+  if (/\b(inspect|visit|site|engineer|measure)\b/i.test(lower)) {
+    return {
+      intent: 'BOOK_INSPECTION',
+      shouldReply: true,
+      confidence: 'high',
+      extractedName,
+      extractedLocation,
+      extractedBeamType,
+      replyText: `Yes, our engineer can visit your site for measurements. Which town is the site, and which day works for you?`,
     };
   }
 
@@ -1018,17 +1176,24 @@ export async function runWhatsAppAiCloser(args: {
   autoSaveQuote?: boolean;
   isSimulation?: boolean;
 }): Promise<AiCloserOutput> {
-  const rates = await loadLivePricingRates();
+  const [rates, customRules] = await Promise.all([
+    loadLivePricingRates(),
+    loadCustomTrainingRules(),
+  ]);
   const perSqm = calculatePerSqmPricing(rates);
   const hasPreviousConversation = args.history.length > 0;
 
-  // 1. Run Gemini structured sales closer (with automatic deterministic fallback)
-  let analysis = await callGeminiCloser(args.message, args.history, args.context, rates);
+  // 1. Run Zero-API Local SilaPrecast Brain ($0/mo, instant, custom-trained via /admin)
+  //    Optional Gemini LLM is only used if WHATSAPP_USE_GEMINI=true is explicitly enabled.
+  const useGemini = process.env.WHATSAPP_USE_GEMINI === 'true';
+  let analysis = useGemini
+    ? await callGeminiCloser(args.message, args.history, args.context, rates)
+    : null;
   let usedFallback = false;
 
   if (!analysis) {
-    usedFallback = true;
-    analysis = regexFallbackAnalyze(args.message, args.history, args.context, rates);
+    usedFallback = !useGemini ? false : true;
+    analysis = regexFallbackAnalyze(args.message, args.history, args.context, rates, customRules);
   }
 
   const finalName = analysis.extractedName || args.context.clientName || 'Valued Client';

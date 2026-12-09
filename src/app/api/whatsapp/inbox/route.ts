@@ -64,6 +64,7 @@ export async function PATCH(req: NextRequest) {
         defaultBeamType: body.defaultBeamType,
         autoSendQuotePdf: body.autoSendQuotePdf,
         autoPauseOnHumanReply: body.autoPauseOnHumanReply,
+        trainingRules: body.trainingRules,
       });
       return NextResponse.json({
         ok: true,

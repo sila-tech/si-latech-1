@@ -98,6 +98,13 @@ interface WhatsAppMessageRecord {
   deliveryError?: string;
 }
 
+interface WhatsAppTrainingRule {
+  id: string;
+  triggers: string[];
+  reply: string;
+  active: boolean;
+}
+
 interface WhatsAppSettings {
   aiMode: WhatsAppAiMode;
   provider: 'ycloud' | 'meta_cloud';
@@ -105,6 +112,7 @@ interface WhatsAppSettings {
   defaultBeamType: 'flat' | 'tbeam';
   autoSendQuotePdf: boolean;
   autoPauseOnHumanReply: boolean;
+  trainingRules?: WhatsAppTrainingRule[];
 }
 
 interface ProviderStatus {
@@ -297,6 +305,12 @@ export function WhatsAppAiInbox({
   const [quickBeamType, setQuickBeamType] = useState<'flat' | 'tbeam'>('flat');
   const [quickLocation, setQuickLocation] = useState('');
   const [generatingQuickQuote, setGeneratingQuickQuote] = useState(false);
+
+  // Zero-API Custom AI Training Rules Drawer ($0/mo)
+  const [showTrainingDrawer, setShowTrainingDrawer] = useState(false);
+  const [newRuleTriggers, setNewRuleTriggers] = useState('');
+  const [newRuleReply, setNewRuleReply] = useState('');
+  const [savingRules, setSavingRules] = useState(false);
 
   // Private AI Training Simulator state
   const [simMessages, setSimMessages] = useState<SimMessage[]>([
@@ -561,6 +575,60 @@ export function WhatsAppAiInbox({
     }
   };
 
+  const saveTrainingRules = async (nextRules: WhatsAppTrainingRule[], successMsg: string) => {
+    setSavingRules(true);
+    try {
+      const res = await fetch('/api/whatsapp/inbox', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', ...getAdminAuthHeaders() },
+        body: JSON.stringify({ scope: 'settings', trainingRules: nextRules }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) throw new Error(data.error || 'Failed to save training rule');
+      setSettings(data.settings);
+      toast({ title: successMsg });
+    } catch (err: any) {
+      toast({ title: 'Save Error', description: err?.message, variant: 'destructive' });
+    } finally {
+      setSavingRules(false);
+    }
+  };
+
+  const handleAddTrainingRule = async () => {
+    const triggers = newRuleTriggers
+      .split(',')
+      .map((s) => s.trim())
+      .filter((s) => s.length >= 2);
+    const reply = newRuleReply.trim();
+    if (triggers.length === 0 || !reply) {
+      toast({
+        title: 'Enter trigger words and a short English reply',
+        variant: 'destructive',
+      });
+      return;
+    }
+    const existing = settings.trainingRules || [];
+    const nextRules: WhatsAppTrainingRule[] = [
+      { id: `rule-${Date.now()}`, triggers, reply, active: true },
+      ...existing,
+    ];
+    await saveTrainingRules(nextRules, 'AI Trained! Rule Active Immediately ($0/mo)');
+    setNewRuleTriggers('');
+    setNewRuleReply('');
+  };
+
+  const handleDeleteTrainingRule = async (id: string) => {
+    const nextRules = (settings.trainingRules || []).filter((r) => r.id !== id);
+    await saveTrainingRules(nextRules, 'Training Rule Removed');
+  };
+
+  const handleToggleTrainingRule = async (id: string) => {
+    const nextRules = (settings.trainingRules || []).map((r) =>
+      r.id === id ? { ...r, active: !r.active } : r
+    );
+    await saveTrainingRules(nextRules, 'Training Rule Updated');
+  };
+
   const handleQuickQuote = async () => {
     if (!selectedThread) return;
     const areaNum = parseFloat(quickAreaSqm);
@@ -755,6 +823,26 @@ export function WhatsAppAiInbox({
               <Button
                 size="sm"
                 variant="secondary"
+                onClick={() => setShowTrainingDrawer((v) => !v)}
+                className="h-8 bg-amber-400/20 hover:bg-amber-400/30 text-amber-100 border border-amber-300/40 text-xs font-bold"
+              >
+                <Bot className="mr-1.5 h-3.5 w-3.5 text-amber-300" />
+                Train AI ($0/mo)
+                {(settings.trainingRules || []).length > 0 && (
+                  <span className="ml-1.5 rounded-full bg-amber-300/30 px-1.5 text-[10px]">
+                    {(settings.trainingRules || []).length}
+                  </span>
+                )}
+                {showTrainingDrawer ? (
+                  <ChevronUp className="ml-1 h-3.5 w-3.5" />
+                ) : (
+                  <ChevronDown className="ml-1 h-3.5 w-3.5" />
+                )}
+              </Button>
+
+              <Button
+                size="sm"
+                variant="secondary"
                 onClick={() => setShowSetupGuide((v) => !v)}
                 className="h-8 bg-white/15 hover:bg-white/25 text-white border border-white/20 text-xs font-bold"
               >
@@ -769,6 +857,116 @@ export function WhatsAppAiInbox({
             </div>
           </div>
         </div>
+
+        {/* Collapsible Zero-API AI Training Rules Drawer ($0/mo — No Paid API Required!) */}
+        {showTrainingDrawer && (
+          <div className="border-b border-amber-200 bg-amber-50/70 px-5 py-4 text-xs text-slate-800 space-y-3">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <h3 className="font-black text-amber-950 text-sm flex items-center gap-1.5">
+                  <Bot className="h-4 w-4 text-amber-700" />
+                  Train Your Zero-API WhatsApp AI ($0/month — Instant Learning)
+                </h3>
+                <p className="text-slate-600 mt-0.5">
+                  Teach the AI how to answer real client phrases in short English without any paid API.
+                  Supports live price tags:{' '}
+                  <code className="font-mono bg-white px-1 rounded border border-amber-200">{'{flat_beam_rate}'}</code>{' '}
+                  <code className="font-mono bg-white px-1 rounded border border-amber-200">{'{tbeam_rate}'}</code>{' '}
+                  <code className="font-mono bg-white px-1 rounded border border-amber-200">{'{flat_block_rate}'}</code>{' '}
+                  <code className="font-mono bg-white px-1 rounded border border-amber-200">{'{flat_sqm}'}</code>{' '}
+                  <code className="font-mono bg-white px-1 rounded border border-amber-200">{'{tbeam_sqm}'}</code>
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5 bg-white p-3 rounded-xl border border-amber-200/80">
+              <div className="md:col-span-5 space-y-1">
+                <label className="font-bold text-slate-700 block text-[11px]">
+                  When client asks / says (comma-separated words or Swahili/English phrases)
+                </label>
+                <Input
+                  value={newRuleTriggers}
+                  onChange={(e) => setNewRuleTriggers(e.target.value)}
+                  placeholder="e.g. warranty, guarantee, how many years, durability"
+                  className="h-8 text-xs"
+                />
+              </div>
+              <div className="md:col-span-5 space-y-1">
+                <label className="font-bold text-slate-700 block text-[11px]">
+                  AI Short English Reply
+                </label>
+                <Input
+                  value={newRuleReply}
+                  onChange={(e) => setNewRuleReply(e.target.value)}
+                  placeholder="e.g. Our BS 8110 precast beams last 50+ years. Share your house plan for a quote!"
+                  className="h-8 text-xs"
+                />
+              </div>
+              <div className="md:col-span-2 flex items-end">
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={handleAddTrainingRule}
+                  disabled={savingRules}
+                  className="w-full h-8 bg-[#095388] hover:bg-[#073F68] text-white font-bold text-xs rounded-lg"
+                >
+                  {savingRules ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1" /> : null}
+                  Save Rule
+                </Button>
+              </div>
+            </div>
+
+            {(settings.trainingRules || []).length === 0 ? (
+              <p className="text-[11px] text-slate-500 italic">
+                No custom rules added yet — built-in SilaPrecast Brain (unit rates, beams-only, Swahili/Sheng math, invoice PDFs, spans, koroga, delivery, terms) is already active at $0/month.
+              </p>
+            ) : (
+              <div className="space-y-1.5 max-h-52 overflow-y-auto">
+                {(settings.trainingRules || []).map((rule) => (
+                  <div
+                    key={rule.id}
+                    className={`rounded-lg border px-3 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2 ${
+                      rule.active ? 'bg-white border-amber-200' : 'bg-slate-50 border-slate-200 opacity-60'
+                    }`}
+                  >
+                    <div className="min-w-0 space-y-0.5">
+                      <div className="flex flex-wrap gap-1">
+                        {rule.triggers.map((t, i) => (
+                          <Badge key={i} variant="outline" className="text-[10px] font-mono bg-amber-50 border-amber-200 text-amber-900">
+                            {t}
+                          </Badge>
+                        ))}
+                      </div>
+                      <p className="text-slate-800 font-medium text-[11.5px]">{rule.reply}</p>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => handleToggleTrainingRule(rule.id)}
+                        disabled={savingRules}
+                        className="h-7 px-2 text-[10px] font-bold"
+                      >
+                        {rule.active ? 'Active' : 'Paused'}
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => handleDeleteTrainingRule(rule.id)}
+                        disabled={savingRules}
+                        className="h-7 px-2 text-rose-600 border-rose-200 hover:bg-rose-50"
+                      >
+                        <Trash2 className="h-3 w-3" />
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Collapsible 2-Min YCloud Coexistence Setup Drawer */}
         {showSetupGuide && (

@@ -40,6 +40,13 @@ function getServerDb() {
 
 export type WhatsAppAiMode = 'off' | 'copilot' | 'autopilot';
 
+export interface WhatsAppTrainingRule {
+  id: string;
+  triggers: string[];
+  reply: string;
+  active: boolean;
+}
+
 export interface WhatsAppSettings {
   aiMode: WhatsAppAiMode;
   provider: 'ycloud' | 'meta_cloud';
@@ -47,6 +54,7 @@ export interface WhatsAppSettings {
   defaultBeamType: 'flat' | 'tbeam';
   autoSendQuotePdf: boolean;
   autoPauseOnHumanReply: boolean;
+  trainingRules?: WhatsAppTrainingRule[];
   updatedAt?: string;
 }
 
@@ -57,6 +65,7 @@ export const DEFAULT_WHATSAPP_SETTINGS: WhatsAppSettings = {
   defaultBeamType: 'flat',
   autoSendQuotePdf: true,
   autoPauseOnHumanReply: true,
+  trainingRules: [],
 };
 
 export interface WhatsAppQuoteSummary {
@@ -278,6 +287,16 @@ export async function getWhatsAppSettings(): Promise<WhatsAppSettings> {
           data.autoPauseOnHumanReply !== undefined
             ? Boolean(data.autoPauseOnHumanReply)
             : DEFAULT_WHATSAPP_SETTINGS.autoPauseOnHumanReply,
+        trainingRules: Array.isArray(data.trainingRules)
+          ? data.trainingRules
+              .filter((r: any) => r && Array.isArray(r.triggers) && typeof r.reply === 'string')
+              .map((r: any) => ({
+                id: String(r.id || `rule-${Date.now()}`),
+                triggers: r.triggers.map((t: any) => String(t).trim()).filter(Boolean),
+                reply: String(r.reply).trim(),
+                active: r.active !== false,
+              }))
+          : [],
         updatedAt: data.updatedAt,
       };
     }
@@ -308,6 +327,16 @@ export async function saveWhatsAppSettings(
       patch.autoPauseOnHumanReply !== undefined
         ? Boolean(patch.autoPauseOnHumanReply)
         : current.autoPauseOnHumanReply,
+    trainingRules: Array.isArray(patch.trainingRules)
+      ? patch.trainingRules
+          .filter((r) => r && Array.isArray(r.triggers) && typeof r.reply === 'string' && r.reply.trim())
+          .map((r) => ({
+            id: String(r.id || `rule-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`),
+            triggers: r.triggers.map((t) => String(t).trim()).filter(Boolean),
+            reply: String(r.reply).trim(),
+            active: r.active !== false,
+          }))
+      : current.trainingRules || [],
     updatedAt: new Date().toISOString(),
   };
 
