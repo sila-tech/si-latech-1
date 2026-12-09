@@ -403,8 +403,7 @@ function regexFallbackAnalyze(
       extractedLocation,
       extractedBeamType,
       replyText:
-        `Thanks${extractedName || context.clientName ? ` ${extractedName || context.clientName}` : ''}, we've received your plan! 📐\n` +
-        `Our engineer will review it. If you know the total m² and site town, share them for an instant estimate.`,
+        `Thanks${extractedName || context.clientName ? ` ${extractedName || context.clientName}` : ''}, got your plan. Our engineer will go through it and get back to you. If you already know the total size and site town, you can share them too.`,
     };
   }
 
@@ -422,8 +421,7 @@ function regexFallbackAnalyze(
       extractedLocation,
       extractedBeamType,
       replyText:
-        `Hi${greetName ? ` ${greetName}` : ''}, thanks for your inspection & quote request!\n` +
-        `Please share your house plan (or total m²)${!extractedLocation ? ', site town,' : ''} and whether you prefer *Flat Beams* (~KES ${flatSupply}/m²) or *T-Beams* (~KES ${tbeamSupply}/m²).`,
+        `Hi${greetName ? ` ${greetName}` : ''}, thanks for reaching out! Please share your house plan or total size${!extractedLocation ? ', site town,' : ''} and let us know if you're looking at flat beams or T-beams.`,
     };
   }
 
@@ -431,10 +429,10 @@ function regexFallbackAnalyze(
   if (/\bbeams?\s*(only|tu|pekee)\b|\bonly\s*beams?\b/i.test(lower)) {
     const rateLine =
       activeBeamType === 'flat'
-        ? `Flat beams are *KES ${rates.beamFlatRate}/m*.`
+        ? `Flat beams are KES ${rates.beamFlatRate}/m.`
         : activeBeamType === 'tbeam'
-        ? `Prestressed T-beams are *KES ${rates.beamTbeamRate}/m*.`
-        : `Flat beams are *KES ${rates.beamFlatRate}/m* and T-beams are *KES ${rates.beamTbeamRate}/m*.`;
+        ? `T-beams are KES ${rates.beamTbeamRate}/m.`
+        : `Flat beams are KES ${rates.beamFlatRate}/m and T-beams are KES ${rates.beamTbeamRate}/m.`;
     return {
       intent: 'PRICE_INQUIRY',
       shouldReply: true,
@@ -442,7 +440,7 @@ function regexFallbackAnalyze(
       extractedName,
       extractedLocation,
       extractedBeamType,
-      replyText: `Sure, we supply beams only! ${rateLine}\nHow many pieces and what lengths do you need?`,
+      replyText: `Sure, we supply beams only. ${rateLine} How many pieces and what lengths do you need?`,
     };
   }
 
@@ -453,24 +451,23 @@ function regexFallbackAnalyze(
     let unitReply = '';
     if (activeBeamType === 'flat') {
       unitReply = asksBlockPrice && asksPerMetre
-        ? `Flat beams are *KES ${rates.beamFlatRate}/m* and blocks are *KES ${rates.blockFlatRate}* each.`
+        ? `Flat beams are KES ${rates.beamFlatRate}/m and blocks are KES ${rates.blockFlatRate} each.`
         : asksBlockPrice
-        ? `Flat beam hollow blocks are *KES ${rates.blockFlatRate}* each.`
-        : `Flat beams are *KES ${rates.beamFlatRate}/m*.`;
+        ? `Flat beam blocks are KES ${rates.blockFlatRate} each.`
+        : `Flat beams are KES ${rates.beamFlatRate}/m.`;
     } else if (activeBeamType === 'tbeam') {
       unitReply = asksBlockPrice && asksPerMetre
-        ? `T-beams are *KES ${rates.beamTbeamRate}/m* and blocks are *KES ${rates.blockTbeamRate}* each.`
+        ? `T-beams are KES ${rates.beamTbeamRate}/m and blocks are KES ${rates.blockTbeamRate} each.`
         : asksBlockPrice
-        ? `T-beam hollow blocks are *KES ${rates.blockTbeamRate}* each.`
-        : `Prestressed T-beams are *KES ${rates.beamTbeamRate}/m*.`;
+        ? `T-beam blocks are KES ${rates.blockTbeamRate} each.`
+        : `T-beams are KES ${rates.beamTbeamRate}/m.`;
     } else if (asksBlockPrice && asksPerMetre) {
       unitReply =
-        `Flat beams: *KES ${rates.beamFlatRate}/m* · Blocks: *KES ${rates.blockFlatRate}* each\n` +
-        `T-beams: *KES ${rates.beamTbeamRate}/m* · Blocks: *KES ${rates.blockTbeamRate}* each`;
+        `Flat beams are KES ${rates.beamFlatRate}/m (blocks KES ${rates.blockFlatRate}), and T-beams are KES ${rates.beamTbeamRate}/m (blocks KES ${rates.blockTbeamRate}).`;
     } else if (asksBlockPrice) {
-      unitReply = `Flat beam blocks are *KES ${rates.blockFlatRate}* each, and T-beam blocks are *KES ${rates.blockTbeamRate}* each.`;
+      unitReply = `Flat beam blocks are KES ${rates.blockFlatRate} each, and T-beam blocks are KES ${rates.blockTbeamRate} each.`;
     } else {
-      unitReply = `Flat beams are *KES ${rates.beamFlatRate}/m* and prestressed T-beams are *KES ${rates.beamTbeamRate}/m*.`;
+      unitReply = `Flat beams are KES ${rates.beamFlatRate}/m and T-beams are KES ${rates.beamTbeamRate}/m.`;
     }
 
     return {
@@ -480,7 +477,7 @@ function regexFallbackAnalyze(
       extractedName,
       extractedLocation,
       extractedBeamType,
-      replyText: `${unitReply}\nDo you have your measurements or house plan?`,
+      replyText: `${unitReply} Do you have your measurements or house plan?`,
     };
   }
 
@@ -497,7 +494,7 @@ function regexFallbackAnalyze(
       extractedName,
       extractedLocation,
       extractedBeamType,
-      replyText: `Noted! Just reach out when you're ready and we'll arrange your order.`,
+      replyText: `No problem at all, just reach out whenever you're ready and we'll sort you out.`,
     };
   }
 
@@ -516,7 +513,7 @@ function regexFallbackAnalyze(
     }
   }
 
-  // Rule 6: Granular 1-2 line direct answers for specific Kenyan site & technical questions (answer ONLY what was asked!)
+  // Rule 6: Granular 1-2 line direct human answers for specific Kenyan site & technical questions
   if (/\bhow\s*many\s*blocks?\b|\bblocks?\s*per\s*(?:sqm|m2|m²|square)\b/i.test(lower)) {
     return {
       intent: 'PRODUCT_INFO',
@@ -525,7 +522,7 @@ function regexFallbackAnalyze(
       extractedName,
       extractedLocation,
       extractedBeamType,
-      replyText: `It takes about *7.5 hollow blocks per m²* (120mm for Flat Beams, 150mm for T-Beams). Do you have your house plan or m²?`,
+      replyText: `It takes about 7.5 blocks per m². Do you have your house plan or measurements?`,
     };
   }
 
@@ -537,7 +534,7 @@ function regexFallbackAnalyze(
       extractedName,
       extractedLocation,
       extractedBeamType,
-      replyText: `We cast a *50mm (2-inch) concrete topping (1:2:4 mix)* reinforced with *BRC Mesh A142* directly over the beams and blocks.`,
+      replyText: `We do a 50mm concrete topping (1:2:4 mix) with BRC A142 over the beams and blocks.`,
     };
   }
 
@@ -549,7 +546,7 @@ function regexFallbackAnalyze(
       extractedName,
       extractedLocation,
       extractedBeamType,
-      replyText: `*T-Beams* need *zero formwork and zero props*. *Flat Beams* need no trappers — only light temporary propping.`,
+      replyText: `T-beams need zero formwork and no props. Flat beams don't need trappers, just light temporary props.`,
     };
   }
 
@@ -561,7 +558,7 @@ function regexFallbackAnalyze(
       extractedName,
       extractedLocation,
       extractedBeamType,
-      replyText: `Flat Beams span up to *4.0m* (level soffit ready for plaster); Prestressed T-Beams (C50/60, BS 8110) span up to *6.5m+* with 100–150mm wall bearing. Share your house plan if you'd like us to check your spans.`,
+      replyText: `Flat beams go up to 4m and T-beams go up to 6.5m+ with 100-150mm wall bearing. Share your house plan if you'd like us to check your spans.`,
     };
   }
 
@@ -573,7 +570,7 @@ function regexFallbackAnalyze(
       extractedName,
       extractedLocation,
       extractedBeamType,
-      replyText: `Yes, we supply materials only OR full turnkey installation with our trained team (slabs install in 1–2 days). Which town is your site?`,
+      replyText: `Yes, we can supply materials only or handle full installation with our team (usually 1-2 days on site). Which town is your site?`,
     };
   }
 
@@ -585,7 +582,7 @@ function regexFallbackAnalyze(
       extractedName,
       extractedLocation,
       extractedBeamType,
-      replyText: `Yes, we supply heavy-duty *60mm & 80mm Concrete Cabros* (35–50 MPa) from our Ruiru yard. How many m² do you need, and which town?`,
+      replyText: `Yes, we supply 60mm and 80mm heavy-duty cabros from our Ruiru yard. How many m² do you need, and which town?`,
     };
   }
 
@@ -605,19 +602,18 @@ function regexFallbackAnalyze(
       photoAttachments: [
         {
           url: 'https://silaprecast.co.ke/visuals/tbeam-site-1.jpg',
-          caption: 'Prestressed T-Beam slab deck (Zero formwork)',
+          caption: 'T-Beam slab installation',
         },
         {
           url: 'https://silaprecast.co.ke/visuals/flat-beam-site-1.jpg',
-          caption: 'Flat Precast Beam & Hollow Block deck',
+          caption: 'Flat beam & hollow block deck',
         },
         {
           url: 'https://silaprecast.co.ke/visuals/tbeam-site-2.jpg',
-          caption: 'SilaPrecast & EcoSlabs full span project',
+          caption: 'Recent SilaPrecast slab project',
         },
       ],
-      replyText:
-        `Here are a few of our recent *SilaPrecast & EcoSlabs* projects! You can also view more on our portfolio: https://silaprecast.co.ke/portfolio`,
+      replyText: `Sure, here are a few of our recent projects. You can also see more at https://silaprecast.co.ke/portfolio`,
     };
   }
 
@@ -629,7 +625,7 @@ function regexFallbackAnalyze(
       extractedName,
       extractedLocation: extractedLocation || historyLocation,
       extractedBeamType,
-      replyText: `Yes, we supply precast concrete wall panels (100mm–150mm) for fast perimeter walls and partitions. What is your wall length/height and site town?`,
+      replyText: `Yes, we have precast wall panels (100mm-150mm) for perimeter walls and partitions. What is your wall length and site town?`,
     };
   }
 
@@ -641,7 +637,7 @@ function regexFallbackAnalyze(
       extractedName,
       extractedLocation,
       extractedBeamType,
-      replyText: `Our terms are *50% deposit* to start casting and *50% balance* before dispatch from Ruiru.`,
+      replyText: `We do 50% deposit to start casting and 50% balance before dispatch from Ruiru.`,
     };
   }
 
@@ -653,7 +649,7 @@ function regexFallbackAnalyze(
       extractedName,
       extractedLocation,
       extractedBeamType,
-      replyText: `We deliver nationwide from Ruiru. Transport depends on slab tonnage and distance — which town is your site?`,
+      replyText: `Yes, we deliver nationwide from Ruiru. Transport depends on tonnage and distance — which town is your site?`,
     };
   }
 
@@ -665,7 +661,7 @@ function regexFallbackAnalyze(
       extractedName,
       extractedLocation,
       extractedBeamType,
-      replyText: `Once materials arrive on site, typical residential slabs are laid in *1–2 days*. When are you planning to cast?`,
+      replyText: `Once materials arrive on site, most slabs take 1-2 days to lay. When are you planning to cast?`,
     };
   }
 
@@ -677,7 +673,7 @@ function regexFallbackAnalyze(
       extractedName,
       extractedLocation,
       extractedBeamType,
-      replyText: `We supply *Flat Precast Beams*, *Prestressed T-Beams*, and *Hollow Blocks* from Ruiru. Share your house plan or m² for an official quote PDF.`,
+      replyText: `We supply flat precast beams, T-beams, and hollow blocks from Ruiru. Share your house plan or measurements and we'll prepare a quote.`,
     };
   }
 
@@ -690,9 +686,7 @@ function regexFallbackAnalyze(
       extractedLocation,
       extractedBeamType,
       replyText:
-        `• *Flat Beams* (~KES ${flatSupply}/m²): Budget-friendly, no trappers, light props, up to 4.0m spans.\n` +
-        `• *T-Beams* (~KES ${tbeamSupply}/m²): Zero formwork & zero props, up to 6.5m+ spans.\n` +
-        `Which one would you like an official quote PDF for?`,
+        `Flat beams (~KES ${flatSupply}/m²) are more budget-friendly with light props and spans up to 4m. T-beams (~KES ${tbeamSupply}/m²) need zero formwork or props and span up to 6.5m+. Which one would you like a quote for?`,
     };
   }
 
@@ -705,10 +699,7 @@ function regexFallbackAnalyze(
       extractedLocation,
       extractedBeamType,
       replyText:
-        `Our live supply rates (beams & blocks):\n` +
-        `• *Flat Beams:* ~KES ${flatSupply}/m² (KES ${rates.beamFlatRate}/m · Blocks KES ${rates.blockFlatRate})\n` +
-        `• *T-Beams:* ~KES ${tbeamSupply}/m² (KES ${rates.beamTbeamRate}/m · Blocks KES ${rates.blockTbeamRate})\n` +
-        `Do you have your house plan or total m²?`,
+        `Flat beams supply is about KES ${flatSupply}/m² (KES ${rates.beamFlatRate}/m, blocks KES ${rates.blockFlatRate}) and T-beams about KES ${tbeamSupply}/m² (KES ${rates.beamTbeamRate}/m, blocks KES ${rates.blockTbeamRate}). Do you have your house plan or measurements?`,
     };
   }
 
@@ -720,7 +711,7 @@ function regexFallbackAnalyze(
       extractedName,
       extractedLocation,
       extractedBeamType,
-      replyText: `Our factory yard & office is in *Ruiru, behind Rubis Petrol Station*, and we deliver nationwide. Which town is your site?`,
+      replyText: `Our yard is in Ruiru, behind Rubis Petrol Station, and we deliver nationwide. Which town is your site?`,
     };
   }
 
@@ -732,7 +723,7 @@ function regexFallbackAnalyze(
       extractedName,
       extractedLocation,
       extractedBeamType,
-      replyText: `Yes, our engineer can visit your site for measurements. Which town is the site, and which day works for you?`,
+      replyText: `Yes, our engineer can come to your site for measurements. Which town is the site, and when works best for you?`,
     };
   }
 
@@ -1286,11 +1277,10 @@ export async function runWhatsAppAiCloser(args: {
   let finalReply = analysis.replyText;
 
   if (effectiveBeamsOnly) {
-    // BEAMS-ONLY ORDER (e.g. "10pcs za 4.5m" = 45m): NEVER write total KES in text — issue Official Quote / Proforma Invoice PDF!
+    // BEAMS-ONLY ORDER (e.g. "10pcs za 4.5m" = 45m): NEVER write total KES in text — send Quote PDF naturally!
     if (!explicitBeamChoice) {
       finalReply =
-        `Got your order for *${effectiveBeamsOnly.pieces} pcs × ${effectiveBeamsOnly.lengthM}m (${effectiveBeamsOnly.totalMetres}m)*!\n` +
-        `Should I prepare your official proforma invoice PDF for *Flat Beams* or *T-Beams*?`;
+        `Got it, ${effectiveBeamsOnly.pieces} pcs x ${effectiveBeamsOnly.lengthM}m (${effectiveBeamsOnly.totalMetres}m). Would you like a quote for flat beams or T-beams?`;
     } else {
       if (args.autoSaveQuote !== false) {
         savedQuote = await createAndSaveWhatsAppQuote({
@@ -1305,12 +1295,11 @@ export async function runWhatsAppAiCloser(args: {
         });
       }
 
-      const chosenLabel =
-        explicitBeamChoice === 'tbeam' ? 'Prestressed T-Beams' : 'Flat Precast Beams';
+      const chosenLabel = explicitBeamChoice === 'tbeam' ? 'T-beams' : 'flat beams';
       finalReply =
-        `Here is your official *${chosenLabel}* proforma invoice PDF for *${effectiveBeamsOnly.pieces} pcs × ${effectiveBeamsOnly.lengthM}m (${effectiveBeamsOnly.totalMetres}m)*${savedQuote ? ` (Ref: ${savedQuote.invoiceNumber})` : ''}.\n` +
-        (savedQuote ? `📄 View / Download Invoice PDF: ${savedQuote.pdfUrl}\n` : '') +
-        `When do you need them${!finalLocation ? ', and which town is the site' : ''}?`;
+        `Here is the quote for ${effectiveBeamsOnly.pieces} pcs x ${effectiveBeamsOnly.lengthM}m (${effectiveBeamsOnly.totalMetres}m) of ${chosenLabel}` +
+        (savedQuote ? `: ${savedQuote.pdfUrl}` : '.') +
+        `\nWhen do you need them${!finalLocation ? ', and which town is the site' : ''}?`;
     }
   } else if (hasMeasurementsToPrice) {
     const areaSqm =
@@ -1340,16 +1329,15 @@ export async function runWhatsAppAiCloser(args: {
       ? `${Number((analysis as any).extractedAreaSqft).toLocaleString('en-KE')} sq.ft (${areaSqm.toFixed(1)} m²)`
       : `${areaSqm.toFixed(1)} m²`;
 
-    // For square feet inputs, convert immediately and issue the Official Quote PDF right away!
+    // For square feet inputs, convert immediately and share the quote right away!
     const effectiveBeamForQuote: 'flat' | 'tbeam' | undefined =
       explicitBeamChoice || (isSqftInput ? args.defaultBeamType || 'flat' : undefined);
 
     if (!effectiveBeamForQuote) {
       finalReply =
-        `Got your *${areaDisplayLabel}* measurements${finalLocation ? ` (${finalLocation})` : ''}!\n` +
-        `Would you like your official quotation / proforma invoice PDF for *Flat Precast Beams* or *Prestressed T-Beams*?${!finalLocation ? ' Also share your site town.' : ''}`;
+        `Got it, ${areaDisplayLabel}${finalLocation ? ` in ${finalLocation}` : ''}. Would you like the quote for flat beams or T-beams?${!finalLocation ? ' Also let me know your site town.' : ''}`;
     } else {
-      // Save Project + Quote & send the Official Invoice PDF (NO total amount in text!)
+      // Save Project + Quote & share the quote PDF naturally (NO total amount in text!)
       if (args.autoSaveQuote !== false) {
         savedQuote = await createAndSaveWhatsAppQuote({
           phone: args.context.phone,
@@ -1365,16 +1353,18 @@ export async function runWhatsAppAiCloser(args: {
       }
 
       const displayArea = savedQuote ? savedQuote.totalArea : areaSqm;
-      const chosenLabel =
-        effectiveBeamForQuote === 'tbeam' ? 'Prestressed T-Beams' : 'Flat Precast Beams';
+      const chosenLabel = effectiveBeamForQuote === 'tbeam' ? 'T-beams' : 'flat beams';
+      const sizeText = isSqftInput
+        ? `${Number((analysis as any).extractedAreaSqft).toLocaleString('en-KE')} sq.ft (${displayArea.toFixed(1)} m²)`
+        : `${displayArea.toFixed(1)} m²`;
       const altSystemPrompt = !explicitBeamChoice
-        ? ` Reply *T-beam* if you'd also like a Prestressed T-Beam quote.`
+        ? ` Let me know if you'd also like a T-beam quote.`
         : '';
 
       finalReply =
-        `Here is your official *${chosenLabel}* quotation / proforma invoice PDF for *${isSqftInput ? `${Number((analysis as any).extractedAreaSqft).toLocaleString('en-KE')} sq.ft (${displayArea.toFixed(1)} m²)` : `${displayArea.toFixed(1)} m²`}*${savedQuote ? ` (Ref: ${savedQuote.invoiceNumber})` : ''}.\n` +
-        (savedQuote ? `📄 View / Download Invoice PDF: ${savedQuote.pdfUrl}\n` : '') +
-        `Share your house plan anytime so our engineer confirms exact spans.${altSystemPrompt}`;
+        `Here is the quote for ${sizeText} (${chosenLabel})` +
+        (savedQuote ? `: ${savedQuote.pdfUrl}` : '.') +
+        `\nYou can share your house plan when ready so our engineer confirms the spans.${altSystemPrompt}`;
     }
   }
 

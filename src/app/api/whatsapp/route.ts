@@ -284,7 +284,7 @@ async function handleInboundClientMessage(inbound: NormalizedInbound) {
       toPhone: cleanPhone,
       pdfUrl: quoteSummary.pdfUrl,
       filename: quoteSummary.pdfFilename,
-      caption: `Official SilaPrecast & EcoSlabs Quotation / Proforma Invoice (${quoteSummary.invoiceNumber})`,
+      caption: `Here is your quote (${quoteSummary.invoiceNumber})`,
       fromNumberOverride: settings.fromNumber,
     });
     if (!docSend.ok) docSendError = docSend.error;
