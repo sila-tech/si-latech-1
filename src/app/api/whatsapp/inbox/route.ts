@@ -4,6 +4,8 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyAdminRequest } from '@/lib/meta-server';
+import { loadLivePricingRates } from '@/lib/whatsapp-ai-closer';
+import { calculatePerSqmPricing } from '@/lib/per-sqm-pricing';
 import {
   getThreadMessages,
   getWhatsAppProviderStatus,
@@ -24,11 +26,13 @@ export async function GET(req: NextRequest) {
 
   try {
     const phoneParam = req.nextUrl.searchParams.get('phone');
-    const [settings, threads] = await Promise.all([
+    const [settings, threads, liveRates] = await Promise.all([
       getWhatsAppSettings(),
       listWhatsAppThreads(60),
+      loadLivePricingRates(),
     ]);
 
+    const perSqm = calculatePerSqmPricing(liveRates);
     const providerStatus = getWhatsAppProviderStatus(settings.fromNumber);
     const messages = phoneParam ? await getThreadMessages(phoneParam, 80) : undefined;
 
@@ -36,6 +40,16 @@ export async function GET(req: NextRequest) {
       ok: true,
       providerStatus,
       settings,
+      livePricing: {
+        beamFlatRate: liveRates.beamFlatRate,
+        beamTbeamRate: liveRates.beamTbeamRate,
+        blockFlatRate: liveRates.blockFlatRate,
+        blockTbeamRate: liveRates.blockTbeamRate,
+        flatProfitMarginPercentage: perSqm.flatMarginPct,
+        tbeamProfitMarginPercentage: perSqm.tbeamMarginPct,
+        flatSupplyPerSqm: Math.round(perSqm.flat.clientQuoteSupplyPerSqm),
+        tbeamSupplyPerSqm: Math.round(perSqm.tbeam.clientQuoteSupplyPerSqm),
+      },
       threads,
       ...(messages !== undefined ? { messages } : {}),
     });

@@ -111,6 +111,8 @@ export interface CalculationDefaults {
   noDoubleOnBalconies?: boolean;
   profitMode?: 'legacy' | 'percentage';
   profitMarginPercentage?: number;
+  flatProfitMarginPercentage?: number;
+  tbeamProfitMarginPercentage?: number;
 }
 
 export interface RoomCalculation {
@@ -302,12 +304,16 @@ export const DEFAULTS: CalculationDefaults = {
   noDoubleOnBalconies: true,
   profitMode: 'percentage',
   profitMarginPercentage: 15,
+  flatProfitMarginPercentage: 15,
+  tbeamProfitMarginPercentage: 15,
 };
 
 export const NEW_PROJECT_DEFAULTS: CalculationDefaults = {
   ...DEFAULTS,
   profitMode: 'percentage',
   profitMarginPercentage: 15,
+  flatProfitMarginPercentage: 15,
+  tbeamProfitMarginPercentage: 15,
 };
 
 const ceil = (v: number) => Math.ceil(v);
@@ -452,8 +458,13 @@ export function calcRoomBlocksAndBeams(
     const blocksPerBeamRow = Math.round(individualBeamLength * 4);
     const calcArea = trapResult.area;
 
-    // Strict percentage margin calculation
-    const marginPct = C.profitMarginPercentage ?? 15;
+    // Strict percentage margin calculation (separate per product: Flat Beam vs T-Beam)
+    const marginPct =
+      (C.beamType === 'tbeam'
+        ? C.tbeamProfitMarginPercentage
+        : C.flatProfitMarginPercentage) ??
+      C.profitMarginPercentage ??
+      15;
     let invoiceBeamCount = effectiveBeamCount;
     let invoiceTotalBeamLength = actualTotalBeamLength;
 
@@ -640,7 +651,13 @@ export function calcRoomBlocksAndBeams(
   let siLatechProfitValue = 0;
 
   // Detect if this is a "Partner Mode", "Quick Quote" (Meter Square) or a manual "Room"
-  const marginPct = C.profitMarginPercentage ?? 15;
+  // Separate profit margin per product (Flat Precast Beam vs Prestressed T-Beam)
+  const marginPct =
+    (C.beamType === 'tbeam'
+      ? C.tbeamProfitMarginPercentage
+      : C.flatProfitMarginPercentage) ??
+    C.profitMarginPercentage ??
+    15;
 
   if (C.isPartnerMode) {
     // PARTNER MODE:
@@ -713,7 +730,7 @@ export function calcRoomBlocksAndBeams(
     siLatechProfitBeamLength,
     siLatechProfitValue,
     profitMode: C.profitMode,
-    profitMarginPercentage: C.profitMarginPercentage ?? 15,
+    profitMarginPercentage: marginPct,
     layout: {
       gapAtEnd: startWithBlock
         ? Math.max(0, spanLength - (0.40 + (effectiveBeamGroupCount - 1) * unitSpan + (beamWidth * beamMultiplier)))

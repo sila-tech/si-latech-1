@@ -22,6 +22,8 @@ export interface LivePricingInputs {
   promaxTbeamBuyRate?: number | string;
   promaxFlatBuyRate?: number | string;
   profitMarginPercentage?: number | string;
+  flatProfitMarginPercentage?: number | string;
+  tbeamProfitMarginPercentage?: number | string;
   cementRate?: number | string;
   sandRate?: number | string;
   ballastRate?: number | string;
@@ -32,6 +34,7 @@ export interface LivePricingInputs {
 export interface SystemPerSqmBreakdown {
   system: 'tbeam' | 'flat';
   label: string;
+  marginPct: number;
   sellBeamRate: number;
   buyBeamRate: number;
   sellBlockRate: number;
@@ -68,6 +71,8 @@ export interface SystemPerSqmBreakdown {
 
 export interface PerSqmPricingSummary {
   marginPct: number;
+  flatMarginPct: number;
+  tbeamMarginPct: number;
   actualBeamsPerSqm: number;
   invoicedBeamsPerSqm: number;
   blocksPerSqm: number;
@@ -95,7 +100,10 @@ function toNum(val: number | string | undefined, fallback: number): number {
 }
 
 export function calculatePerSqmPricing(inputs?: LivePricingInputs | null): PerSqmPricingSummary {
-  const marginPct = toNum(inputs?.profitMarginPercentage, 15);
+  const fallbackMarginPct = toNum(inputs?.profitMarginPercentage, 15);
+  const flatMarginPct = toNum(inputs?.flatProfitMarginPercentage, fallbackMarginPct);
+  const tbeamMarginPct = toNum(inputs?.tbeamProfitMarginPercentage, fallbackMarginPct);
+  const marginPct = flatMarginPct;
   const beamTbeamRate = toNum(inputs?.beamTbeamRate, 1200);
   const beamFlatRate = toNum(inputs?.beamFlatRate, 520);
   const blockTbeamRate = toNum(inputs?.blockTbeamRate, 100);
@@ -107,8 +115,7 @@ export function calculatePerSqmPricing(inputs?: LivePricingInputs | null): PerSq
   const ballastRate = toNum(inputs?.ballastRate, 3200);
   const brcRate = toNum(inputs?.brcRate, 25000);
 
-  const invoicedBeamsPerSqm = ACTUAL_BEAMS_PER_SQM * (1 + marginPct / 100);
-  const extraBeamsPerSqm = invoicedBeamsPerSqm - ACTUAL_BEAMS_PER_SQM;
+  const invoicedBeamsPerSqm = ACTUAL_BEAMS_PER_SQM * (1 + fallbackMarginPct / 100);
 
   // 55mm topping + rib concrete (1:2:4, 10% wastage)
   const dryVolPerSqm = TOPPING_WET_VOL_PER_SQM * DRY_VOLUME_FACTOR;
@@ -127,12 +134,15 @@ export function calculatePerSqmPricing(inputs?: LivePricingInputs | null): PerSq
     label: string,
     sellBeamRate: number,
     buyBeamRate: number,
-    sellBlockRate: number
+    sellBlockRate: number,
+    sysMarginPct: number
   ): SystemPerSqmBreakdown => {
+    const sysInvoicedBeamsPerSqm = ACTUAL_BEAMS_PER_SQM * (1 + sysMarginPct / 100);
+    const sysExtraBeamsPerSqm = sysInvoicedBeamsPerSqm - ACTUAL_BEAMS_PER_SQM;
     const netBlockCost = Math.max(0, sellBlockRate - BLOCK_COMMISSION);
 
     const clientQuoteSupplyPerSqm =
-      invoicedBeamsPerSqm * sellBeamRate + BLOCKS_PER_SQM * sellBlockRate;
+      sysInvoicedBeamsPerSqm * sellBeamRate + BLOCKS_PER_SQM * sellBlockRate;
     const noExtraMetresSupplyPerSqm =
       ACTUAL_BEAMS_PER_SQM * sellBeamRate + BLOCKS_PER_SQM * sellBlockRate;
     const noBeamProfitSupplyPerSqm =
@@ -141,11 +151,11 @@ export function calculatePerSqmPricing(inputs?: LivePricingInputs | null): PerSq
       ACTUAL_BEAMS_PER_SQM * buyBeamRate + BLOCKS_PER_SQM * netBlockCost;
 
     const propsHirePerSqm =
-      system === 'tbeam' ? 0 : (invoicedBeamsPerSqm / 1.5) * PROP_RENTAL_RATE;
+      system === 'tbeam' ? 0 : (sysInvoicedBeamsPerSqm / 1.5) * PROP_RENTAL_RATE;
     const siteAddonsPerSqm = concretePerSqm + brcPerSqm + propsHirePerSqm + LABOUR_PER_SQM;
 
     const unitSpreadPerSqm = ACTUAL_BEAMS_PER_SQM * (sellBeamRate - buyBeamRate);
-    const extraMetresGrossPerSqm = extraBeamsPerSqm * sellBeamRate;
+    const extraMetresGrossPerSqm = sysExtraBeamsPerSqm * sellBeamRate;
     const extraMetresVatPerSqm = extraMetresGrossPerSqm * VAT_RATE;
     const extraMetresNetPerSqm = extraMetresGrossPerSqm - extraMetresVatPerSqm;
     const blockCommissionPerSqm = BLOCKS_PER_SQM * BLOCK_COMMISSION;
@@ -162,13 +172,14 @@ export function calculatePerSqmPricing(inputs?: LivePricingInputs | null): PerSq
     return {
       system,
       label,
+      marginPct: sysMarginPct,
       sellBeamRate,
       buyBeamRate,
       sellBlockRate,
       netBlockCost,
       actualBeamsPerSqm: ACTUAL_BEAMS_PER_SQM,
-      invoicedBeamsPerSqm,
-      extraBeamsPerSqm,
+      invoicedBeamsPerSqm: sysInvoicedBeamsPerSqm,
+      extraBeamsPerSqm: sysExtraBeamsPerSqm,
       blocksPerSqm: BLOCKS_PER_SQM,
       clientQuoteSupplyPerSqm,
       noExtraMetresSupplyPerSqm,
@@ -195,13 +206,15 @@ export function calculatePerSqmPricing(inputs?: LivePricingInputs | null): PerSq
 
   return {
     marginPct,
+    flatMarginPct,
+    tbeamMarginPct,
     actualBeamsPerSqm: ACTUAL_BEAMS_PER_SQM,
     invoicedBeamsPerSqm,
     blocksPerSqm: BLOCKS_PER_SQM,
     concretePerSqm,
     brcPerSqm,
-    tbeam: buildSystem('tbeam', 'Prestressed T-Beam', beamTbeamRate, promaxTbeamBuyRate, blockTbeamRate),
-    flat: buildSystem('flat', 'Flat Precast Beam', beamFlatRate, promaxFlatBuyRate, blockFlatRate),
+    tbeam: buildSystem('tbeam', 'Prestressed T-Beam', beamTbeamRate, promaxTbeamBuyRate, blockTbeamRate, tbeamMarginPct),
+    flat: buildSystem('flat', 'Flat Precast Beam', beamFlatRate, promaxFlatBuyRate, blockFlatRate, flatMarginPct),
   };
 }
 
@@ -241,7 +254,7 @@ export function solveRatesForTargetPerSqm(
 
   const currentBeamRate = sys.sellBeamRate;
   const currentBlockRate = sys.sellBlockRate;
-  const currentMarginPct = current.marginPct;
+  const currentMarginPct = sys.marginPct;
   const currentInvoicedBeams = ACTUAL_BEAMS_PER_SQM * (1 + currentMarginPct / 100);
 
   let newBeamRate = currentBeamRate;
@@ -282,12 +295,12 @@ export function solveRatesForTargetPerSqm(
       ? {
           beamTbeamRate: newBeamRate,
           blockTbeamRate: newBlockRate,
-          profitMarginPercentage: newMarginPct,
+          tbeamProfitMarginPercentage: newMarginPct,
         }
       : {
           beamFlatRate: newBeamRate,
           blockFlatRate: newBlockRate,
-          profitMarginPercentage: newMarginPct,
+          flatProfitMarginPercentage: newMarginPct,
         };
 
   const simulated = calculatePerSqmPricing({
@@ -295,11 +308,6 @@ export function solveRatesForTargetPerSqm(
     ...patch,
   });
   const simSys = system === 'tbeam' ? simulated.tbeam : simulated.flat;
-  const otherSys = system === 'tbeam' ? simulated.flat : simulated.tbeam;
-
-  if (mode === 'profit_margin' && newMarginPct !== currentMarginPct) {
-    sharedMarginNote = `Margin % is shared: ${otherSys.label} becomes KES ${Math.round(otherSys.clientQuoteSupplyPerSqm).toLocaleString('en-KE')}/m² (net profit KES ${Math.round(otherSys.totalNetProfitPerSqm).toLocaleString('en-KE')}/m²).`;
-  }
 
   return {
     system,

@@ -182,6 +182,8 @@ interface CalculatorContextType {
     brcRate: number;
     propRate: number;
     profitMarginPercentage: number;
+    flatProfitMarginPercentage: number;
+    tbeamProfitMarginPercentage: number;
   };
   setPricingRates: React.Dispatch<React.SetStateAction<{
     beamFlatRate: number;
@@ -196,6 +198,8 @@ interface CalculatorContextType {
     brcRate: number;
     propRate: number;
     profitMarginPercentage: number;
+    flatProfitMarginPercentage: number;
+    tbeamProfitMarginPercentage: number;
   }>>;
   updatePricingRates: (newRates: Partial<{
     beamFlatRate: number;
@@ -210,6 +214,10 @@ interface CalculatorContextType {
     brcRate: number;
     propRate: number;
     profitMarginPercentage: number;
+    flatProfitMarginPercentage: number;
+    tbeamProfitMarginPercentage: number;
+    lastChangeSummary: string;
+    updatedAt: string;
   }>) => Promise<void>;
 }
 
@@ -230,6 +238,8 @@ export type PricingRates = {
   brcRate: number;
   propRate: number;
   profitMarginPercentage: number;
+  flatProfitMarginPercentage: number;
+  tbeamProfitMarginPercentage: number;
   [key: string]: number;
 };
 
@@ -246,6 +256,8 @@ const DEFAULT_PRICING_RATES: PricingRates = {
   brcRate: 25000,
   propRate: 500,
   profitMarginPercentage: 15,
+  flatProfitMarginPercentage: 15,
+  tbeamProfitMarginPercentage: 15,
 };
 
 export const CalculatorProvider = ({ children }: { children: ReactNode }) => {
@@ -303,13 +315,22 @@ export const CalculatorProvider = ({ children }: { children: ReactNode }) => {
           }
           return updated;
         });
-        if (data.profitMarginPercentage !== undefined) {
-          const margin = Number(data.profitMarginPercentage);
-          setSettings(prev => ({
-            ...prev,
-            profitMarginPercentage: margin
-          }));
-        }
+        const fallbackMargin =
+          data.profitMarginPercentage !== undefined ? Number(data.profitMarginPercentage) : 15;
+        const flatMargin =
+          data.flatProfitMarginPercentage !== undefined
+            ? Number(data.flatProfitMarginPercentage)
+            : fallbackMargin;
+        const tbeamMargin =
+          data.tbeamProfitMarginPercentage !== undefined
+            ? Number(data.tbeamProfitMarginPercentage)
+            : fallbackMargin;
+        setSettings(prev => ({
+          ...prev,
+          profitMarginPercentage: fallbackMargin,
+          flatProfitMarginPercentage: flatMargin,
+          tbeamProfitMarginPercentage: tbeamMargin,
+        }));
       }
     }, (error) => {
       console.warn("Pricing listener error:", error);
@@ -328,17 +349,30 @@ export const CalculatorProvider = ({ children }: { children: ReactNode }) => {
       }
       return updated;
     });
-    if (newRates.profitMarginPercentage !== undefined) {
-      setSettings(prev => ({
-        ...prev,
-        profitMarginPercentage: Number(newRates.profitMarginPercentage)
-      }));
-    }
+    setSettings(prev => ({
+      ...prev,
+      ...(newRates.profitMarginPercentage !== undefined
+        ? { profitMarginPercentage: Number(newRates.profitMarginPercentage) }
+        : {}),
+      ...(newRates.flatProfitMarginPercentage !== undefined
+        ? { flatProfitMarginPercentage: Number(newRates.flatProfitMarginPercentage) }
+        : {}),
+      ...(newRates.tbeamProfitMarginPercentage !== undefined
+        ? { tbeamProfitMarginPercentage: Number(newRates.tbeamProfitMarginPercentage) }
+        : {}),
+    }));
     if (firestore) {
       try {
         const pricingRef = doc(firestore, 'settings', 'pricing');
-        await setDoc(pricingRef, newRates, { merge: true });
-        toast({ title: "Pricing Updated", description: "Rates updated and synced live across all clients." });
+        await setDoc(
+          pricingRef,
+          { ...newRates, updatedAt: new Date().toISOString() },
+          { merge: true }
+        );
+        toast({
+          title: "Pricing & Margins Synced Live",
+          description: "Updated across calculators, official PDFs, and WhatsApp AI immediately.",
+        });
       } catch (err) {
         console.error("Error updating pricing rates in Firestore:", err);
         toast({ title: "Sync Warning", description: "Local rates updated, but Firestore sync failed.", variant: "destructive" });

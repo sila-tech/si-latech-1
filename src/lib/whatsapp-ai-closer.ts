@@ -118,6 +118,8 @@ export async function loadLivePricingRates(): Promise<Record<string, number>> {
     brcRate: 25000,
     propRate: 500,
     profitMarginPercentage: 15,
+    flatProfitMarginPercentage: 15,
+    tbeamProfitMarginPercentage: 15,
   };
 
   try {
@@ -126,9 +128,16 @@ export async function loadLivePricingRates(): Promise<Record<string, number>> {
     if (snap.exists()) {
       const data = snap.data() as Record<string, any>;
       for (const k of Object.keys(defaults)) {
-        if (data[k] !== undefined && !Number.isNaN(Number(data[k]))) {
+        if (data[k] !== undefined && data[k] !== '' && !Number.isNaN(Number(data[k]))) {
           defaults[k] = Number(data[k]);
         }
+      }
+      // Fall back separate margins to legacy profitMarginPercentage only if not explicitly saved yet
+      if (data.flatProfitMarginPercentage === undefined) {
+        defaults.flatProfitMarginPercentage = defaults.profitMarginPercentage;
+      }
+      if (data.tbeamProfitMarginPercentage === undefined) {
+        defaults.tbeamProfitMarginPercentage = defaults.profitMarginPercentage;
       }
     }
   } catch {
@@ -1216,7 +1225,13 @@ export async function createAndSaveWhatsAppQuote(args: {
     beamTbeamRate: args.rates.beamTbeamRate,
     blockFlatRate: args.rates.blockFlatRate,
     blockTbeamRate: args.rates.blockTbeamRate,
-    profitMarginPercentage: args.rates.profitMarginPercentage,
+    profitMarginPercentage: isTBeam
+      ? args.rates.tbeamProfitMarginPercentage ?? args.rates.profitMarginPercentage
+      : args.rates.flatProfitMarginPercentage ?? args.rates.profitMarginPercentage,
+    flatProfitMarginPercentage:
+      args.rates.flatProfitMarginPercentage ?? args.rates.profitMarginPercentage,
+    tbeamProfitMarginPercentage:
+      args.rates.tbeamProfitMarginPercentage ?? args.rates.profitMarginPercentage,
     singleBeamsOnly: true,
     beamsOnlyOrder: args.beamsOnlyOrder,
     invoiceNumber,
@@ -1232,7 +1247,9 @@ export async function createAndSaveWhatsAppQuote(args: {
     blockFlatRate: args.rates.blockFlatRate,
     blockTbeamRate: args.rates.blockTbeamRate,
     profitMode: 'percentage' as const,
-    profitMarginPercentage: args.rates.profitMarginPercentage,
+    profitMarginPercentage: clientInfo.profitMarginPercentage,
+    flatProfitMarginPercentage: clientInfo.flatProfitMarginPercentage,
+    tbeamProfitMarginPercentage: clientInfo.tbeamProfitMarginPercentage,
     singleBeamsOnly: true,
     forceSingleBeams: true,
   };
@@ -1302,7 +1319,9 @@ export async function createAndSaveWhatsAppQuote(args: {
     beamSystem: isTBeam ? 'T-BEAM (SINGLE BEAMS)' : 'FLAT BEAM',
     beamType: args.beamType,
     pricingRates: args.rates,
-    profitMarginPercentage: args.rates.profitMarginPercentage,
+    profitMarginPercentage: clientInfo.profitMarginPercentage,
+    flatProfitMarginPercentage: clientInfo.flatProfitMarginPercentage,
+    tbeamProfitMarginPercentage: clientInfo.tbeamProfitMarginPercentage,
     rooms: calcRooms,
     ...(args.beamsOnlyOrder ? { beamsOnlyOrder: args.beamsOnlyOrder } : {}),
     totals: {

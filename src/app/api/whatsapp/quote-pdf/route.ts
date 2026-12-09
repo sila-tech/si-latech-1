@@ -86,6 +86,18 @@ export async function GET(req: NextRequest) {
           : typeof rates.profitMarginPercentage === 'number'
           ? rates.profitMarginPercentage
           : 15,
+      flatProfitMarginPercentage:
+        typeof q.flatProfitMarginPercentage === 'number'
+          ? q.flatProfitMarginPercentage
+          : typeof rates.flatProfitMarginPercentage === 'number'
+          ? rates.flatProfitMarginPercentage
+          : undefined,
+      tbeamProfitMarginPercentage:
+        typeof q.tbeamProfitMarginPercentage === 'number'
+          ? q.tbeamProfitMarginPercentage
+          : typeof rates.tbeamProfitMarginPercentage === 'number'
+          ? rates.tbeamProfitMarginPercentage
+          : undefined,
       singleBeamsOnly: true,
       beamsOnlyOrder: q.beamsOnlyOrder || undefined,
     };

@@ -111,6 +111,8 @@ export default function AdminDashboardPage() {
         brcRate: 25000,
         propRate: 500,
         profitMarginPercentage: 15,
+        flatProfitMarginPercentage: 15,
+        tbeamProfitMarginPercentage: 15,
     });
 
     const [tempAdsConfig, setTempAdsConfig] = useState<GoogleAdsConfig>({ ...DEFAULT_GOOGLE_ADS_CONFIG });
@@ -154,19 +156,26 @@ export default function AdminDashboardPage() {
 
     useEffect(() => {
         if (pricingRates) {
+            const fallbackMargin = pricingRates.profitMarginPercentage ?? 15;
             setTempRates({
                 ...pricingRates,
                 beamFlatRate: pricingRates.beamFlatRate ?? 520,
                 blockFlatRate: pricingRates.blockFlatRate ?? 85,
                 promaxTbeamBuyRate: pricingRates.promaxTbeamBuyRate ?? 900,
                 promaxFlatBuyRate: pricingRates.promaxFlatBuyRate ?? 500,
-                profitMarginPercentage: pricingRates.profitMarginPercentage ?? 15,
+                profitMarginPercentage: fallbackMargin,
+                flatProfitMarginPercentage: pricingRates.flatProfitMarginPercentage ?? fallbackMargin,
+                tbeamProfitMarginPercentage: pricingRates.tbeamProfitMarginPercentage ?? fallbackMargin,
             });
         }
     }, [pricingRates]);
 
     const handleSaveRates = async () => {
-        await updatePricingRates({
+        const parseMargin = (val: any, fb: number) =>
+            val !== '' && val !== undefined && !isNaN(Number(val)) ? Number(val) : fb;
+        const flatMargin = parseMargin(tempRates.flatProfitMarginPercentage, 15);
+        const tbeamMargin = parseMargin(tempRates.tbeamProfitMarginPercentage, 15);
+        const nextPayload = {
             beamFlatRate: Number(tempRates.beamFlatRate) || 520,
             beamTbeamRate: Number(tempRates.beamTbeamRate) || 1200,
             blockFlatRate: Number(tempRates.blockFlatRate) || 85,
@@ -178,12 +187,32 @@ export default function AdminDashboardPage() {
             ballastRate: Number(tempRates.ballastRate) || 3200,
             brcRate: Number(tempRates.brcRate) || 25000,
             propRate: Number(tempRates.propRate) || 500,
-            profitMarginPercentage:
-                tempRates.profitMarginPercentage !== '' &&
-                tempRates.profitMarginPercentage !== undefined &&
-                !isNaN(Number(tempRates.profitMarginPercentage))
-                    ? Number(tempRates.profitMarginPercentage)
-                    : 15,
+            profitMarginPercentage: flatMargin,
+            flatProfitMarginPercentage: flatMargin,
+            tbeamProfitMarginPercentage: tbeamMargin,
+        };
+
+        // Build concise change summary so WhatsApp AI & Admin AI immediately note what changed
+        const changes: string[] = [];
+        if (pricingRates) {
+            if (Number(pricingRates.beamFlatRate) !== nextPayload.beamFlatRate)
+                changes.push(`Flat Beam: KES ${nextPayload.beamFlatRate}/m`);
+            if (Number(pricingRates.beamTbeamRate) !== nextPayload.beamTbeamRate)
+                changes.push(`T-Beam: KES ${nextPayload.beamTbeamRate}/m`);
+            if (Number(pricingRates.blockFlatRate) !== nextPayload.blockFlatRate)
+                changes.push(`Flat Block: KES ${nextPayload.blockFlatRate}`);
+            if (Number(pricingRates.blockTbeamRate) !== nextPayload.blockTbeamRate)
+                changes.push(`T-Beam Block: KES ${nextPayload.blockTbeamRate}`);
+            if (Number(pricingRates.flatProfitMarginPercentage ?? pricingRates.profitMarginPercentage ?? 15) !== flatMargin)
+                changes.push(`Flat Margin: ${flatMargin}%`);
+            if (Number(pricingRates.tbeamProfitMarginPercentage ?? pricingRates.profitMarginPercentage ?? 15) !== tbeamMargin)
+                changes.push(`T-Beam Margin: ${tbeamMargin}%`);
+        }
+
+        await updatePricingRates({
+            ...nextPayload,
+            ...(changes.length > 0 ? { lastChangeSummary: changes.join(' · ') } : {}),
+            updatedAt: new Date().toISOString(),
         });
         if (firestore) {
             await setDoc(
@@ -1178,35 +1207,59 @@ export default function AdminDashboardPage() {
                         </CardDescription>
                     </DialogHeader>
                     <div className="space-y-6 py-3 text-xs">
-                        {/* Dynamic Precast Profit Margin Section */}
+                        {/* Separate Per-Product Profit Margins (T-Beam vs Flat Beam) */}
                         <div className="space-y-3">
                             <h4 className="font-bold text-slate-900 uppercase text-[11px] tracking-wider flex items-center gap-1.5 border-b pb-1">
-                                <TrendingUp size={14} className="text-amber-500" /> Standard Precast Profit Margin (%)
+                                <TrendingUp size={14} className="text-amber-500" /> Separate Profit Margin (%) per Product — Live Synced to AI
                             </h4>
-                            <div className="bg-gradient-to-r from-amber-50 to-orange-50 border border-amber-200/80 p-3.5 rounded-xl space-y-2">
-                                <div className="flex items-center justify-between">
-                                    <label className="font-bold text-slate-900 text-xs">Profit Margin Percentage</label>
-                                    <span className="font-extrabold text-amber-800 bg-amber-100/90 border border-amber-200 px-2 py-0.5 rounded text-xs">
-                                        {tempRates.profitMarginPercentage ?? 15}% Markup
-                                    </span>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div className="bg-gradient-to-r from-sky-50 to-blue-50 border border-sky-200/80 p-3.5 rounded-xl space-y-2">
+                                    <div className="flex items-center justify-between">
+                                        <label className="font-bold text-slate-900 text-xs">Prestressed T-Beam Margin</label>
+                                        <span className="font-extrabold text-[#095388] bg-sky-100 border border-sky-200 px-2 py-0.5 rounded text-xs">
+                                            {tempRates.tbeamProfitMarginPercentage ?? tempRates.profitMarginPercentage ?? 15}%
+                                        </span>
+                                    </div>
+                                    <div className="flex items-center gap-2">
+                                        <Input
+                                            type="number"
+                                            min="0"
+                                            max="100"
+                                            step="any"
+                                            value={tempRates.tbeamProfitMarginPercentage ?? tempRates.profitMarginPercentage ?? 15}
+                                            onChange={e => setTempRates((prev: any) => ({ ...prev, tbeamProfitMarginPercentage: e.target.value }))}
+                                            placeholder="15"
+                                            className="w-24 font-bold text-slate-900 bg-white border-sky-300"
+                                        />
+                                        <span className="text-[11px] font-semibold text-slate-600">% margin on T-Beams</span>
+                                    </div>
                                 </div>
-                                <p className="text-[11px] text-slate-600 leading-relaxed">
-                                    This percentage is automatically applied to precast beam linear metres and directly calibrates price-per-square-metre estimates. Adjust anytime (e.g., 10%, 15%, 20%).
-                                </p>
-                                <div className="flex items-center gap-2 pt-1">
-                                    <Input
-                                        type="number"
-                                        min="0"
-                                        max="100"
-                                        step="any"
-                                        value={tempRates.profitMarginPercentage ?? 15}
-                                        onChange={e => setTempRates((prev: any) => ({ ...prev, profitMarginPercentage: e.target.value }))}
-                                        placeholder="15"
-                                        className="w-28 font-bold text-slate-900 bg-white border-amber-300 focus:ring-amber-500"
-                                    />
-                                    <span className="text-xs font-semibold text-slate-500">% margin on beams</span>
+
+                                <div className="bg-gradient-to-r from-amber-50 to-orange-50 border border-amber-200/80 p-3.5 rounded-xl space-y-2">
+                                    <div className="flex items-center justify-between">
+                                        <label className="font-bold text-slate-900 text-xs">Flat Precast Beam Margin</label>
+                                        <span className="font-extrabold text-amber-800 bg-amber-100 border border-amber-200 px-2 py-0.5 rounded text-xs">
+                                            {tempRates.flatProfitMarginPercentage ?? tempRates.profitMarginPercentage ?? 15}%
+                                        </span>
+                                    </div>
+                                    <div className="flex items-center gap-2">
+                                        <Input
+                                            type="number"
+                                            min="0"
+                                            max="100"
+                                            step="any"
+                                            value={tempRates.flatProfitMarginPercentage ?? tempRates.profitMarginPercentage ?? 15}
+                                            onChange={e => setTempRates((prev: any) => ({ ...prev, flatProfitMarginPercentage: e.target.value }))}
+                                            placeholder="15"
+                                            className="w-24 font-bold text-slate-900 bg-white border-amber-300"
+                                        />
+                                        <span className="text-[11px] font-semibold text-slate-600">% margin on Flat Beams</span>
+                                    </div>
                                 </div>
                             </div>
+                            <p className="text-[11px] text-slate-500 leading-relaxed">
+                                Each product keeps its own independent profit margin. Saving updates the website calculator, official PDF quotes, and WhatsApp AI automatically.
+                            </p>
                         </div>
 
                         <div className="space-y-3">

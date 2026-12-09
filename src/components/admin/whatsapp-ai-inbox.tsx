@@ -311,6 +311,16 @@ export function WhatsAppAiInbox({
   const [newRuleTriggers, setNewRuleTriggers] = useState('');
   const [newRuleReply, setNewRuleReply] = useState('');
   const [savingRules, setSavingRules] = useState(false);
+  const [livePricing, setLivePricing] = useState<{
+    beamFlatRate: number;
+    beamTbeamRate: number;
+    blockFlatRate: number;
+    blockTbeamRate: number;
+    flatProfitMarginPercentage: number;
+    tbeamProfitMarginPercentage: number;
+    flatSupplyPerSqm: number;
+    tbeamSupplyPerSqm: number;
+  } | null>(null);
 
   // Private AI Training Simulator state
   const [simMessages, setSimMessages] = useState<SimMessage[]>([
@@ -360,6 +370,7 @@ export function WhatsAppAiInbox({
         }
         setProviderStatus(data.providerStatus);
         setSettings(data.settings);
+        if (data.livePricing) setLivePricing(data.livePricing);
         setThreads(data.threads || []);
         if (Array.isArray(data.messages)) {
           setMessages(data.messages);
@@ -1053,6 +1064,24 @@ export function WhatsAppAiInbox({
                   </li>
                 </ol>
               </div>
+            </div>
+          </div>
+        )}
+
+        {/* Live Synced AI Pricing & Separate Margins Strip */}
+        {livePricing && (
+          <div className="border-b border-slate-200 bg-slate-50/90 px-5 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-700">
+            <span className="font-bold text-slate-900 flex items-center gap-1.5">
+              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+              AI Live Synced Rates:
+            </span>
+            <div className="flex flex-wrap items-center gap-2 font-mono">
+              <span className="rounded bg-amber-50 border border-amber-200 px-2 py-0.5 text-amber-900">
+                Flat: KES {livePricing.beamFlatRate}/m · Block {livePricing.blockFlatRate} · Margin {livePricing.flatProfitMarginPercentage}% (~KES {livePricing.flatSupplyPerSqm.toLocaleString()}/m²)
+              </span>
+              <span className="rounded bg-sky-50 border border-sky-200 px-2 py-0.5 text-sky-900">
+                T-Beam: KES {livePricing.beamTbeamRate}/m · Block {livePricing.blockTbeamRate} · Margin {livePricing.tbeamProfitMarginPercentage}% (~KES {livePricing.tbeamSupplyPerSqm.toLocaleString()}/m²)
+              </span>
             </div>
           </div>
         )}

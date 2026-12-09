@@ -79,11 +79,22 @@ export async function generateQuotePdfDetails(clientInfo: any, rooms: any[]): Pr
     customBlockPrice ?? (isTBeam ? clientInfo?.blockTbeamRate || 100 : clientInfo?.blockFlatRate || 85);
   const BEAM_PRICE_PER_METER =
     customBeamPrice ?? (isTBeam ? clientInfo?.beamTbeamRate || 1200 : clientInfo?.beamFlatRate || 520);
-  const profitMarginPercentage =
+  const fallbackMargin =
     typeof clientInfo?.profitMarginPercentage === 'number' &&
     !Number.isNaN(clientInfo.profitMarginPercentage)
       ? clientInfo.profitMarginPercentage
-      : DEFAULTS.profitMarginPercentage;
+      : DEFAULTS.profitMarginPercentage ?? 15;
+  const flatProfitMarginPercentage =
+    typeof clientInfo?.flatProfitMarginPercentage === 'number' &&
+    !Number.isNaN(clientInfo.flatProfitMarginPercentage)
+      ? clientInfo.flatProfitMarginPercentage
+      : fallbackMargin;
+  const tbeamProfitMarginPercentage =
+    typeof clientInfo?.tbeamProfitMarginPercentage === 'number' &&
+    !Number.isNaN(clientInfo.tbeamProfitMarginPercentage)
+      ? clientInfo.tbeamProfitMarginPercentage
+      : fallbackMargin;
+  const profitMarginPercentage = isTBeam ? tbeamProfitMarginPercentage : flatProfitMarginPercentage;
   const singleBeamsOnly =
     clientInfo?.singleBeamsOnly !== undefined ? Boolean(clientInfo.singleBeamsOnly) : true;
 
@@ -95,6 +106,8 @@ export async function generateQuotePdfDetails(clientInfo: any, rooms: any[]): Pr
     blockFlatRate: clientInfo?.blockFlatRate || DEFAULTS.blockFlatRate,
     blockTbeamRate: clientInfo?.blockTbeamRate || DEFAULTS.blockTbeamRate,
     profitMarginPercentage,
+    flatProfitMarginPercentage,
+    tbeamProfitMarginPercentage,
     singleBeamsOnly,
     forceSingleBeams: singleBeamsOnly,
   };
