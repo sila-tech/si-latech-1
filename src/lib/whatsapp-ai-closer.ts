@@ -396,6 +396,57 @@ function regexFallbackAnalyze(
     };
   }
 
+  // Detect bare linear/ambiguous metres like "150 metres", "120 meters", "80m" (not "square metres" and not "10pcs x 4.5m")
+  if (extractedRooms.length === 0 && !extractedAreaSqm) {
+    const bareMetresMatch = message.trim().match(/^(\d+(?:\.\d+)?)\s*(m|meters?|metres?)$/i);
+    if (bareMetresMatch) {
+      const val = parseFloat(bareMetresMatch[1]);
+      if (val >= 5 && val <= 10000) {
+        const recentBeamsOnly = history
+          .slice(-4)
+          .some((h) => /\bbeams?\s*(only|tu|pekee)\b|\bonly\s*beams?\b/i.test(String(h.text || '')));
+        if (recentBeamsOnly) {
+          return {
+            intent: 'PROVIDE_MEASUREMENTS',
+            shouldReply: true,
+            confidence: 'high',
+            extractedName,
+            extractedLocation: extractedLocation || historyLocation,
+            extractedBeamType: extractedBeamType || historyBeamType,
+            extractedBeamsOnly: { pieces: 1, lengthM: val, totalMetres: val },
+            replyText: `Got ${val}m of beams — preparing your quote.`,
+          };
+        }
+        return {
+          intent: 'PRICE_INQUIRY',
+          shouldReply: true,
+          confidence: 'high',
+          extractedName,
+          extractedLocation: extractedLocation || historyLocation,
+          extractedBeamType: extractedBeamType || historyBeamType,
+          replyText: `Do you mean ${val} square metres for a slab, or ${val} linear metres of beams only?`,
+        };
+      }
+    }
+  }
+
+  // Client asks generally what products/services we offer ("What do you have?", "What do you sell?", "Mko na nini?")
+  if (
+    /\b(what\s*(?:do\s*you|products?|services?)\s*(?:have|sell|offer|supply|do)|mko\s*na\s*nini|mnauza\s*nini|unauza\s*nini|your\s*products?|tell\s*me\s*(?:more\s*)?about\s*(?:your\s*)?(?:products?|services?|company))\b/i.test(
+      lower
+    )
+  ) {
+    return {
+      intent: 'PRODUCT_INFO',
+      shouldReply: true,
+      confidence: 'high',
+      extractedName,
+      extractedLocation: extractedLocation || historyLocation,
+      extractedBeamType,
+      replyText: `We supply flat precast beams, prestressed T-beams, hollow blocks, cabros, and precast wall panels. What are you working on?`,
+    };
+  }
+
   // Rule 3: Client shared a house plan / floor plan / BoQ photo or PDF
   if (
     /^\[client sent a (photo\/plan|document)/i.test(message.trim()) ||
