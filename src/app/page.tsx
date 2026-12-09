@@ -2,12 +2,12 @@
 
 import React from 'react';
 import { Header } from '@/components/header';
-import { UltraVisualHero } from '@/components/landing/ultra-visual-hero';
-import { EcosystemBanner } from '@/components/landing/ecosystem-banner';
-import { VisualProductGrid } from '@/components/landing/visual-product-grid';
-import { VisualSplitSection } from '@/components/landing/visual-split-section';
-import { CenterpieceFeatureHub } from '@/components/landing/centerpiece-feature-hub';
-import { SmartFeatureBanner } from '@/components/landing/smart-feature-banner';
+import {
+  TradeTrustStrip,
+  TradeHeroBanner,
+  TradeProductCalculators,
+  TradeConsultationAndProjects,
+} from '@/components/landing/trade-landing-sections';
 import { InspectionLeadSection } from '@/components/landing/inspection-lead-section';
 import { Footer } from '@/components/footer';
 import { MobileQuoteBar } from '@/components/mobile-quote-bar';
@@ -22,66 +22,54 @@ import { Layers, Construction, BarChart3 } from 'lucide-react';
 export default function Home() {
   return (
     <div className="flex min-h-screen w-full flex-col bg-white text-[#141619] selection:bg-[#095388] selection:text-white">
-      {/* 1. Fixed Minimalist Navigation Header (76px) */}
+      {/* 1. Clean Fixed Header */}
       <Header />
 
       <main className="flex-1">
-        {/* 2. Full-Bleed Architectural Hero */}
-        <UltraVisualHero />
+        {/* 2. Slim 4-Icon Trust / USP Strip */}
+        <TradeTrustStrip />
 
-        {/* 3. Minimalist 4-Metric Structural Ledger Strip */}
-        <EcosystemBanner />
+        {/* 3. Compact Action-First Photographic Hero */}
+        <TradeHeroBanner />
 
-        {/* 4. Core Precast Systems — 2x2 Editorial Grid */}
-        <VisualProductGrid />
+        {/* 4. 4-Column System & Calculator Cards */}
+        <TradeProductCalculators />
 
-        {/* 5. Conventional In-Situ vs. SilaPrecast Split */}
-        <VisualSplitSection />
-
-        {/* 6. Architectural Photo & Technical Specification Ledger */}
-        <CenterpieceFeatureHub />
-
-        {/* 7. Recent Kenyan Field Installations */}
-        <SmartFeatureBanner />
-
-        {/* 8. Clean Material Calculator & Plan Upload (#calculator) */}
+        {/* 5. Live Slab Quantity & Cost Calculator (#calculator) */}
         <section
           id="calculator"
-          className="w-full bg-[#FAF9F7] py-20 sm:py-24 border-t border-[#E4E2DC] scroll-mt-[76px]"
+          className="w-full bg-[#FAF9F7] py-14 sm:py-16 scroll-mt-[76px]"
         >
-          <div className="max-w-7xl mx-auto px-4 sm:px-8 space-y-10">
-            <div className="max-w-2xl space-y-2.5">
-              <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-[#095388]">
-                Material Calculator
-              </p>
-              <h2 className="text-3xl sm:text-4xl font-semibold tracking-[-0.02em] text-[#141619]">
-                Slab Quantity &amp; Cost Calculator
+          <div className="max-w-7xl mx-auto px-4 sm:px-8 space-y-7">
+            <div className="max-w-2xl space-y-1.5">
+              <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900">
+                Instant Slab Calculator
               </h2>
-              <p className="text-[14.5px] text-[#4B5262] leading-relaxed">
-                Upload an architectural floor plan (PDF/PNG) or enter room dimensions to generate a bill of quantities and printable quotation.
+              <p className="text-sm text-slate-600">
+                Upload your house plan or enter room dimensions to get a live BoQ and printable quote.
               </p>
             </div>
 
-            <Tabs defaultValue="beam-block" className="space-y-8">
+            <Tabs defaultValue="beam-block" className="space-y-6">
               <div className="w-full overflow-x-auto pb-1 scrollbar-none">
-                <TabsList className="bg-white p-1 rounded-[6px] border border-[#E4E2DC] inline-flex shrink-0 gap-1 h-auto">
+                <TabsList className="bg-white p-1 rounded-lg border border-slate-200 inline-flex shrink-0 gap-1 h-auto">
                   <TabsTrigger
                     value="beam-block"
-                    className="rounded-[4px] px-5 py-2.5 text-[13px] font-medium text-[#4B5262] transition-colors data-[state=active]:bg-[#095388] data-[state=active]:text-white data-[state=active]:shadow-none flex items-center gap-2"
+                    className="rounded-md px-5 py-2.5 text-[13px] font-bold text-slate-600 transition-colors data-[state=active]:bg-[#095388] data-[state=active]:text-white data-[state=active]:shadow-none flex items-center gap-2"
                   >
                     <Layers className="h-4 w-4" strokeWidth={1.75} />
                     <span>Beam &amp; Block Slab</span>
                   </TabsTrigger>
                   <TabsTrigger
                     value="concrete-slab"
-                    className="rounded-[4px] px-5 py-2.5 text-[13px] font-medium text-[#4B5262] transition-colors data-[state=active]:bg-[#141619] data-[state=active]:text-white data-[state=active]:shadow-none flex items-center gap-2"
+                    className="rounded-md px-5 py-2.5 text-[13px] font-bold text-slate-600 transition-colors data-[state=active]:bg-slate-900 data-[state=active]:text-white data-[state=active]:shadow-none flex items-center gap-2"
                   >
                     <Construction className="h-4 w-4" strokeWidth={1.75} />
                     <span>Solid Concrete</span>
                   </TabsTrigger>
                   <TabsTrigger
                     value="savings-compare"
-                    className="rounded-[4px] px-5 py-2.5 text-[13px] font-medium text-[#4B5262] transition-colors data-[state=active]:bg-[#141619] data-[state=active]:text-white data-[state=active]:shadow-none flex items-center gap-2"
+                    className="rounded-md px-5 py-2.5 text-[13px] font-bold text-slate-600 transition-colors data-[state=active]:bg-slate-900 data-[state=active]:text-white data-[state=active]:shadow-none flex items-center gap-2"
                   >
                     <BarChart3 className="h-4 w-4" strokeWidth={1.75} />
                     <span>Cost Comparison</span>
@@ -104,11 +92,14 @@ export default function Home() {
           </div>
         </section>
 
-        {/* 9. Site Inspection & Direct Quotation Desk */}
+        {/* 6. Consultation Strip + 4-Tile Recent Installations */}
+        <TradeConsultationAndProjects />
+
+        {/* 7. Site Inspection & Direct Quote Form (#inspection) */}
         <InspectionLeadSection />
       </main>
 
-      {/* 10. Editorial WordPress Footer */}
+      {/* 8. Footer */}
       <Footer />
 
       {/* Mobile Sticky Action Bar (active only when area > 0) */}
