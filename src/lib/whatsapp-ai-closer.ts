@@ -914,7 +914,7 @@ function regexFallbackAnalyze(
     };
   }
 
-  if (/\b(site\s*(?:visit|inspection|survey|check|measurement)|inspect|visit|engineer|technician|measure)\b/i.test(lower)) {
+  if (/\b(site\s*(?:visits?|inspections?|surveys?|checks?|measurements?)|inspect\w*|visits?|engineers?|technicians?|measur\w*)\b/i.test(lower)) {
     return {
       intent: 'BOOK_INSPECTION',
       shouldReply: true,
