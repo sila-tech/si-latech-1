@@ -409,7 +409,7 @@ function regexFallbackAnalyze(
       extractedLocation,
       extractedBeamType,
       replyText:
-        `Thanks${extractedName || context.clientName ? ` ${extractedName || context.clientName}` : ''}, got your plan. Our engineer will go through it and get back to you. If you already know the total size and site town, you can share them too.`,
+        `Thanks${extractedName || context.clientName ? ` ${extractedName || context.clientName}` : ''}, got your plan. Our technician will go through it and get back to you. Where is the site located?`,
     };
   }
 
@@ -427,7 +427,7 @@ function regexFallbackAnalyze(
       extractedLocation,
       extractedBeamType,
       replyText:
-        `Hi${greetName ? ` ${greetName}` : ''}, thanks for reaching out! Please share your house plan or total size${!extractedLocation ? ', site town,' : ''} and let us know if you're looking at flat beams or T-beams.`,
+        `Hi${greetName ? ` ${greetName}` : ''}, thanks for reaching out! Please share your house plan or total size${!extractedLocation ? ', where the site is located,' : ''} and let us know if you're looking at flat beams or T-beams.`,
     };
   }
 
@@ -667,7 +667,7 @@ function regexFallbackAnalyze(
       extractedName,
       extractedLocation,
       extractedBeamType,
-      replyText: `Yes, we can supply materials only or handle full installation with our team (usually 1-2 days on site). Which town is your site?`,
+      replyText: `Yes, we can supply materials only or handle full installation with our team (usually 1-2 days on site). Where is the site located?`,
     };
   }
 
@@ -679,7 +679,7 @@ function regexFallbackAnalyze(
       extractedName,
       extractedLocation,
       extractedBeamType,
-      replyText: `Yes, we supply 60mm and 80mm heavy-duty cabros from our Ruiru yard. How many m² do you need, and which town?`,
+      replyText: `Yes, we supply 60mm and 80mm heavy-duty cabros from our Ruiru yard. How many m² do you need, and where is the site located?`,
     };
   }
 
@@ -722,7 +722,7 @@ function regexFallbackAnalyze(
       extractedName,
       extractedLocation: extractedLocation || historyLocation,
       extractedBeamType,
-      replyText: `Yes, we have precast wall panels (100mm-150mm) for perimeter walls and partitions. What is your wall length and site town?`,
+      replyText: `Yes, we have precast wall panels (100mm-150mm) for perimeter walls and partitions. What is your wall length, and where is the site located?`,
     };
   }
 
@@ -746,7 +746,7 @@ function regexFallbackAnalyze(
       extractedName,
       extractedLocation,
       extractedBeamType,
-      replyText: `Yes, we deliver nationwide from Ruiru. Transport depends on tonnage and distance — which town is your site?`,
+      replyText: `Yes, we deliver nationwide from Ruiru. Transport depends on tonnage and distance — where is the site located?`,
     };
   }
 
@@ -808,11 +808,11 @@ function regexFallbackAnalyze(
       extractedName,
       extractedLocation,
       extractedBeamType,
-      replyText: `Our yard is in Ruiru, behind Rubis Petrol Station, and we deliver nationwide. Which town is your site?`,
+      replyText: `Our yard is in Ruiru, behind Rubis Petrol Station, and we deliver nationwide. Where is the site located?`,
     };
   }
 
-  if (/\b(inspect|visit|site|engineer|measure)\b/i.test(lower)) {
+  if (/\b(inspect|visit|site|engineer|technician|measure)\b/i.test(lower)) {
     return {
       intent: 'BOOK_INSPECTION',
       shouldReply: true,
@@ -820,7 +820,7 @@ function regexFallbackAnalyze(
       extractedName,
       extractedLocation,
       extractedBeamType,
-      replyText: `Yes, our engineer can come to your site for measurements. Which town is the site, and when works best for you?`,
+      replyText: `Yes, our technician can come to your site for measurements. Where is the site located, and when works best for you?`,
     };
   }
 
@@ -1396,7 +1396,7 @@ export async function runWhatsAppAiCloser(args: {
       finalReply =
         `Here is the quote for ${effectiveBeamsOnly.pieces} pcs x ${effectiveBeamsOnly.lengthM}m (${effectiveBeamsOnly.totalMetres}m) of ${chosenLabel}` +
         (savedQuote ? `: ${savedQuote.pdfUrl}` : '.') +
-        `\nWhen do you need them${!finalLocation ? ', and which town is the site' : ''}?`;
+        `\nWhen do you need them${!finalLocation ? ', and where is the site located' : ''}?`;
     }
   } else if (hasMeasurementsToPrice) {
     const areaSqm =
@@ -1432,7 +1432,7 @@ export async function runWhatsAppAiCloser(args: {
 
     if (!effectiveBeamForQuote) {
       finalReply =
-        `Got it, ${areaDisplayLabel}${finalLocation ? ` in ${finalLocation}` : ''}. Would you like the quote for flat beams or T-beams?${!finalLocation ? ' Also let me know your site town.' : ''}`;
+        `Got it, ${areaDisplayLabel}${finalLocation ? ` in ${finalLocation}` : ''}. Would you like the quote for flat beams or T-beams?${!finalLocation ? ' Also where is the site located?' : ''}`;
     } else {
       // Save Project + Quote & share the quote PDF naturally (NO total amount in text!)
       if (args.autoSaveQuote !== false) {
@@ -1461,7 +1461,7 @@ export async function runWhatsAppAiCloser(args: {
       finalReply =
         `Here is the quote for ${sizeText} (${chosenLabel})` +
         (savedQuote ? `: ${savedQuote.pdfUrl}` : '.') +
-        `\nYou can share your house plan when ready so our engineer confirms the spans.${altSystemPrompt}`;
+        `\nYou can share your house plan when ready so our technician confirms the spans.${altSystemPrompt}`;
     }
   }
 
