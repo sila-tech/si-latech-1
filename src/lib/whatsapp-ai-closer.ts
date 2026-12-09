@@ -224,13 +224,23 @@ function regexFallbackAnalyze(
   const hasPreviousConversation = history.length > 0;
   const perSqm = calculatePerSqmPricing(rates);
 
-  // Rule 2: Leave voice notes, pure acknowledgements in an ongoing chat, or unclear non-construction messages alone
+  // Rule 2: Leave voice notes, bot-check questions, pure acknowledgements, or unclear non-construction messages for Simon
   if (/^\[client sent a voice note\]/i.test(message.trim())) {
     return {
       intent: 'UNKNOWN',
       shouldReply: false,
       confidence: 'low',
       skipReason: 'Client sent a voice note — left for human review instead of guessing.',
+      replyText: '',
+    };
+  }
+
+  if (/\b(bot|robot|automated|ai\s*chat|real\s*person|talk\s*to\s*(?:a\s*)?human|speak\s*to\s*someone)\b/i.test(lower)) {
+    return {
+      intent: 'UNKNOWN',
+      shouldReply: false,
+      confidence: 'low',
+      skipReason: 'Client asked if this is a bot / requested a human — left silent for Simon to reply directly.',
       replyText: '',
     };
   }
@@ -872,7 +882,39 @@ function regexFallbackAnalyze(
     };
   }
 
-  if (/\b(inspect|visit|site|engineer|technician|measure)\b/i.test(lower)) {
+  // Client answered our "Where is the site located?" question (e.g. "My site is in Ruai", "Ruai", "Timau tomorrow")
+  const lastOutboundText =
+    [...history].reverse().find((h) => h.direction === 'outbound')?.text || '';
+  const askedForLocation = /where\s+is\s+the\s+site\s+located|which\s+town/i.test(lastOutboundText);
+  const askedForSiteVisit = /technician\s+can\s+come|site\s+visit|measurements/i.test(lastOutboundText);
+  const hasDayOrTime = /\b(today|tomorrow|monday|tuesday|wednesday|thursday|friday|saturday|sunday|morning|afternoon|evening|next\s*week|this\s*week|\d{1,2}\s*(?:am|pm))\b/i.test(lower);
+
+  if (extractedLocation && askedForLocation && !/\b(price|cost|how much|bei|ngapi|quote|rate|beam|block|panel|cabro|photo|picture)\b/i.test(lower)) {
+    if (askedForSiteVisit) {
+      return {
+        intent: 'BOOK_INSPECTION',
+        shouldReply: true,
+        confidence: 'high',
+        extractedName,
+        extractedLocation,
+        extractedBeamType,
+        replyText: hasDayOrTime
+          ? `Great, noted ${extractedLocation}. Our technician will reach out to confirm the visit.`
+          : `Noted, ${extractedLocation}. Which day and time works best for our technician to pass by?`,
+      };
+    }
+    return {
+      intent: 'BOOK_INSPECTION',
+      shouldReply: true,
+      confidence: 'high',
+      extractedName,
+      extractedLocation,
+      extractedBeamType,
+      replyText: `Noted, ${extractedLocation}. Do you have your house plan or measurements ready?`,
+    };
+  }
+
+  if (/\b(site\s*(?:visit|inspection|survey|check|measurement)|inspect|visit|engineer|technician|measure)\b/i.test(lower)) {
     return {
       intent: 'BOOK_INSPECTION',
       shouldReply: true,
@@ -1535,13 +1577,33 @@ export async function runWhatsAppAiCloser(args: {
     }
   }
 
+  // Global anti-repetition guard: NEVER repeat the exact same outbound message twice in a row!
+  const lastAiReply = [...args.history]
+    .reverse()
+    .find((h) => h.direction === 'outbound')
+    ?.text?.trim();
+  const isDuplicateReply =
+    Boolean(finalReply?.trim()) &&
+    Boolean(lastAiReply) &&
+    finalReply.trim().toLowerCase() === lastAiReply!.toLowerCase();
+
+  const finalShouldReply = isDuplicateReply
+    ? false
+    : hasMeasurementsToPrice
+    ? true
+    : analysis.shouldReply;
+
   return {
     intent: hasCurrentMeasurements ? 'PROVIDE_MEASUREMENTS' : analysis.intent,
-    shouldReply: hasMeasurementsToPrice ? true : analysis.shouldReply,
-    confidence: hasMeasurementsToPrice ? 'high' : analysis.confidence,
-    skipReason: hasMeasurementsToPrice ? undefined : analysis.skipReason,
+    shouldReply: finalShouldReply,
+    confidence: isDuplicateReply ? 'low' : hasMeasurementsToPrice ? 'high' : analysis.confidence,
+    skipReason: isDuplicateReply
+      ? 'Prevented repeating the previous reply — left silent for Simon to respond.'
+      : hasMeasurementsToPrice
+      ? undefined
+      : analysis.skipReason,
     hasPreviousConversation,
-    replyText: hasMeasurementsToPrice || analysis.shouldReply ? finalReply : '',
+    replyText: finalShouldReply ? finalReply : '',
     extractedName: analysis.extractedName,
     extractedLocation: analysis.extractedLocation,
     extractedBeamType: analysis.extractedBeamType,
