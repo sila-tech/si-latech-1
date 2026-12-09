@@ -1426,6 +1426,236 @@ export async function createAndSaveWhatsAppQuote(args: {
   };
 }
 
+const PROJECT_PHOTO_ATTACHMENTS = [
+  {
+    url: 'https://silaprecast.co.ke/visuals/tbeam-site-1.jpg',
+    caption: 'T-Beam slab installation',
+  },
+  {
+    url: 'https://silaprecast.co.ke/visuals/flat-beam-site-1.jpg',
+    caption: 'Flat beam & hollow block deck',
+  },
+  {
+    url: 'https://silaprecast.co.ke/visuals/tbeam-site-2.jpg',
+    caption: 'Recent SilaPrecast slab project',
+  },
+];
+
+async function callGroqCloser(
+  message: string,
+  history: WhatsAppChatTurn[],
+  context: ThreadLeadContext,
+  rates: Record<string, number>,
+  customRules: CustomTrainingRule[]
+): Promise<{
+  intent: AiCloserOutput['intent'];
+  shouldReply: boolean;
+  confidence: 'high' | 'medium' | 'low';
+  skipReason?: string;
+  extractedName?: string;
+  extractedLocation?: string;
+  extractedBeamType?: 'flat' | 'tbeam';
+  extractedRooms?: Array<{ name: string; length: number; width: number }>;
+  extractedAreaSqm?: number;
+  extractedAreaSqft?: number;
+  extractedBeamsOnly?: { pieces: number; lengthM: number; totalMetres: number };
+  photoAttachments?: Array<{ url: string; caption: string }>;
+  replyText: string;
+} | null> {
+  const groqKey = (process.env.GROQ_API_KEY || '').trim();
+  if (!groqKey) return null;
+
+  // Immediate safety guards before even calling LLM
+  const trimmed = message.trim();
+  const lower = trimmed.toLowerCase();
+  if (/^\[client sent a voice note\]/i.test(trimmed)) {
+    return {
+      intent: 'UNKNOWN',
+      shouldReply: false,
+      confidence: 'low',
+      skipReason: 'Client sent a voice note — left for Simon to listen and reply.',
+      replyText: '',
+    };
+  }
+  if (/\b(bot|robot|automated|ai\s*chat|real\s*person|talk\s*to\s*(?:a\s*)?human|speak\s*to\s*someone)\b/i.test(lower)) {
+    return {
+      intent: 'UNKNOWN',
+      shouldReply: false,
+      confidence: 'low',
+      skipReason: 'Client asked if this is a bot / requested a human — left silent for Simon.',
+      replyText: '',
+    };
+  }
+
+  const perSqm = calculatePerSqmPricing(rates);
+  const flatSupply = Math.round(perSqm.flat.clientQuoteSupplyPerSqm);
+  const tbeamSupply = Math.round(perSqm.tbeam.clientQuoteSupplyPerSqm);
+
+  const recentHistory = history
+    .slice(-15)
+    .map(
+      (h) =>
+        `${h.direction === 'inbound' ? 'CLIENT' : h.sender === 'phone' ? 'SIMON' : 'US'}: ${h.text}`
+    )
+    .join('\n');
+
+  const customRulesText =
+    customRules.length > 0
+      ? `\nCUSTOM TRAINED RULES FROM SIMON:\n${customRules
+          .map(
+            (r) =>
+              `- If client mentions [${r.triggers.join(', ')}] -> reply: "${applyLiveRateVariables(r.reply, rates, perSqm)}"`
+          )
+          .join('\n')}`
+      : '';
+
+  const systemPrompt = `You are a real, friendly, sharp sales advisor at SilaPrecast & EcoSlabs in Ruiru, Kenya, replying on WhatsApp.
+You understand English, Swahili, Sheng, typos, and Kenyan construction talk naturally — ALWAYS reply in plain, natural English only.
+
+LIVE SILAPRECAST RATES (always up to date from Firestore):
+- Flat Precast Beams (150mm): KES ${rates.beamFlatRate}/metre | 120mm Hollow Blocks: KES ${rates.blockFlatRate} each | Supply estimate: ~KES ${flatSupply.toLocaleString()}/m² | Spans up to 4m, no trappers, light props, smooth level ceiling.
+- Prestressed T-Beams (150mm, C50/60, BS 8110): KES ${rates.beamTbeamRate}/metre | 150mm Hollow Blocks: KES ${rates.blockTbeamRate} each | Supply estimate: ~KES ${tbeamSupply.toLocaleString()}/m² | Zero formwork, zero props, spans up to 6.5m+.
+- Other products: Precast Wall Panels (100mm-150mm), Concrete Cabros (60mm/80mm), Turnkey slab packages.
+- Technical facts: ~7.5 hollow blocks per m²; 50mm concrete topping (1:2:4 mix) + BRC A142; flat beams need 3x2 timber for simple shuttering & light props plus cement, sand, ballast for concreting; typical slab installs in 1-2 days.
+- Commercial facts: Yard in Ruiru, behind Rubis Petrol Station; nationwide delivery (transport depends on tonnage & distance); terms: 50% deposit to start casting, 50% balance before dispatch; Paybill 247247, Acc 07766 (Promax EcoSlabs) — only share Paybill if client asks how/where to pay.
+${customRulesText}
+
+STRICT HUMAN STYLE & BUSINESS RULES:
+1. SOUND 100% HUMAN: Plain text only. NO markdown asterisks (*bold*), NO bullet lists, NO emojis, NO robotic phrases like "official proforma invoice PDF" or "thank you for reaching out to SilaPrecast". Keep replies short (1-2 sentences max, like a real person texting on WhatsApp).
+2. ALWAYS REPLY IN ENGLISH even if the client writes in Swahili/Sheng (e.g. "mko located wpy", "Nataka beams za kuwekelea... 10pcs za 4.5m", "Na hiyo bei yenu ni final?").
+3. USE SIMON'S EXACT WORDING: Always say "our technician" (NEVER "engineer") and "Where is the site located?" (NEVER "which town is your site").
+4. SIMPLE GREETING: If the client just says "Hello" / "Hi" / "Habari" / "Good morning", reply ONLY: "Hi! How can we help you today?"
+5. NEVER REPEAT YOURSELF: Read the conversation history carefully. If we already asked "Where is the site located?" and the client replies "My site is in Ruai", acknowledge Ruai and ask the next logical question (e.g. "Noted, Ruai. Which day and time works best for our technician to pass by?").
+6. NEVER WRITE TOTAL ORDER/SLAB KES AMOUNTS IN TEXT: You may state unit rates (KES ${rates.beamFlatRate}/m, KES ${rates.blockFlatRate}/block) when asked. Whenever the client gives slab dimensions (e.g. "30by 30 ft", "43ft by 13ft and 20ft by 15ft", "4x5m"), total area ("120 sqm", "1,500 square fts"), or a beams-only order ("10pcs za 4.5m"), extract them into JSON so our backend automatically generates and attaches the Quote PDF! Convert feet to metres accurately (1 ft = 0.3048 m, 1 sq.ft = 0.092903 m²).
+7. NEVER mention Promax factory buy rates, internal profit margins %, or VAT calculations.
+8. STAY SILENT WHEN APPROPRIATE: If the message is just a short acknowledgement ("ok", "sawa", "asante", "thanks") in an ongoing chat, or a personal/unclear message outside SilaPrecast business, set "shouldReply": false and "replyText": "".
+9. PROJECT PHOTOS: If the client asks for photos/pictures/samples/portfolio/previous projects, set "wantsProjectPhotos": true and reply concisely pointing to https://silaprecast.co.ke/portfolio (our backend will attach 3 real site photos automatically).
+
+KNOWN CONTEXT:
+- Client Name: ${context.clientName || 'Unknown'}
+- Site Location: ${context.location || 'Unknown'}
+- Preferred Beam Type: ${context.beamType || 'Not chosen yet'}
+- Pending Area (m²): ${context.pendingAreaSqm || 'None'}
+- Pending Beams Order: ${context.pendingBeamsOnly ? `${context.pendingBeamsOnly.pieces} pcs x ${context.pendingBeamsOnly.lengthM}m` : 'None'}
+
+CONVERSATION HISTORY:
+${recentHistory || '(First message)'}
+
+Return ONLY valid JSON with these exact keys:
+{
+  "intent": "GREETING" | "PRODUCT_INFO" | "PRICE_INQUIRY" | "PROVIDE_MEASUREMENTS" | "SHARE_HOUSE_PLAN" | "BOOK_INSPECTION" | "UNKNOWN",
+  "shouldReply": true or false,
+  "confidence": "high" | "medium" | "low",
+  "skipReason": string or null,
+  "extractedName": string or null,
+  "extractedLocation": string or null,
+  "extractedBeamType": "flat" | "tbeam" | null,
+  "extractedRooms": [{"name": "Room 1", "length": number_in_meters, "width": number_in_meters}] or null,
+  "extractedAreaSqm": number_in_sqm or null,
+  "extractedAreaSqft": number_in_sqft_if_client_used_feet or null,
+  "extractedBeamsOnly": {"pieces": number, "lengthM": number_in_meters, "totalMetres": number} or null,
+  "wantsProjectPhotos": true or false,
+  "replyText": "Short, natural plain-English WhatsApp reply (empty string if shouldReply is false)"
+}`;
+
+  const models = ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant'];
+  for (const model of models) {
+    try {
+      const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${groqKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          model,
+          temperature: 0.25,
+          max_tokens: 450,
+          response_format: { type: 'json_object' },
+          messages: [
+            { role: 'system', content: systemPrompt },
+            { role: 'user', content: trimmed },
+          ],
+        }),
+      });
+      if (!res.ok) continue;
+      const data = await res.json();
+      const raw = data?.choices?.[0]?.message?.content || '';
+      const parsed = JSON.parse(raw);
+
+      if (parsed && typeof parsed.shouldReply === 'boolean') {
+        const rooms = Array.isArray(parsed.extractedRooms)
+          ? parsed.extractedRooms
+              .map((r: any, idx: number) => ({
+                name: String(r?.name || `Room ${idx + 1}`),
+                length: Number(r?.length || 0),
+                width: Number(r?.width || 0),
+              }))
+              .filter((r: any) => r.length >= 0.5 && r.length <= 50 && r.width >= 0.5 && r.width <= 50)
+          : undefined;
+
+        const areaSqm =
+          parsed.extractedAreaSqm && Number(parsed.extractedAreaSqm) >= 5
+            ? Number(parsed.extractedAreaSqm)
+            : undefined;
+        const areaSqft =
+          parsed.extractedAreaSqft && Number(parsed.extractedAreaSqft) >= 20
+            ? Number(parsed.extractedAreaSqft)
+            : undefined;
+        const beamsOnly =
+          parsed.extractedBeamsOnly && Number(parsed.extractedBeamsOnly.totalMetres) > 0
+            ? {
+                pieces: Number(parsed.extractedBeamsOnly.pieces) || 1,
+                lengthM:
+                  Number(parsed.extractedBeamsOnly.lengthM) ||
+                  Number(parsed.extractedBeamsOnly.totalMetres),
+                totalMetres: Number(parsed.extractedBeamsOnly.totalMetres),
+              }
+            : undefined;
+
+        const cleanReply = String(parsed.replyText || '')
+          .replace(/\*\*/g, '')
+          .replace(/\*/g, '')
+          .trim();
+
+        const shouldReply =
+          parsed.shouldReply &&
+          parsed.confidence !== 'low' &&
+          (Boolean(cleanReply) || Boolean(rooms?.length) || Boolean(areaSqm) || Boolean(beamsOnly));
+
+        return {
+          intent: parsed.intent || (rooms?.length || areaSqm || beamsOnly ? 'PROVIDE_MEASUREMENTS' : 'UNKNOWN'),
+          shouldReply,
+          confidence:
+            parsed.confidence === 'high' || parsed.confidence === 'medium' || parsed.confidence === 'low'
+              ? parsed.confidence
+              : shouldReply
+              ? 'high'
+              : 'low',
+          skipReason: parsed.skipReason ? String(parsed.skipReason).trim() : undefined,
+          extractedName: parsed.extractedName ? String(parsed.extractedName).trim() : undefined,
+          extractedLocation: parsed.extractedLocation
+            ? String(parsed.extractedLocation).trim()
+            : undefined,
+          extractedBeamType:
+            parsed.extractedBeamType === 'tbeam' || parsed.extractedBeamType === 'flat'
+              ? parsed.extractedBeamType
+              : undefined,
+          extractedRooms: rooms && rooms.length > 0 ? rooms : undefined,
+          extractedAreaSqm: areaSqm,
+          extractedAreaSqft: areaSqft,
+          extractedBeamsOnly: beamsOnly,
+          photoAttachments: parsed.wantsProjectPhotos ? PROJECT_PHOTO_ATTACHMENTS : undefined,
+          replyText: shouldReply ? cleanReply : '',
+        };
+      }
+    } catch {
+      continue;
+    }
+  }
+  return null;
+}
+
 /**
  * Full AI Closer turn: understands products, answers questions, asks for measurements,
  * and once measurements are given, automatically saves Project + Quote & builds PDF!
@@ -1445,16 +1675,17 @@ export async function runWhatsAppAiCloser(args: {
   const perSqm = calculatePerSqmPricing(rates);
   const hasPreviousConversation = args.history.length > 0;
 
-  // 1. Run Zero-API Local SilaPrecast Brain ($0/mo, instant, custom-trained via /admin)
-  //    Optional Gemini LLM is only used if WHATSAPP_USE_GEMINI=true is explicitly enabled.
-  const useGemini = process.env.WHATSAPP_USE_GEMINI === 'true';
-  let analysis = useGemini
-    ? await callGeminiCloser(args.message, args.history, args.context, rates)
-    : null;
+  // 1. Primary Brain: Groq Llama 3.3 70B ($0/mo free tier, <0.5s, true conversational intelligence)
+  //    Falls back seamlessly to Zero-API Local SilaPrecast Brain if GROQ_API_KEY is absent or rate-limited.
+  let analysis = await callGroqCloser(args.message, args.history, args.context, rates, customRules);
   let usedFallback = false;
 
+  if (!analysis && process.env.WHATSAPP_USE_GEMINI === 'true') {
+    analysis = await callGeminiCloser(args.message, args.history, args.context, rates);
+  }
+
   if (!analysis) {
-    usedFallback = !useGemini ? false : true;
+    usedFallback = Boolean((process.env.GROQ_API_KEY || '').trim());
     analysis = regexFallbackAnalyze(args.message, args.history, args.context, rates, customRules);
   }
 

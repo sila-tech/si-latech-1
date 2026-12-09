@@ -19,3 +19,5 @@ env:
     secret: YCLOUD_API_KEY
   - variable: WHATSAPP_BUSINESS_NUMBER
     value: "+254185218251"
+  - variable: GROQ_API_KEY
+    secret: GROQ_API_KEY
