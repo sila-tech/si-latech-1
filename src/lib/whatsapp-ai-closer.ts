@@ -1335,24 +1335,27 @@ export async function runWhatsAppAiCloser(args: {
       tbeamCompleteTotal: Math.round(areaSqm * tbeamCompletePerSqm),
     };
 
-    // CASE A: Client gave slab measurements WITHOUT choosing Flat Beam or T-Beam yet -> DO NOT write total KES in text; ask which system so we issue the Official Invoice PDF!
-    const areaDisplayLabel =
-      (analysis as any).extractedAreaSqft
-        ? `${Number((analysis as any).extractedAreaSqft).toLocaleString('en-KE')} sq.ft (${areaSqm.toFixed(1)} m²)`
-        : `${areaSqm.toFixed(1)} m²`;
+    const isSqftInput = Boolean((analysis as any).extractedAreaSqft);
+    const areaDisplayLabel = isSqftInput
+      ? `${Number((analysis as any).extractedAreaSqft).toLocaleString('en-KE')} sq.ft (${areaSqm.toFixed(1)} m²)`
+      : `${areaSqm.toFixed(1)} m²`;
 
-    if (!explicitBeamChoice) {
+    // For square feet inputs, convert immediately and issue the Official Quote PDF right away!
+    const effectiveBeamForQuote: 'flat' | 'tbeam' | undefined =
+      explicitBeamChoice || (isSqftInput ? args.defaultBeamType || 'flat' : undefined);
+
+    if (!effectiveBeamForQuote) {
       finalReply =
         `Got your *${areaDisplayLabel}* measurements${finalLocation ? ` (${finalLocation})` : ''}!\n` +
         `Would you like your official quotation / proforma invoice PDF for *Flat Precast Beams* or *Prestressed T-Beams*?${!finalLocation ? ' Also share your site town.' : ''}`;
     } else {
-      // CASE B: Client explicitly chose Flat Beam OR T-Beam -> save Project + Quote & send the Official Invoice PDF (NO total amount in text!)
+      // Save Project + Quote & send the Official Invoice PDF (NO total amount in text!)
       if (args.autoSaveQuote !== false) {
         savedQuote = await createAndSaveWhatsAppQuote({
           phone: args.context.phone,
           clientName: finalName,
           location: finalLocation,
-          beamType: explicitBeamChoice,
+          beamType: effectiveBeamForQuote,
           rooms: effectiveRooms,
           areaSqm: effectiveArea,
           rates,
@@ -1363,12 +1366,15 @@ export async function runWhatsAppAiCloser(args: {
 
       const displayArea = savedQuote ? savedQuote.totalArea : areaSqm;
       const chosenLabel =
-        explicitBeamChoice === 'tbeam' ? 'Prestressed T-Beams' : 'Flat Precast Beams';
+        effectiveBeamForQuote === 'tbeam' ? 'Prestressed T-Beams' : 'Flat Precast Beams';
+      const altSystemPrompt = !explicitBeamChoice
+        ? ` Reply *T-beam* if you'd also like a Prestressed T-Beam quote.`
+        : '';
 
       finalReply =
-        `Here is your official *${chosenLabel}* quotation / proforma invoice PDF for *${(analysis as any).extractedAreaSqft ? `${Number((analysis as any).extractedAreaSqft).toLocaleString('en-KE')} sq.ft (${displayArea.toFixed(1)} m²)` : `${displayArea.toFixed(1)} m²`}*${savedQuote ? ` (Ref: ${savedQuote.invoiceNumber})` : ''}.\n` +
+        `Here is your official *${chosenLabel}* quotation / proforma invoice PDF for *${isSqftInput ? `${Number((analysis as any).extractedAreaSqft).toLocaleString('en-KE')} sq.ft (${displayArea.toFixed(1)} m²)` : `${displayArea.toFixed(1)} m²`}*${savedQuote ? ` (Ref: ${savedQuote.invoiceNumber})` : ''}.\n` +
         (savedQuote ? `📄 View / Download Invoice PDF: ${savedQuote.pdfUrl}\n` : '') +
-        `Share your house plan anytime so our engineer confirms exact spans.`;
+        `Share your house plan anytime so our engineer confirms exact spans.${altSystemPrompt}`;
     }
   }
 
