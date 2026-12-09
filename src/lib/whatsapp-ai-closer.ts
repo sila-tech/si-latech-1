@@ -1558,7 +1558,7 @@ Return ONLY valid JSON with these exact keys:
   "replyText": "Short, natural plain-English WhatsApp reply (empty string if shouldReply is false)"
 }`;
 
-  const models = ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant'];
+  const models = ['openai/gpt-oss-120b', 'openai/gpt-oss-20b', 'qwen/qwen3.8-27b'];
   for (const model of models) {
     try {
       const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
@@ -1570,7 +1570,7 @@ Return ONLY valid JSON with these exact keys:
         body: JSON.stringify({
           model,
           temperature: 0.25,
-          max_tokens: 450,
+          max_tokens: 700,
           response_format: { type: 'json_object' },
           messages: [
             { role: 'system', content: systemPrompt },
@@ -1580,7 +1580,10 @@ Return ONLY valid JSON with these exact keys:
       });
       if (!res.ok) continue;
       const data = await res.json();
-      const raw = data?.choices?.[0]?.message?.content || '';
+      const raw = String(data?.choices?.[0]?.message?.content || '')
+        .replace(/^```json\s*/i, '')
+        .replace(/```\s*$/i, '')
+        .trim();
       const parsed = JSON.parse(raw);
 
       if (parsed && typeof parsed.shouldReply === 'boolean') {
