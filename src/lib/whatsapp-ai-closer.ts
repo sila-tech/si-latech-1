@@ -559,7 +559,7 @@ function regexFallbackAnalyze(
   }
 
   // Real-client pattern: Client already has remaining blocks on site ("I have some blocks that remained")
-  if (/\b(blocks?\s*(?:that\s*)?remain|remained\s*blocks?|remaining\s*blocks?|already\s*have\s*blocks?|nina\s*blocks?)\b/i.test(lower)) {
+  if (/\b(blocks?\s*(?:that\s*)?remain\w*|remained\s*blocks?|remaining\s*blocks?|already\s*have\s*blocks?|nina\s*blocks?)\b/i.test(lower)) {
     return {
       intent: 'PRICE_INQUIRY',
       shouldReply: true,
