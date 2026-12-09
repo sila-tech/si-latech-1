@@ -178,8 +178,8 @@ async function handleInboundClientMessage(inbound: NormalizedInbound) {
     return;
   }
 
-  // Build concise chat history for AI memory
-  const history: WhatsAppChatTurn[] = recentMessages.slice(-10).map((m) => ({
+  // Build full recent chat history (up to 25 messages) so AI always understands earlier conversations
+  const history: WhatsAppChatTurn[] = recentMessages.slice(-25).map((m) => ({
     direction: m.direction,
     sender: m.sender,
     text: m.text,

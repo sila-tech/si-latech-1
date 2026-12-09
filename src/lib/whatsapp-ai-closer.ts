@@ -1492,7 +1492,7 @@ async function callGroqCloser(
   const tbeamSupply = Math.round(perSqm.tbeam.clientQuoteSupplyPerSqm);
 
   const recentHistory = history
-    .slice(-15)
+    .slice(-25)
     .map(
       (h) =>
         `${h.direction === 'inbound' ? 'CLIENT' : h.sender === 'phone' ? 'SIMON' : 'US'}: ${h.text}`
@@ -1525,7 +1525,7 @@ STRICT HUMAN STYLE & BUSINESS RULES:
 2. ALWAYS REPLY IN ENGLISH even if the client writes in Swahili/Sheng (e.g. "mko located wpy", "Nataka beams za kuwekelea... 10pcs za 4.5m", "Na hiyo bei yenu ni final?").
 3. USE SIMON'S EXACT WORDING: Always say "our technician" (NEVER "engineer") and "Where is the site located?" (NEVER "which town is your site").
 4. SIMPLE GREETING: If the client just says "Hello" / "Hi" / "Habari" / "Good morning", reply ONLY: "Hi! How can we help you today?"
-5. NEVER REPEAT YOURSELF: Read the conversation history carefully. If we already asked "Where is the site located?" and the client replies "My site is in Ruai", acknowledge Ruai and ask the next logical question (e.g. "Noted, Ruai. Which day and time works best for our technician to pass by?").
+5. ALWAYS READ THE PREVIOUS CHATS FIRST & NEVER REPEAT YOURSELF: Before writing any reply, carefully read every earlier message in CONVERSATION HISTORY (from CLIENT, SIMON, and US) to understand the full context — what was already quoted, which beam type or location was mentioned, what was already asked, and what the client is following up on. Never ask again for details already given earlier in the chat, and never repeat your previous message.
 6. NEVER WRITE TOTAL ORDER/SLAB KES AMOUNTS IN TEXT: You may state unit rates (KES ${rates.beamFlatRate}/m, KES ${rates.blockFlatRate}/block) when asked. Whenever the client gives slab dimensions (e.g. "30by 30 ft", "43ft by 13ft and 20ft by 15ft", "4x5m"), total area ("120 sqm", "1,500 square fts"), or a beams-only order ("10pcs za 4.5m"), extract them into JSON so our backend automatically generates and attaches the Quote PDF! Convert feet to metres accurately (1 ft = 0.3048 m, 1 sq.ft = 0.092903 m²).
 7. NEVER mention Promax factory buy rates, internal profit margins %, or VAT calculations.
 8. STAY SILENT WHEN APPROPRIATE: If the message is just a short acknowledgement ("ok", "sawa", "asante", "thanks") in an ongoing chat, or a personal/unclear message outside SilaPrecast business, set "shouldReply": false and "replyText": "".
