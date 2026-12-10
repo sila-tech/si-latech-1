@@ -737,7 +737,7 @@ function regexFallbackAnalyze(
       extractedName,
       extractedLocation,
       extractedBeamType,
-      replyText: `Yes, we can supply materials only or handle full installation with our team (usually 1-2 days on site). Where is the site located?`,
+      replyText: `No, we do not offer labour — our quote covers beams and hollow blocks supply only. We provide a qualified technician to guide installation on site, paid by the client.`,
     };
   }
 
@@ -1515,7 +1515,8 @@ You understand English, Swahili, Sheng, typos, and Kenyan construction talk natu
 LIVE SILAPRECAST RATES (always up to date from Firestore):
 - Flat Precast Beams (150mm): KES ${rates.beamFlatRate}/metre | 120mm Hollow Blocks: KES ${rates.blockFlatRate} each | Supply estimate: ~KES ${flatSupply.toLocaleString()}/m² | Spans up to 4m, no trappers, light props, smooth level ceiling.
 - Prestressed T-Beams (150mm, C50/60, BS 8110): KES ${rates.beamTbeamRate}/metre | 150mm Hollow Blocks: KES ${rates.blockTbeamRate} each | Supply estimate: ~KES ${tbeamSupply.toLocaleString()}/m² | Zero formwork, zero props, spans up to 6.5m+.
-- Other products: Precast Wall Panels (100mm-150mm), Concrete Cabros (60mm/80mm), Turnkey slab packages.
+- Other products: Precast Wall Panels (100mm-150mm), Concrete Cabros (60mm/80mm).
+- IMPORTANT LABOUR & INSTALLATION POLICY: We do NOT offer or include labour! Our quotes cover precast beams and hollow blocks supply ONLY. We provide a qualified technician to guide/supervise installation on site, and the technician is paid by the client. NEVER say labour is included!
 - Technical facts: ~7.5 hollow blocks per m²; 50mm concrete topping (1:2:4 mix) + BRC A142; flat beams need 3x2 timber for simple shuttering & light props plus cement, sand, ballast for concreting; typical slab installs in 1-2 days.
 - Commercial facts: Yard in Ruiru, behind Rubis Petrol Station; nationwide delivery (transport depends on tonnage & distance); terms: 50% deposit to start casting, 50% balance before dispatch; Paybill 247247, Acc 07766 (Promax EcoSlabs) — only share Paybill if client asks how/where to pay.
 ${customRulesText}
@@ -1764,9 +1765,8 @@ export async function runWhatsAppAiCloser(args: {
 
       const chosenLabel = explicitBeamChoice === 'tbeam' ? 'T-beams' : 'flat beams';
       finalReply =
-        `Here is the quote for ${effectiveBeamsOnly.pieces} pcs x ${effectiveBeamsOnly.lengthM}m (${effectiveBeamsOnly.totalMetres}m) of ${chosenLabel}` +
-        (savedQuote ? `: ${savedQuote.pdfUrl}` : '.') +
-        `\nWhen do you need them${!finalLocation ? ', and where is the site located' : ''}?`;
+        `Here is the quote for ${effectiveBeamsOnly.pieces} pcs x ${effectiveBeamsOnly.lengthM}m (${effectiveBeamsOnly.totalMetres}m) of ${chosenLabel}.\n` +
+        `When do you need them${!finalLocation ? ', and where is the site located' : ''}?`;
     }
   } else if (hasMeasurementsToPrice) {
     const areaSqm =
@@ -1829,9 +1829,8 @@ export async function runWhatsAppAiCloser(args: {
         : '';
 
       finalReply =
-        `Here is the quote for ${sizeText} (${chosenLabel})` +
-        (savedQuote ? `: ${savedQuote.pdfUrl}` : '.') +
-        `\nYou can share your house plan when ready so our technician confirms the spans.${altSystemPrompt}`;
+        `Here is the quote for ${sizeText} (${chosenLabel}).\n` +
+        `You can share your house plan when ready so our technician confirms the spans.${altSystemPrompt}`;
     }
   }
 

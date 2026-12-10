@@ -185,10 +185,20 @@ export async function generateQuotePdfDetails(clientInfo: any, rooms: any[]): Pr
   doc.setLineWidth(0.5);
   doc.line(14, 31, 196, 31);
 
+  // Sanitize strings for jsPDF standard Helvetica font (strips emojis/non-ASCII that cause garbled wide spacing & column overlap)
+  const cleanPdfText = (val: any, fallback = 'N/A'): string => {
+    const cleaned = String(val ?? '')
+      .replace(/[—–]/g, '-')
+      .replace(/[^\x20-\x7E]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    return cleaned || fallback;
+  };
+
   // --- 2-Column QUOTE TO & SITE & SPECIFICATION ---
   const invoiceToX = 14;
-  const shipToX = 110;
-  const colWidth = 86;
+  const shipToX = 112;
+  const colWidth = 84;
 
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(9.5);
@@ -197,39 +207,51 @@ export async function generateQuotePdfDetails(clientInfo: any, rooms: any[]): Pr
   doc.text('SITE & SPECIFICATION', shipToX, 39);
 
   const systemLabel = isTBeam ? 'Prestressed T-Beam System' : 'Prestressed Flat Beam System';
-  const contact = clientInfo?.clientContact || clientInfo?.phone || clientInfo?.contact || 'N/A';
-  const location = clientInfo?.projectLocation || clientInfo?.siteLocation || clientInfo?.location || 'N/A';
-  const projectName = clientInfo?.projectName || `Slab Quote — ${clientInfo?.clientName || 'Client'}`;
+  const safeClientName = cleanPdfText(clientInfo?.clientName, 'Valued Client');
+  const contact = cleanPdfText(clientInfo?.clientContact || clientInfo?.phone || clientInfo?.contact, 'N/A');
+  const location = cleanPdfText(clientInfo?.projectLocation || clientInfo?.siteLocation || clientInfo?.location, 'N/A');
+  const rawProjectName = cleanPdfText(clientInfo?.projectName, `Slab Quote - ${safeClientName}`);
+  const projectName = rawProjectName.replace(/^WhatsApp Quote\s*-\s*/i, 'Slab Quote - ');
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8.8);
   doc.setTextColor(50);
 
-  const drawColLines = (x: number, startY: number, items: string[]) => {
+  const drawColLines = (x: number, startY: number, items: string[], maxW: number) => {
     let y = startY;
     items.forEach((line) => {
-      const wrapped = doc.splitTextToSize(line, colWidth);
+      const wrapped = doc.splitTextToSize(cleanPdfText(line, ''), maxW);
       doc.text(wrapped, x, y);
       y += wrapped.length * 4.5 + 0.8;
     });
     return y;
   };
 
-  const leftEndY = drawColLines(invoiceToX, 44.5, [
-    `Client Name: ${clientInfo?.clientName || 'Valued Client'}`,
-    `Project Name: ${projectName}`,
-    `Contact: ${contact}`,
-    `Contact Person: ${clientInfo?.contactPerson || clientInfo?.clientName || 'N/A'}`,
-  ]);
+  const leftEndY = drawColLines(
+    invoiceToX,
+    44.5,
+    [
+      `Client Name: ${safeClientName}`,
+      `Project: ${projectName}`,
+      `Contact: ${contact}`,
+      `Contact Person: ${cleanPdfText(clientInfo?.contactPerson, safeClientName)}`,
+    ],
+    92
+  );
 
-  const rightEndY = drawColLines(shipToX, 44.5, [
-    `Site Location: ${location}`,
-    `System: ${systemLabel}${beamsOnlyOrder ? ' (Beams Only)' : ''}`,
-    beamsOnlyOrder
-      ? `Beam Order: ${beamsOnlyOrder.pieces} pcs × ${beamsOnlyOrder.lengthM}m (${beamsOnlyOrder.totalMetres.toFixed(1)} m)`
-      : `Total Slab Area: ${totalArea.toFixed(2)} sq.m`,
-    `Quote No.: ${invoiceNumber} | Date: ${invoiceDate}`,
-  ]);
+  const rightEndY = drawColLines(
+    shipToX,
+    44.5,
+    [
+      `Site Location: ${location}`,
+      `System: ${systemLabel}${beamsOnlyOrder ? ' (Beams Only)' : ''}`,
+      beamsOnlyOrder
+        ? `Beam Order: ${beamsOnlyOrder.pieces} pcs x ${beamsOnlyOrder.lengthM}m (${beamsOnlyOrder.totalMetres.toFixed(1)} m)`
+        : `Total Slab Area: ${totalArea.toFixed(2)} sq.m`,
+      `Quote No.: ${cleanPdfText(invoiceNumber)} | Date: ${cleanPdfText(invoiceDate)}`,
+    ],
+    colWidth
+  );
 
   const tableStartY = Math.max(leftEndY, rightEndY) + 5;
 
