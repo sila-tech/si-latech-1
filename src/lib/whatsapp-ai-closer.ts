@@ -119,6 +119,7 @@ export interface AiCloserOutput {
   };
   usedFallback?: boolean;
   savedQuote?: SavedWhatsAppQuote;
+  extraSavedQuotes?: SavedWhatsAppQuote[];
 }
 
 export async function loadLivePricingRates(): Promise<Record<string, number>> {
@@ -1941,16 +1942,21 @@ export async function runWhatsAppAiCloser(args: {
     currentRooms || currentArea || currentBeamsOnly || currentWallPanels
   );
 
+  const wantsBothBeamTypes = /\b(both|compare|flat.*and.*t[-\s]?beam|t[-\s]?beam.*and.*flat)\b/i.test(
+    args.message
+  );
+  const hasBeamSelectionOrBoth = Boolean(explicitBeamChoice || wantsBothBeamTypes);
+
   const effectiveWallPanels = wantsWallPanels
     ? currentWallPanels || args.context.pendingWallPanels
     : undefined;
   const effectiveRooms =
-    !effectiveWallPanels && (currentRooms || (explicitBeamChoice ? args.context.pendingRooms : undefined))
-      ? currentRooms || (explicitBeamChoice ? args.context.pendingRooms : undefined)
+    !effectiveWallPanels && (currentRooms || (hasBeamSelectionOrBoth ? args.context.pendingRooms : undefined))
+      ? currentRooms || (hasBeamSelectionOrBoth ? args.context.pendingRooms : undefined)
       : undefined;
   const effectiveArea =
-    !effectiveWallPanels && (currentArea || (explicitBeamChoice ? args.context.pendingAreaSqm : undefined))
-      ? currentArea || (explicitBeamChoice ? args.context.pendingAreaSqm : undefined)
+    !effectiveWallPanels && (currentArea || (hasBeamSelectionOrBoth ? args.context.pendingAreaSqm : undefined))
+      ? currentArea || (hasBeamSelectionOrBoth ? args.context.pendingAreaSqm : undefined)
       : undefined;
   const effectiveBeamsOnly =
     !effectiveWallPanels &&
@@ -1962,6 +1968,7 @@ export async function runWhatsAppAiCloser(args: {
   );
 
   let savedQuote: SavedWhatsAppQuote | undefined;
+  let extraSavedQuotes: SavedWhatsAppQuote[] | undefined;
   let bothSystemsComparison: AiCloserOutput['bothSystemsComparison'];
   let finalReply = analysis.replyText;
 
@@ -2041,8 +2048,44 @@ export async function runWhatsAppAiCloser(args: {
       ? `${Number((analysis as any).extractedAreaSqft).toLocaleString('en-KE')} sq.ft (${areaSqm.toFixed(1)} m²)`
       : `${areaSqm.toFixed(1)} m²`;
 
-    // ALWAYS understand whether the client wants Flat Beams, T-Beams, or Wall Panels BEFORE issuing a quote!
-    if (!explicitBeamChoice) {
+    // ALWAYS understand whether the client wants Flat Beams, T-Beams, Both, or Wall Panels BEFORE issuing a quote!
+    if (wantsBothBeamTypes) {
+      if (args.autoSaveQuote !== false) {
+        const [flatSaved, tbeamSaved] = await Promise.all([
+          createAndSaveWhatsAppQuote({
+            phone: args.context.phone,
+            clientName: finalName,
+            location: finalLocation,
+            beamType: 'flat',
+            rooms: effectiveRooms,
+            areaSqm: effectiveArea,
+            rates,
+            isSimulation: args.isSimulation,
+            leadSource: args.context.leadSource,
+          }),
+          createAndSaveWhatsAppQuote({
+            phone: args.context.phone,
+            clientName: finalName,
+            location: finalLocation,
+            beamType: 'tbeam',
+            rooms: effectiveRooms,
+            areaSqm: effectiveArea,
+            rates,
+            isSimulation: args.isSimulation,
+            leadSource: args.context.leadSource,
+          }),
+        ]);
+        savedQuote = flatSaved;
+        extraSavedQuotes = [tbeamSaved];
+      }
+      const displayArea = savedQuote ? savedQuote.totalArea : areaSqm;
+      const sizeText = isSqftInput
+        ? `${Number((analysis as any).extractedAreaSqft).toLocaleString('en-KE')} sq.ft (${displayArea.toFixed(1)} m²)`
+        : `${displayArea.toFixed(1)} m²`;
+      finalReply =
+        `Here are both quotes for ${sizeText}${finalLocation ? ` in ${finalLocation}` : ''} (flat beams and T-beams) so you can compare.\n` +
+        `Have a look and let us know which option works best so we can schedule a technician site visit.`;
+    } else if (!explicitBeamChoice) {
       const planWallPreview = planWallPanels
         ? `, est. ${calculateWallPanels({ ...planWallPanels, rates }).panelCount} wall panels`
         : '';
@@ -2122,5 +2165,6 @@ export async function runWhatsAppAiCloser(args: {
     bothSystemsComparison,
     usedFallback,
     savedQuote,
+    extraSavedQuotes,
   };
 }

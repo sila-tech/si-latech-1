@@ -111,6 +111,12 @@ async function handlePhoneEcho(echo: NormalizedPhoneEcho) {
     deliveryProvider: `${echo.source}_phone_echo`,
   });
 
+  // Do NOT auto-pause AI when the phone only sent WhatsApp Business App's automated greeting/away message!
+  const isAutomatedPhoneGreeting =
+    /thank\s*you for reaching out|si-latech\.com|silaprecast\.co\.ke|away right now|currently unavailable/i.test(
+      echo.text
+    );
+
   await upsertWhatsAppThread(cleanPhone, {
     lastMessageText: echo.text,
     lastMessageDirection: 'outbound',
@@ -120,7 +126,7 @@ async function handlePhoneEcho(echo: NormalizedPhoneEcho) {
     skipReason: null,
     pendingDraft: null,
     pendingQuote: null,
-    ...(settings.autoPauseOnHumanReply ? { aiPaused: true } : {}),
+    ...(settings.autoPauseOnHumanReply && !isAutomatedPhoneGreeting ? { aiPaused: true } : {}),
   });
 }
 
@@ -292,14 +298,30 @@ async function handleInboundClientMessage(inbound: NormalizedInbound) {
 
   let docSendError: string | undefined;
   if (quoteSummary && settings.autoSendQuotePdf && textSend.ok) {
+    const labelPrefix = aiResult.extraSavedQuotes?.length
+      ? `${quoteSummary.beamType === 'tbeam' ? 'T-Beams' : 'Flat Beams'} quote`
+      : 'Here is your quote';
     const docSend = await sendOutboundWhatsAppDocument({
       toPhone: cleanPhone,
       pdfUrl: quoteSummary.pdfUrl,
       filename: quoteSummary.pdfFilename,
-      caption: `Here is your quote (${quoteSummary.invoiceNumber})`,
+      caption: `${labelPrefix} (${quoteSummary.invoiceNumber})`,
       fromNumberOverride: settings.fromNumber,
     });
     if (!docSend.ok) docSendError = docSend.error;
+
+    if (aiResult.extraSavedQuotes?.length) {
+      for (const extra of aiResult.extraSavedQuotes) {
+        const extraLabel = extra.beamType === 'tbeam' ? 'T-Beams quote' : 'Flat Beams quote';
+        await sendOutboundWhatsAppDocument({
+          toPhone: cleanPhone,
+          pdfUrl: extra.pdfUrl,
+          filename: extra.pdfFilename,
+          caption: `${extraLabel} (${extra.invoiceNumber})`,
+          fromNumberOverride: settings.fromNumber,
+        }).catch(() => {});
+      }
+    }
   }
 
   if (aiResult.photoAttachments?.length && textSend.ok) {
