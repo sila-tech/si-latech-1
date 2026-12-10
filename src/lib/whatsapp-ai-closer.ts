@@ -1690,6 +1690,27 @@ export async function runWhatsAppAiCloser(args: {
   if (!analysis) {
     usedFallback = Boolean((process.env.GROQ_API_KEY || '').trim());
     analysis = regexFallbackAnalyze(args.message, args.history, args.context, rates, customRules);
+  } else {
+    // Safety net: ensure deterministic dimension/area/beams-only parser catches compact formats like "4by5 metres"
+    const safety = regexFallbackAnalyze(args.message, args.history, args.context, rates, customRules);
+    if (!analysis.extractedRooms?.length && safety.extractedRooms?.length) {
+      analysis.extractedRooms = safety.extractedRooms;
+    }
+    if (!analysis.extractedAreaSqm && safety.extractedAreaSqm) {
+      analysis.extractedAreaSqm = safety.extractedAreaSqm;
+    }
+    if (!(analysis as any).extractedAreaSqft && safety.extractedAreaSqft) {
+      (analysis as any).extractedAreaSqft = safety.extractedAreaSqft;
+    }
+    if (!analysis.extractedBeamsOnly && safety.extractedBeamsOnly) {
+      analysis.extractedBeamsOnly = safety.extractedBeamsOnly;
+    }
+    if (!analysis.extractedBeamType && safety.extractedBeamType) {
+      analysis.extractedBeamType = safety.extractedBeamType;
+    }
+    if (!analysis.extractedLocation && safety.extractedLocation) {
+      analysis.extractedLocation = safety.extractedLocation;
+    }
   }
 
   const finalName = analysis.extractedName || args.context.clientName || 'Valued Client';
@@ -1811,12 +1832,14 @@ export async function runWhatsAppAiCloser(args: {
     }
   }
 
-  // Global anti-repetition guard: NEVER repeat the exact same outbound message twice in a row!
+  // Global anti-repetition guard: NEVER repeat the exact same outbound message twice in a row
+  // (except when client explicitly gave measurements/quote request — never silence a real quote!)
   const lastAiReply = [...args.history]
     .reverse()
     .find((h) => h.direction === 'outbound')
     ?.text?.trim();
   const isDuplicateReply =
+    !hasMeasurementsToPrice &&
     Boolean(finalReply?.trim()) &&
     Boolean(lastAiReply) &&
     finalReply.trim().toLowerCase() === lastAiReply!.toLowerCase();

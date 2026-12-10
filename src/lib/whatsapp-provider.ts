@@ -142,10 +142,23 @@ export interface WhatsAppProviderStatus {
 }
 
 /**
- * Normalizes a phone number into clean digits without `+` (e.g. `254712345678`).
+ * Detects a Meta WhatsApp Business-Scoped User ID (BSUID) used by WhatsApp Username
+ * contacts (e.g. `KE.1147155438164880` for `@vickyojowi`) who message without sharing a phone number.
+ */
+export function isWhatsAppBsuid(raw: string): boolean {
+  return /^[A-Z]{2}\.[A-Za-z0-9._-]{6,}$/i.test(String(raw || '').trim());
+}
+
+/**
+ * Normalizes a phone number into clean digits without `+` (e.g. `254712345678`),
+ * OR preserves a Meta BSUID (`KE.1147155438164880`) cleanly for WhatsApp Username contacts.
  */
 export function normalizePhone(raw: string): string {
-  const digits = String(raw || '').replace(/\D/g, '');
+  const trimmed = String(raw || '').trim();
+  if (isWhatsAppBsuid(trimmed)) {
+    return trimmed;
+  }
+  const digits = trimmed.replace(/\D/g, '');
   if (!digits) return '';
   if (digits.startsWith('0') && digits.length === 10) {
     return `254${digits.slice(1)}`;
@@ -161,7 +174,8 @@ export function normalizePhone(raw: string): string {
 
 export function formatE164(raw: string): string {
   const clean = normalizePhone(raw);
-  return clean ? `+${clean}` : '';
+  if (!clean) return '';
+  return isWhatsAppBsuid(clean) ? clean : `+${clean}`;
 }
 
 export function getThreadDocId(phone: string): string {
@@ -608,7 +622,7 @@ export async function sendOutboundWhatsAppText(
         },
         body: JSON.stringify({
           from: fromNumber,
-          to: `+${cleanTo}`,
+          ...(isWhatsAppBsuid(cleanTo) ? { toUserId: cleanTo } : { to: `+${cleanTo}` }),
           type: 'text',
           text: {
             body: bodyText,
@@ -713,7 +727,7 @@ export async function sendOutboundWhatsAppDocument(args: {
         },
         body: JSON.stringify({
           from: fromNumber,
-          to: `+${cleanTo}`,
+          ...(isWhatsAppBsuid(cleanTo) ? { toUserId: cleanTo } : { to: `+${cleanTo}` }),
           type: 'document',
           document: {
             link: args.pdfUrl,
@@ -822,7 +836,7 @@ export async function sendOutboundWhatsAppImage(args: {
         },
         body: JSON.stringify({
           from: fromNumber,
-          to: `+${cleanTo}`,
+          ...(isWhatsAppBsuid(cleanTo) ? { toUserId: cleanTo } : { to: `+${cleanTo}` }),
           type: 'image',
           image: {
             link: args.imageUrl,

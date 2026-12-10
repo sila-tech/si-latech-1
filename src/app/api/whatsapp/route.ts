@@ -342,10 +342,14 @@ export async function POST(request: NextRequest) {
       if (body.type === 'whatsapp.inbound_message.received' && body.whatsappInboundMessage) {
         const msg = body.whatsappInboundMessage;
         const text = extractInboundMessageText(msg);
-        if (msg.from && text) {
+        const senderId = msg.from || msg.fromUserId || msg.from_user_id || '';
+        const displayName =
+          msg.customerProfile?.name ||
+          (msg.customerProfile?.username ? `@${msg.customerProfile.username}` : undefined);
+        if (senderId && text) {
           await handleInboundClientMessage({
-            phone: msg.from,
-            clientName: msg.customerProfile?.name,
+            phone: senderId,
+            clientName: displayName,
             text,
             externalId: msg.wamid || msg.id,
             isAdReferral: Boolean(msg.referral?.sourceType === 'ad' || msg.referral?.sourceUrl),
@@ -358,7 +362,7 @@ export async function POST(request: NextRequest) {
       if (body.type === 'whatsapp.smb.message.echoes') {
         const echoMsg = body.whatsappMessage || body.whatsappSmbMessageEcho || body.message;
         const text = extractInboundMessageText(echoMsg);
-        const toPhone = echoMsg?.to || echoMsg?.recipient;
+        const toPhone = echoMsg?.to || echoMsg?.toUserId || echoMsg?.to_user_id || echoMsg?.recipient;
         if (toPhone && text) {
           await handlePhoneEcho({
             phone: toPhone,
