@@ -1807,8 +1807,10 @@ export async function runWhatsAppAiCloser(args: {
     analysis.extractedBeamType || args.context.beamType;
 
   // Check measurements / house plan area / beams-only order in current message OR remembered from previous turn when client now picks Flat vs T-Beam!
+  // Guard: ignore text-extracted measurements if the current message contains NO digits (prevents LLM echoing old history measurements on follow-ups like "looks good, let's proceed").
+  const msgHasDigits = /\d/.test(args.message);
   const currentRooms =
-    analysis.extractedRooms && analysis.extractedRooms.length > 0
+    msgHasDigits && analysis.extractedRooms && analysis.extractedRooms.length > 0
       ? analysis.extractedRooms
       : undefined;
   const planAreaSqm =
@@ -1816,10 +1818,10 @@ export async function runWhatsAppAiCloser(args: {
       ? planVision.totalAreaSqm
       : undefined;
   const currentArea =
-    (analysis.extractedAreaSqm && analysis.extractedAreaSqm >= 5
+    (msgHasDigits && analysis.extractedAreaSqm && analysis.extractedAreaSqm >= 5
       ? analysis.extractedAreaSqm
       : undefined) || planAreaSqm;
-  const currentBeamsOnly = analysis.extractedBeamsOnly;
+  const currentBeamsOnly = msgHasDigits ? analysis.extractedBeamsOnly : undefined;
   const hasCurrentMeasurements = Boolean(currentRooms || currentArea || currentBeamsOnly);
 
   const effectiveRooms = currentRooms || (explicitBeamChoice ? args.context.pendingRooms : undefined);
