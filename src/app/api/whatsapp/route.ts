@@ -92,7 +92,12 @@ function extractInboundMessageText(msg: any): string {
     const loc = msg.location?.name || msg.location?.address || '';
     return `[Client shared location${loc ? `: ${loc}` : ''}]`;
   }
-  return msg.text?.body ? String(msg.text.body).trim() : `[${msg.type || 'message'}]`;
+  if (msg.text?.body) return String(msg.text.body).trim();
+  // Meta/YCloud Coexistence often sends Click-to-WhatsApp Ad click cards as type="unsupported" with referral metadata
+  if (msg.referral?.sourceType === 'ad' || msg.referral?.sourceUrl || msg.referral?.headline) {
+    return 'Hello! Can I get more info on this?';
+  }
+  return `[${msg.type || 'message'}]`;
 }
 
 async function handlePhoneEcho(echo: NormalizedPhoneEcho) {
@@ -144,10 +149,19 @@ async function handleInboundClientMessage(inbound: NormalizedInbound) {
     return;
   }
 
+  // If a brand-new contact's very first message arrives as `[unsupported]` (common for Meta Click-to-WhatsApp ad cards
+  // in Coexistence where Meta strips the referral object), treat it as an ad inquiry instead of going silent!
+  const isFirstMessageUnsupportedAd =
+    inbound.text === '[unsupported]' && recentMessages.length === 0 && !existingThread;
+  const effectiveInboundText = isFirstMessageUnsupportedAd
+    ? 'Hello! Can I get more info on this?'
+    : inbound.text;
+
   const isAdLead =
     Boolean(inbound.isAdReferral) ||
+    isFirstMessageUnsupportedAd ||
     existingThread?.source === 'click_to_whatsapp_ad' ||
-    /saw your (?:slab )?ad|from (?:your )?(?:facebook|instagram|fb|ig) ad/i.test(inbound.text);
+    /saw your (?:slab )?ad|from (?:your )?(?:facebook|instagram|fb|ig) ad/i.test(effectiveInboundText);
 
   const freeWindowHours = inbound.isAdReferral
     ? 72
@@ -158,7 +172,7 @@ async function handleInboundClientMessage(inbound: NormalizedInbound) {
     externalId: inbound.externalId,
     direction: 'inbound',
     sender: 'client',
-    text: inbound.text,
+    text: effectiveInboundText,
     timestampMs: now,
     deliveryProvider: inbound.source,
   });
@@ -172,7 +186,7 @@ async function handleInboundClientMessage(inbound: NormalizedInbound) {
 
   const updatedThread = await upsertWhatsAppThread(cleanPhone, {
     clientName: resolvedName,
-    lastMessageText: inbound.text,
+    lastMessageText: effectiveInboundText,
     lastMessageDirection: 'inbound',
     lastMessageAt: now,
     lastInboundAt: now,
@@ -196,7 +210,7 @@ async function handleInboundClientMessage(inbound: NormalizedInbound) {
 
   // 3. Run SilaPrecast AI Sales Closer + Auto Quote Engine
   const aiResult = await runWhatsAppAiCloser({
-    message: inbound.text,
+    message: effectiveInboundText,
     mediaUrl: inbound.mediaUrl,
     mediaMimeType: inbound.mediaMimeType,
     history,
