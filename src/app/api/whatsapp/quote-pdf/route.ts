@@ -100,6 +100,7 @@ export async function GET(req: NextRequest) {
           : undefined,
       singleBeamsOnly: true,
       beamsOnlyOrder: q.beamsOnlyOrder || undefined,
+      wallPanelsOrder: q.wallPanelsOrder || undefined,
     };
 
     const pdf = await generateQuotePdfDetails(clientInfo, rooms);

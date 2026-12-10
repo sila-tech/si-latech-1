@@ -111,10 +111,49 @@ export async function generateQuotePdfDetails(clientInfo: any, rooms: any[]): Pr
     singleBeamsOnly,
     forceSingleBeams: singleBeamsOnly,
   };
+  const wallPanelsOrder:
+    | {
+        panelCount: number;
+        panelHeightM: number;
+        invoicedLinearMetres: number;
+        ratePerMetre: number;
+        totalSupplyCost: number;
+        estimatedTonnes: number;
+        netWallLengthFt?: number;
+        netWallLengthM?: number;
+        doorCount?: number;
+      }
+    | undefined =
+    clientInfo?.wallPanelsOrder && Number(clientInfo.wallPanelsOrder.panelCount) > 0
+      ? {
+          panelCount: Number(clientInfo.wallPanelsOrder.panelCount),
+          panelHeightM: Number(clientInfo.wallPanelsOrder.panelHeightM) || 2.7,
+          invoicedLinearMetres:
+            Number(clientInfo.wallPanelsOrder.invoicedLinearMetres) ||
+            Number(clientInfo.wallPanelsOrder.panelCount) * (Number(clientInfo.wallPanelsOrder.panelHeightM) || 2.7),
+          ratePerMetre: Number(clientInfo.wallPanelsOrder.ratePerMetre) || 900,
+          totalSupplyCost:
+            Number(clientInfo.wallPanelsOrder.totalSupplyCost) ||
+            Math.round(
+              (Number(clientInfo.wallPanelsOrder.invoicedLinearMetres) ||
+                Number(clientInfo.wallPanelsOrder.panelCount) * (Number(clientInfo.wallPanelsOrder.panelHeightM) || 2.7)) *
+                (Number(clientInfo.wallPanelsOrder.ratePerMetre) || 900)
+            ),
+          estimatedTonnes: Number(clientInfo.wallPanelsOrder.estimatedTonnes) || 0,
+          netWallLengthFt: clientInfo.wallPanelsOrder.netWallLengthFt
+            ? Number(clientInfo.wallPanelsOrder.netWallLengthFt)
+            : undefined,
+          netWallLengthM: clientInfo.wallPanelsOrder.netWallLengthM
+            ? Number(clientInfo.wallPanelsOrder.netWallLengthM)
+            : undefined,
+          doorCount: clientInfo.wallPanelsOrder.doorCount ? Number(clientInfo.wallPanelsOrder.doorCount) : 0,
+        }
+      : undefined;
+
   const beamsOnlyOrder:
     | { pieces: number; lengthM: number; totalMetres: number }
     | undefined =
-    clientInfo?.beamsOnlyOrder && Number(clientInfo.beamsOnlyOrder.totalMetres) > 0
+    !wallPanelsOrder && clientInfo?.beamsOnlyOrder && Number(clientInfo.beamsOnlyOrder.totalMetres) > 0
       ? {
           pieces: Number(clientInfo.beamsOnlyOrder.pieces) || 1,
           lengthM: Number(clientInfo.beamsOnlyOrder.lengthM) || Number(clientInfo.beamsOnlyOrder.totalMetres),
@@ -122,7 +161,14 @@ export async function generateQuotePdfDetails(clientInfo: any, rooms: any[]): Pr
         }
       : undefined;
 
-  const totals = beamsOnlyOrder
+  const totals = wallPanelsOrder
+    ? {
+        totalArea: Number((wallPanelsOrder.panelCount * 0.6 * wallPanelsOrder.panelHeightM).toFixed(2)),
+        totalBlocks: 0,
+        totalActualBeamLength: wallPanelsOrder.invoicedLinearMetres,
+        totalInvoiceBeamLength: wallPanelsOrder.invoicedLinearMetres,
+      }
+    : beamsOnlyOrder
     ? {
         totalArea: 0,
         totalBlocks: 0,
@@ -131,12 +177,16 @@ export async function generateQuotePdfDetails(clientInfo: any, rooms: any[]): Pr
       }
     : calculateProjectTotals(rooms, defaultsWithBeamType);
 
-  const blocksTotal = totals.totalBlocks * BLOCK_PRICE;
-  const beamsTotal = totals.totalInvoiceBeamLength * BEAM_PRICE_PER_METER;
-  const grandTotal = blocksTotal + beamsTotal;
-  const beamsTonnage = (totals.totalInvoiceBeamLength * 18) / 1000;
-  const blocksTonnage = (totals.totalBlocks * 12) / 1000;
-  const totalTonnage = beamsTonnage + blocksTonnage;
+  const blocksTotal = wallPanelsOrder ? 0 : totals.totalBlocks * BLOCK_PRICE;
+  const beamsTotal = wallPanelsOrder
+    ? wallPanelsOrder.totalSupplyCost
+    : totals.totalInvoiceBeamLength * BEAM_PRICE_PER_METER;
+  const grandTotal = wallPanelsOrder ? wallPanelsOrder.totalSupplyCost : blocksTotal + beamsTotal;
+  const beamsTonnage = wallPanelsOrder
+    ? wallPanelsOrder.estimatedTonnes
+    : (totals.totalInvoiceBeamLength * 18) / 1000;
+  const blocksTonnage = wallPanelsOrder ? 0 : (totals.totalBlocks * 12) / 1000;
+  const totalTonnage = wallPanelsOrder ? wallPanelsOrder.estimatedTonnes : beamsTonnage + blocksTonnage;
   const totalArea = Number(totals.totalArea || 0);
   const brcRollsNeeded = Math.max(1, Math.ceil(totalArea / 115.2));
 
@@ -244,8 +294,14 @@ export async function generateQuotePdfDetails(clientInfo: any, rooms: any[]): Pr
     44.5,
     [
       `Site Location: ${location}`,
-      `System: ${systemLabel}${beamsOnlyOrder ? ' (Beams Only)' : ''}`,
-      beamsOnlyOrder
+      `System: ${
+        wallPanelsOrder
+          ? 'Precast Wall Panels (4" x 2ft)'
+          : `${systemLabel}${beamsOnlyOrder ? ' (Beams Only)' : ''}`
+      }`,
+      wallPanelsOrder
+        ? `Wall Order: ${wallPanelsOrder.panelCount} panels x ${wallPanelsOrder.panelHeightM}m (${wallPanelsOrder.invoicedLinearMetres.toFixed(1)} m)`
+        : beamsOnlyOrder
         ? `Beam Order: ${beamsOnlyOrder.pieces} pcs x ${beamsOnlyOrder.lengthM}m (${beamsOnlyOrder.totalMetres.toFixed(1)} m)`
         : `Total Slab Area: ${totalArea.toFixed(2)} sq.m`,
       `Quote No.: ${cleanPdfText(invoiceNumber)} | Date: ${cleanPdfText(invoiceDate)}`,
@@ -256,19 +312,28 @@ export async function generateQuotePdfDetails(clientInfo: any, rooms: any[]): Pr
   const tableStartY = Math.max(leftEndY, rightEndY) + 5;
 
   // --- Official Line Items Table ---
-  const tableRows: string[][] = [
-    [
-      beamsOnlyOrder
-        ? `${isTBeam ? 'Prestressed T-Beams' : 'Prestressed Flat Beams'} (${beamsOnlyOrder.pieces} pcs × ${beamsOnlyOrder.lengthM}m)`
-        : isTBeam
-        ? 'Prestressed T-Beams (m)'
-        : 'Prestressed Flat Beams (m)',
-      `${totals.totalInvoiceBeamLength.toFixed(2)} m`,
-      fmtMoney(BEAM_PRICE_PER_METER),
-      fmtMoney(beamsTotal),
-    ],
-  ];
-  if (!beamsOnlyOrder) {
+  const tableRows: string[][] = wallPanelsOrder
+    ? [
+        [
+          `Precast Concrete Wall Panels 4" x 2ft (${wallPanelsOrder.panelCount} pcs x ${wallPanelsOrder.panelHeightM}m)`,
+          `${wallPanelsOrder.invoicedLinearMetres.toFixed(2)} m`,
+          fmtMoney(wallPanelsOrder.ratePerMetre),
+          fmtMoney(wallPanelsOrder.totalSupplyCost),
+        ],
+      ]
+    : [
+        [
+          beamsOnlyOrder
+            ? `${isTBeam ? 'Prestressed T-Beams' : 'Prestressed Flat Beams'} (${beamsOnlyOrder.pieces} pcs x ${beamsOnlyOrder.lengthM}m)`
+            : isTBeam
+            ? 'Prestressed T-Beams (m)'
+            : 'Prestressed Flat Beams (m)',
+          `${totals.totalInvoiceBeamLength.toFixed(2)} m`,
+          fmtMoney(BEAM_PRICE_PER_METER),
+          fmtMoney(beamsTotal),
+        ],
+      ];
+  if (!beamsOnlyOrder && !wallPanelsOrder) {
     tableRows.push([
       isTBeam ? 'T-Beam Hollow Blocks 150mm (pcs)' : 'Flat Beam Hollow Blocks 120mm (pcs)',
       `${totals.totalBlocks.toLocaleString()} pcs`,
@@ -313,7 +378,9 @@ export async function generateQuotePdfDetails(clientInfo: any, rooms: any[]): Pr
   doc.setFontSize(7.5);
   doc.setTextColor(90, 96, 108);
   doc.text(
-    `Beams: ${beamsTonnage.toFixed(2)} t   |   Blocks: ${blocksTonnage.toFixed(2)} t`,
+    wallPanelsOrder
+      ? `Panels: ${wallPanelsOrder.panelCount} pcs (~${(wallPanelsOrder.panelCount * 22).toLocaleString()} stones eq.)`
+      : `Beams: ${beamsTonnage.toFixed(2)} t   |   Blocks: ${blocksTonnage.toFixed(2)} t`,
     18,
     finalY + 16.8
   );
@@ -324,7 +391,12 @@ export async function generateQuotePdfDetails(clientInfo: any, rooms: any[]): Pr
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(7.5);
   doc.setTextColor(210, 230, 245);
-  doc.text('BALANCE DUE (BEAMS & BLOCKS)', 192, finalY + 6, { align: 'right' });
+  doc.text(
+    wallPanelsOrder ? 'BALANCE DUE (WALL PANELS)' : 'BALANCE DUE (BEAMS & BLOCKS)',
+    192,
+    finalY + 6,
+    { align: 'right' }
+  );
   doc.setFontSize(13);
   doc.setTextColor(255, 255, 255);
   doc.text(`KES ${fmtMoney(grandTotal)}`, 192, finalY + 14, { align: 'right' });
@@ -354,9 +426,15 @@ export async function generateQuotePdfDetails(clientInfo: any, rooms: any[]): Pr
   };
 
   printNote(
-    `1. Scope: This quotation covers Precast Beams and Hollow Infill Blocks only. Cement, sand, ballast, timber props, and BRC mesh (est. ${brcRollsNeeded} roll(s) of 48m x 2.4m) are excluded.`
+    wallPanelsOrder
+      ? '1. Scope: This quotation covers Precast Concrete Wall Panels (4" x 2ft) supply only. Foundation works, cement, sand, ballast, and installation labour are excluded.'
+      : `1. Scope: This quotation covers Precast Beams and Hollow Infill Blocks only. Cement, sand, ballast, timber props, and BRC mesh (est. ${brcRollsNeeded} roll(s) of 48m x 2.4m) are excluded.`
   );
-  printNote('2. Payment: All payments for beams and blocks are to be made to PROMAX KENYA LTD.');
+  printNote(
+    wallPanelsOrder
+      ? '2. Payment: All payments for precast wall panels are to be made to PROMAX KENYA LTD.'
+      : '2. Payment: All payments for beams and blocks are to be made to PROMAX KENYA LTD.'
+  );
   printNote(
     '3. Terms of Payment: A 50% deposit must be made by the client before materials are processed, and the remaining 50% balance before materials are dispatched.'
   );

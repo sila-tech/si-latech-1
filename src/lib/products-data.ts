@@ -174,18 +174,18 @@ export const DEFAULT_PRODUCTS: ProductItem[] = [
     category: 'wall-panels',
     badge: 'Rapid Construction',
     badgeColor: 'bg-cyan-600 text-white font-bold',
-    price: 'Factory Direct',
-    unit: 'custom engineered / m²',
+    price: 'KES 900',
+    unit: 'per linear metre (2.7m = KES 2,430 · 3.0m = KES 2,700)',
     image: '/visuals/banner-architecture.jpg',
-    description: 'Precision precast boundary and structural wall panels for rapid installation. Reduces walling labour and completion time by up to 70% with smooth, plumb, ready-to-finish surfaces.',
-    highlight: 'Fast erection, superior sound dampening & fire-rated durability',
+    description: '4-inch thick x 2ft wide (0.6m) hollow-core precast wall panels in standard 2.7m and 3.0m lengths. Replaces ~22 quarry stones per panel, installs in 2-3 days with smooth finish (no plastering) and hollow cores for electrical/plumbing.',
+    highlight: '4" x 2ft (2.7m / 3.0m) · No plastering · 3x faster than quarry stone',
     order: 8,
     specs: [
-      { label: 'Thickness', value: '100mm – 150mm Structural Solid / Ribbed' },
-      { label: 'Installation', value: 'Tongue-and-groove alignment slots' },
-      { label: 'Finish', value: 'Fair-faced smooth concrete ready for paint/skim' },
-      { label: 'Speed', value: 'Up to 3x faster than quarry stone walling' },
-      { label: 'Customization', value: 'Manufactured to architectural heights' },
+      { label: 'Dimensions', value: '4" (100mm) thick x 2ft (0.6m) wide · 2.7m & 3.0m heights' },
+      { label: 'Unit Rate', value: 'KES 900/m (2.7m panel = KES 2,430 · 3.0m = KES 2,700)' },
+      { label: 'Finish', value: 'Smooth factory finish ready for skim/paint (no plastering)' },
+      { label: 'Services', value: 'Hollow cores for electrical conduits & plumbing without chasing' },
+      { label: 'Speed & Weight', value: '1 panel replaces ~22 quarry stones · 2-3 days walling' },
     ],
   },
 ];
@@ -200,12 +200,16 @@ export function applyLivePricingToProducts(
     beamTbeamRate?: number;
     blockFlatRate?: number;
     blockTbeamRate?: number;
+    wallPanelRate?: number;
   } | null
 ): ProductItem[] {
   const flatBeam = rates?.beamFlatRate || 520;
   const tBeam = rates?.beamTbeamRate || 1200;
   const flatBlock = rates?.blockFlatRate || 85;
   const tBlock = rates?.blockTbeamRate || 100;
+  const wallPanel = rates?.wallPanelRate || 900;
+  const panel27 = Math.round(wallPanel * 2.7);
+  const panel30 = Math.round(wallPanel * 3.0);
 
   return products.map((p) => {
     // 1. T-Beam
@@ -272,6 +276,27 @@ export function applyLivePricingToProducts(
         specs: (p.specs || []).map((s) => {
           if (s.label === 'Compatible Beam') {
             return { ...s, value: `Flat Beam (KES ${flatBeam.toLocaleString()}/m)` };
+          }
+          return s;
+        }),
+      };
+    }
+    // 5. Precast Wall Panels
+    if (
+      p.id === 'precast-wall-panels' ||
+      p.category === 'wall-panels' ||
+      p.name?.toLowerCase().includes('wall panel')
+    ) {
+      return {
+        ...p,
+        price: `KES ${wallPanel.toLocaleString()}`,
+        unit: `per linear metre (2.7m = KES ${panel27.toLocaleString()} · 3.0m = KES ${panel30.toLocaleString()})`,
+        specs: (p.specs || []).map((s) => {
+          if (s.label === 'Unit Rate') {
+            return {
+              ...s,
+              value: `KES ${wallPanel.toLocaleString()}/m (2.7m panel = KES ${panel27.toLocaleString()} · 3.0m = KES ${panel30.toLocaleString()})`,
+            };
           }
           return s;
         }),

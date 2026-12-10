@@ -21,6 +21,11 @@ import {
 } from 'firebase/firestore';
 import { DEFAULTS, calculateProjectTotals, type Room } from './calculator';
 import { calculatePerSqmPricing } from './per-sqm-pricing';
+import {
+  calculateWallPanels,
+  resolveWallPanelRates,
+  type WallPanelCalculationResult,
+} from './wall-panels';
 import { generateQuotePdfDetails, type QuoteCalculationResult } from './pdf-generator';
 import { buildLeadAlertEmail } from './email-templates';
 
@@ -51,6 +56,12 @@ export interface ThreadLeadContext {
   pendingAreaSqm?: number;
   pendingRooms?: Array<{ name: string; length: number; width: number }>;
   pendingBeamsOnly?: { pieces: number; lengthM: number; totalMetres: number };
+  pendingWallPanels?: {
+    totalWallLengthFt?: number;
+    totalWallLengthM?: number;
+    doorCount?: number;
+    panelHeightM?: number;
+  };
 }
 
 export interface SavedWhatsAppQuote {
@@ -88,6 +99,12 @@ export interface AiCloserOutput {
   extractedRooms?: Array<{ name: string; length: number; width: number }>;
   extractedAreaSqm?: number;
   extractedBeamsOnly?: { pieces: number; lengthM: number; totalMetres: number };
+  extractedWallPanels?: {
+    totalWallLengthFt?: number;
+    totalWallLengthM?: number;
+    doorCount?: number;
+    panelHeightM?: number;
+  };
   photoAttachments?: Array<{ url: string; caption: string }>;
   bothSystemsComparison?: {
     areaSqm: number;
@@ -112,6 +129,10 @@ export async function loadLivePricingRates(): Promise<Record<string, number>> {
     blockTbeamRate: 100,
     promaxTbeamBuyRate: 900,
     promaxFlatBuyRate: 500,
+    wallPanelRate: 900,
+    wallPanelBuyRate: 650,
+    wallPanelProfitMarginPercentage: 0,
+    wallPanelWeightKgPerM: 50,
     cementRate: 800,
     sandRate: 3000,
     ballastRate: 3200,
@@ -792,7 +813,7 @@ function regexFallbackAnalyze(
       extractedName,
       extractedLocation: extractedLocation || historyLocation,
       extractedBeamType,
-      replyText: `Yes, we have precast wall panels (100mm-150mm) for perimeter walls and partitions. What is your wall length, and where is the site located?`,
+      replyText: `Yes, we supply 4-inch x 2ft precast wall panels (2.7m and 3.0m heights) at KES ${rates.wallPanelRate || 900}/m. Share your house plan or wall length and where the site is located so we can quote for you.`,
     };
   }
 
@@ -1209,6 +1230,7 @@ export async function createAndSaveWhatsAppQuote(args: {
   rooms?: Array<{ name: string; length: number; width: number }>;
   areaSqm?: number;
   beamsOnlyOrder?: { pieces: number; lengthM: number; totalMetres: number };
+  wallPanelsOrder?: WallPanelCalculationResult;
   rates: Record<string, number>;
   isSimulation?: boolean;
   leadSource?: string;
@@ -1217,7 +1239,18 @@ export async function createAndSaveWhatsAppQuote(args: {
   const isTBeam = args.beamType === 'tbeam';
 
   let calcRooms: Room[] = [];
-  if (args.beamsOnlyOrder) {
+  if (args.wallPanelsOrder) {
+    calcRooms = [
+      {
+        id: 'wa-wall-panels-1',
+        name: `Precast Wall Panels (${args.wallPanelsOrder.panelCount} pcs x ${args.wallPanelsOrder.panelHeightM}m)`,
+        length: args.wallPanelsOrder.netWallLengthM,
+        width: args.wallPanelsOrder.panelHeightM,
+        beamType: args.beamType,
+        singleBeamOnly: true,
+      },
+    ];
+  } else if (args.beamsOnlyOrder) {
     calcRooms = [
       {
         id: 'wa-beams-1',
@@ -1259,6 +1292,8 @@ export async function createAndSaveWhatsAppQuote(args: {
     projectLocation: args.location || '',
     projectName: args.location
       ? `${args.clientName || 'WhatsApp Client'} — ${args.location}`
+      : args.wallPanelsOrder
+      ? `Wall Panels (${args.wallPanelsOrder.panelCount} pcs x ${args.wallPanelsOrder.panelHeightM}m) — ${args.clientName || args.phone}`
       : args.beamsOnlyOrder
       ? `Beams Order (${args.beamsOnlyOrder.pieces}×${args.beamsOnlyOrder.lengthM}m) — ${args.clientName || args.phone}`
       : `WhatsApp Quote — ${args.clientName || args.phone}`,
@@ -1276,6 +1311,7 @@ export async function createAndSaveWhatsAppQuote(args: {
       args.rates.tbeamProfitMarginPercentage ?? args.rates.profitMarginPercentage,
     singleBeamsOnly: true,
     beamsOnlyOrder: args.beamsOnlyOrder,
+    wallPanelsOrder: args.wallPanelsOrder,
     invoiceNumber,
   };
 
@@ -1358,7 +1394,11 @@ export async function createAndSaveWhatsAppQuote(args: {
     clientContact: args.phone,
     projectLocation: args.location || '',
     grandTotal: Number(pdfRes.totals.grandTotal.toFixed(2)),
-    beamSystem: isTBeam ? 'T-BEAM (SINGLE BEAMS)' : 'FLAT BEAM',
+    beamSystem: args.wallPanelsOrder
+      ? 'PRECAST WALL PANELS'
+      : isTBeam
+      ? 'T-BEAM (SINGLE BEAMS)'
+      : 'FLAT BEAM',
     beamType: args.beamType,
     pricingRates: args.rates,
     profitMarginPercentage: clientInfo.profitMarginPercentage,
@@ -1366,6 +1406,7 @@ export async function createAndSaveWhatsAppQuote(args: {
     tbeamProfitMarginPercentage: clientInfo.tbeamProfitMarginPercentage,
     rooms: calcRooms,
     ...(args.beamsOnlyOrder ? { beamsOnlyOrder: args.beamsOnlyOrder } : {}),
+    ...(args.wallPanelsOrder ? { wallPanelsOrder: args.wallPanelsOrder } : {}),
     totals: {
       totalArea: pdfRes.totals.totalArea,
       totalBlocks: pdfRes.totals.totalBlocks,
@@ -1459,6 +1500,13 @@ async function callGroqCloser(
   extractedAreaSqm?: number;
   extractedAreaSqft?: number;
   extractedBeamsOnly?: { pieces: number; lengthM: number; totalMetres: number };
+  extractedWallPanels?: {
+    totalWallLengthFt?: number;
+    totalWallLengthM?: number;
+    doorCount?: number;
+    panelHeightM?: number;
+  };
+  wantsWallPanelsQuote?: boolean;
   photoAttachments?: Array<{ url: string; caption: string }>;
   replyText: string;
 } | null> {
@@ -1490,6 +1538,7 @@ async function callGroqCloser(
   const perSqm = calculatePerSqmPricing(rates);
   const flatSupply = Math.round(perSqm.flat.clientQuoteSupplyPerSqm);
   const tbeamSupply = Math.round(perSqm.tbeam.clientQuoteSupplyPerSqm);
+  const wpRates = resolveWallPanelRates(rates);
 
   const recentHistory = history
     .slice(-25)
@@ -1515,8 +1564,9 @@ You understand English, Swahili, Sheng, typos, and Kenyan construction talk natu
 LIVE SILAPRECAST RATES (always up to date from Firestore):
 - Flat Precast Beams (150mm): KES ${rates.beamFlatRate}/metre | 120mm Hollow Blocks: KES ${rates.blockFlatRate} each | Supply estimate: ~KES ${flatSupply.toLocaleString()}/m² | Spans up to 4m, no trappers, light props, smooth level ceiling.
 - Prestressed T-Beams (150mm, C50/60, BS 8110): KES ${rates.beamTbeamRate}/metre | 150mm Hollow Blocks: KES ${rates.blockTbeamRate} each | Supply estimate: ~KES ${tbeamSupply.toLocaleString()}/m² | Zero formwork, zero props, spans up to 6.5m+.
-- Other products: Precast Wall Panels (100mm-150mm), Concrete Cabros (60mm/80mm).
-- IMPORTANT LABOUR & INSTALLATION POLICY: We do NOT offer or include labour! Our quotes cover precast beams and hollow blocks supply ONLY. We provide a qualified technician to guide/supervise installation on site, and the technician is paid by the client. NEVER say labour is included!
+- Precast Wall Panels (4 inches thick x 2 ft wide / 0.6m, standard 2.7m and 3.0m heights): KES ${wpRates.ratePerMetre}/metre (2.7m panel = KES ${wpRates.price27m.toLocaleString()}, 3.0m panel = KES ${wpRates.price30m.toLocaleString()}). 1 panel replaces ~22 quarry stones, walls go up in 2-3 days, smooth factory finish (no plastering needed), and hollow cores let electrical conduits & plumbing drop through without wall chasing. Wall calculation rule: sum all wall lengths minus doors & full open spaces (keep windows included since window offcuts cover door lintels), then divide by 2 ft (0.6m) for panel count.
+- Other products: Concrete Cabros (60mm/80mm).
+- IMPORTANT LABOUR & INSTALLATION POLICY: We do NOT offer or include labour! Our quotes cover precast materials supply ONLY (beams & blocks, or wall panels). We provide a qualified technician to guide/supervise installation on site, and the technician is paid by the client. NEVER say labour is included!
 - Technical facts: ~7.5 hollow blocks per m²; 50mm concrete topping (1:2:4 mix) + BRC A142; flat beams need 3x2 timber for simple shuttering & light props plus cement, sand, ballast for concreting; typical slab installs in 1-2 days.
 - Commercial facts: Yard in Ruiru, behind Rubis Petrol Station; nationwide delivery (transport depends on tonnage & distance); terms: 50% deposit to start casting, 50% balance before dispatch; Paybill 247247, Acc 07766 (Promax EcoSlabs) — only share Paybill if client asks how/where to pay.
 ${customRulesText}
@@ -1544,11 +1594,12 @@ KNOWN CONTEXT:
 - Preferred Beam Type: ${context.beamType || 'Not chosen yet'}
 - Pending Area (m²): ${context.pendingAreaSqm || 'None'}
 - Pending Beams Order: ${context.pendingBeamsOnly ? `${context.pendingBeamsOnly.pieces} pcs x ${context.pendingBeamsOnly.lengthM}m` : 'None'}
+- Pending Wall Panels: ${context.pendingWallPanels ? `${context.pendingWallPanels.totalWallLengthM ? `${context.pendingWallPanels.totalWallLengthM}m` : `${context.pendingWallPanels.totalWallLengthFt}ft`} wall` : 'None'}
 
 CONVERSATION HISTORY:
 ${recentHistory || '(First message)'}
 
-Return ONLY valid JSON with these exact keys:
+Return ONLY valid JSON with these exact keys (ONLY fill extracted* measurement fields when the CURRENT message has NEW measurements):
 {
   "intent": "GREETING" | "PRODUCT_INFO" | "PRICE_INQUIRY" | "PROVIDE_MEASUREMENTS" | "SHARE_HOUSE_PLAN" | "BOOK_INSPECTION" | "UNKNOWN",
   "shouldReply": true or false,
@@ -1561,6 +1612,8 @@ Return ONLY valid JSON with these exact keys:
   "extractedAreaSqm": number_in_sqm or null,
   "extractedAreaSqft": number_in_sqft_if_client_used_feet or null,
   "extractedBeamsOnly": {"pieces": number, "lengthM": number_in_meters, "totalMetres": number} or null,
+  "extractedWallPanels": {"totalWallLengthFt": number_or_null, "totalWallLengthM": number_or_null, "doorCount": number_or_null, "panelHeightM": 2.7_or_3.0_or_null} or null,
+  "wantsWallPanelsQuote": true or false,
   "wantsProjectPhotos": true or false,
   "replyText": "Short, natural plain-English WhatsApp reply (empty string if shouldReply is false)"
 }`;
@@ -1622,6 +1675,28 @@ Return ONLY valid JSON with these exact keys:
                 totalMetres: Number(parsed.extractedBeamsOnly.totalMetres),
               }
             : undefined;
+        const wallPanelsRaw = parsed.extractedWallPanels;
+        const extractedWallPanels =
+          wallPanelsRaw &&
+          (Number(wallPanelsRaw.totalWallLengthFt) > 0 || Number(wallPanelsRaw.totalWallLengthM) > 0)
+            ? {
+                totalWallLengthFt:
+                  Number(wallPanelsRaw.totalWallLengthFt) > 0
+                    ? Number(wallPanelsRaw.totalWallLengthFt)
+                    : undefined,
+                totalWallLengthM:
+                  Number(wallPanelsRaw.totalWallLengthM) > 0
+                    ? Number(wallPanelsRaw.totalWallLengthM)
+                    : undefined,
+                doorCount:
+                  Number(wallPanelsRaw.doorCount) > 0 ? Math.round(Number(wallPanelsRaw.doorCount)) : 0,
+                panelHeightM:
+                  Number(wallPanelsRaw.panelHeightM) >= 2 && Number(wallPanelsRaw.panelHeightM) <= 3.5
+                    ? Number(wallPanelsRaw.panelHeightM)
+                    : 2.7,
+              }
+            : undefined;
+        const wantsWallPanelsQuote = Boolean(parsed.wantsWallPanelsQuote);
 
         const cleanReply = String(parsed.replyText || '')
           .replace(/\*\*/g, '')
@@ -1631,10 +1706,19 @@ Return ONLY valid JSON with these exact keys:
         const shouldReply =
           parsed.shouldReply &&
           parsed.confidence !== 'low' &&
-          (Boolean(cleanReply) || Boolean(rooms?.length) || Boolean(areaSqm) || Boolean(beamsOnly));
+          (Boolean(cleanReply) ||
+            Boolean(rooms?.length) ||
+            Boolean(areaSqm) ||
+            Boolean(beamsOnly) ||
+            Boolean(extractedWallPanels) ||
+            wantsWallPanelsQuote);
 
         return {
-          intent: parsed.intent || (rooms?.length || areaSqm || beamsOnly ? 'PROVIDE_MEASUREMENTS' : 'UNKNOWN'),
+          intent:
+            parsed.intent ||
+            (rooms?.length || areaSqm || beamsOnly || extractedWallPanels
+              ? 'PROVIDE_MEASUREMENTS'
+              : 'UNKNOWN'),
           shouldReply,
           confidence:
             parsed.confidence === 'high' || parsed.confidence === 'medium' || parsed.confidence === 'low'
@@ -1655,6 +1739,8 @@ Return ONLY valid JSON with these exact keys:
           extractedAreaSqm: areaSqm,
           extractedAreaSqft: areaSqft,
           extractedBeamsOnly: beamsOnly,
+          extractedWallPanels,
+          wantsWallPanelsQuote,
           photoAttachments: parsed.wantsProjectPhotos ? PROJECT_PHOTO_ATTACHMENTS : undefined,
           replyText: shouldReply ? cleanReply : '',
         };
@@ -1668,12 +1754,19 @@ Return ONLY valid JSON with these exact keys:
 
 /**
  * Uses Groq Vision (`qwen/qwen3.8-27b`, $0/mo free tier) to inspect an uploaded
- * WhatsApp house plan image and extract the total slab square metres (m²).
+ * WhatsApp house plan image and extract BOTH:
+ * 1) Total slab square metres (m²) for Flat/T-Beam quoting
+ * 2) Total linear wall length (m) minus doors/open spaces (windows kept in!) for Wall Panel quoting
  */
 async function extractHousePlanAreaFromMedia(
   mediaUrl?: string,
   mediaMimeType?: string
-): Promise<{ isHousePlan: boolean; totalAreaSqm?: number } | null> {
+): Promise<{
+  isHousePlan: boolean;
+  totalAreaSqm?: number;
+  totalWallLengthM?: number;
+  doorCount?: number;
+} | null> {
   const groqKey = (process.env.GROQ_API_KEY || '').trim();
   if (!groqKey || !mediaUrl) return null;
 
@@ -1702,7 +1795,7 @@ async function extractHousePlanAreaFromMedia(
       body: JSON.stringify({
         model: 'qwen/qwen3.8-27b',
         temperature: 0.1,
-        max_tokens: 300,
+        max_tokens: 400,
         response_format: { type: 'json_object' },
         messages: [
           {
@@ -1713,11 +1806,11 @@ async function extractHousePlanAreaFromMedia(
                 text:
                   'You are a Kenyan quantity surveyor reading a house floor plan image. ' +
                   'Determine if this image is a house floor plan / architectural drawing / sketch with dimensions. ' +
-                  'If it IS a house plan, find the total floor/slab area in square metres (m²): ' +
-                  '1) If a total area is printed (e.g. "120 SQM", "145 m²", "1500 sq.ft"), use it (convert sq.ft to m² via × 0.092903). ' +
-                  '2) Otherwise read the overall outer length × width (convert millimetres like 12000 to 12.0m, feet to metres via × 0.3048) OR sum the clearly labeled room areas. ' +
-                  'Return ONLY valid JSON: {"isHousePlan": true or false, "totalAreaSqm": number or null, "confidence": "high" | "medium" | "low"}. ' +
-                  'If dimensions are too blurry to read reliably, set totalAreaSqm to null and confidence to "low".',
+                  'If it IS a house plan, extract TWO measurements:\n' +
+                  '1) totalAreaSqm: total floor/slab area in square metres (m²). If a total area is printed (e.g. "120 SQM", "145 m²", "1500 sq.ft"), use it (convert sq.ft to m² via x 0.092903). Otherwise use outer length x width (convert mm like 12000 to 12.0m, feet to metres via x 0.3048) or sum labeled rooms.\n' +
+                  '2) totalWallLengthM & doorCount (for precast wall panels): estimate the combined linear length in metres of ALL walls (outer perimeter walls + internal room partition walls) BEFORE deducting doors, and count the number of doors (doorCount). DO NOT subtract windows — keep windows included in totalWallLengthM! Only subtract wide open verandahs/archways where no wall exists.\n' +
+                  'Return ONLY valid JSON: {"isHousePlan": true or false, "totalAreaSqm": number or null, "totalWallLengthM": number or null, "doorCount": number or null, "confidence": "high" | "medium" | "low"}. ' +
+                  'If dimensions are too blurry to read reliably, set totalAreaSqm and totalWallLengthM to null and confidence to "low".',
               },
               { type: 'image_url', image_url: { url: dataUri } },
             ],
@@ -1735,8 +1828,15 @@ async function extractHousePlanAreaFromMedia(
     const parsed = JSON.parse(raw);
 
     const area = Number(parsed?.totalAreaSqm || 0);
-    if (parsed?.isHousePlan && parsed?.confidence !== 'low' && area >= 10 && area <= 5000) {
-      return { isHousePlan: true, totalAreaSqm: Number(area.toFixed(1)) };
+    const wallM = Number(parsed?.totalWallLengthM || 0);
+    const doors = Math.max(0, Math.round(Number(parsed?.doorCount || 0)));
+    if (parsed?.isHousePlan && parsed?.confidence !== 'low') {
+      return {
+        isHousePlan: true,
+        totalAreaSqm: area >= 10 && area <= 5000 ? Number(area.toFixed(1)) : undefined,
+        totalWallLengthM: wallM >= 5 && wallM <= 1500 ? Number(wallM.toFixed(1)) : undefined,
+        doorCount: doors,
+      };
     }
     return { isHousePlan: Boolean(parsed?.isHousePlan) };
   } catch {
@@ -1817,24 +1917,79 @@ export async function runWhatsAppAiCloser(args: {
     planVision?.isHousePlan && planVision?.totalAreaSqm && planVision.totalAreaSqm >= 10
       ? planVision.totalAreaSqm
       : undefined;
+  const planWallPanels =
+    planVision?.isHousePlan && planVision?.totalWallLengthM && planVision.totalWallLengthM >= 5
+      ? {
+          totalWallLengthM: planVision.totalWallLengthM,
+          doorCount: planVision.doorCount || 0,
+          panelHeightM: 2.7,
+        }
+      : undefined;
   const currentArea =
     (msgHasDigits && analysis.extractedAreaSqm && analysis.extractedAreaSqm >= 5
       ? analysis.extractedAreaSqm
       : undefined) || planAreaSqm;
   const currentBeamsOnly = msgHasDigits ? analysis.extractedBeamsOnly : undefined;
-  const hasCurrentMeasurements = Boolean(currentRooms || currentArea || currentBeamsOnly);
+  const textWallPanels = msgHasDigits ? (analysis as any).extractedWallPanels : undefined;
+  const currentWallPanels = textWallPanels || planWallPanels;
+  const wantsWallPanels = Boolean(
+    /\bwall\s*panels?\b/i.test(args.message) ||
+      (analysis as any).wantsWallPanelsQuote ||
+      textWallPanels
+  );
+  const hasCurrentMeasurements = Boolean(
+    currentRooms || currentArea || currentBeamsOnly || currentWallPanels
+  );
 
-  const effectiveRooms = currentRooms || (explicitBeamChoice ? args.context.pendingRooms : undefined);
-  const effectiveArea = currentArea || (explicitBeamChoice ? args.context.pendingAreaSqm : undefined);
+  const effectiveWallPanels = wantsWallPanels
+    ? currentWallPanels || args.context.pendingWallPanels
+    : undefined;
+  const effectiveRooms =
+    !effectiveWallPanels && (currentRooms || (explicitBeamChoice ? args.context.pendingRooms : undefined))
+      ? currentRooms || (explicitBeamChoice ? args.context.pendingRooms : undefined)
+      : undefined;
+  const effectiveArea =
+    !effectiveWallPanels && (currentArea || (explicitBeamChoice ? args.context.pendingAreaSqm : undefined))
+      ? currentArea || (explicitBeamChoice ? args.context.pendingAreaSqm : undefined)
+      : undefined;
   const effectiveBeamsOnly =
-    currentBeamsOnly || (explicitBeamChoice ? args.context.pendingBeamsOnly : undefined);
-  const hasMeasurementsToPrice = Boolean(effectiveRooms || effectiveArea || effectiveBeamsOnly);
+    !effectiveWallPanels &&
+    (currentBeamsOnly || (explicitBeamChoice ? args.context.pendingBeamsOnly : undefined))
+      ? currentBeamsOnly || (explicitBeamChoice ? args.context.pendingBeamsOnly : undefined)
+      : undefined;
+  const hasMeasurementsToPrice = Boolean(
+    effectiveWallPanels || effectiveRooms || effectiveArea || effectiveBeamsOnly
+  );
 
   let savedQuote: SavedWhatsAppQuote | undefined;
   let bothSystemsComparison: AiCloserOutput['bothSystemsComparison'];
   let finalReply = analysis.replyText;
 
-  if (effectiveBeamsOnly) {
+  if (effectiveWallPanels) {
+    // WALL PANELS ORDER (4" x 2ft x 2.7m/3.0m): all walls minus doors & open spaces, windows kept in, ÷ 2ft (0.6m)
+    const wpCalc = calculateWallPanels({
+      totalWallLengthFt: effectiveWallPanels.totalWallLengthFt,
+      totalWallLengthM: effectiveWallPanels.totalWallLengthM,
+      doorCount: effectiveWallPanels.doorCount || 0,
+      panelHeightM: effectiveWallPanels.panelHeightM || 2.7,
+      rates,
+    });
+    if (args.autoSaveQuote !== false) {
+      savedQuote = await createAndSaveWhatsAppQuote({
+        phone: args.context.phone,
+        clientName: finalName,
+        location: finalLocation,
+        beamType: explicitBeamChoice || 'flat',
+        wallPanelsOrder: wpCalc,
+        rates,
+        isSimulation: args.isSimulation,
+        leadSource: args.context.leadSource,
+      });
+    }
+    finalReply =
+      `Here is the wall panels quote for ${wpCalc.panelCount} panels (${wpCalc.panelHeightM}m high, ${wpCalc.invoicedLinearMetres.toFixed(1)}m total).\n` +
+      `Have a look and let us know if you'd like to proceed so we can schedule a technician site visit.`;
+  } else if (effectiveBeamsOnly) {
     // BEAMS-ONLY ORDER (e.g. "10pcs za 4.5m" = 45m): NEVER write total KES in text — send Quote PDF naturally!
     if (!explicitBeamChoice) {
       finalReply =
@@ -1886,13 +2041,19 @@ export async function runWhatsAppAiCloser(args: {
       ? `${Number((analysis as any).extractedAreaSqft).toLocaleString('en-KE')} sq.ft (${areaSqm.toFixed(1)} m²)`
       : `${areaSqm.toFixed(1)} m²`;
 
-    // ALWAYS understand whether the client wants Flat Beams or T-Beams BEFORE issuing a quote!
+    // ALWAYS understand whether the client wants Flat Beams, T-Beams, or Wall Panels BEFORE issuing a quote!
     if (!explicitBeamChoice) {
+      const planWallPreview = planWallPanels
+        ? `, est. ${calculateWallPanels({ ...planWallPanels, rates }).panelCount} wall panels`
+        : '';
       const prefix = planAreaSqm
-        ? `Got your house plan — total area is about ${areaDisplayLabel}${finalLocation ? ` in ${finalLocation}` : ''}.`
+        ? `Got your house plan — total area is about ${areaDisplayLabel}${planWallPreview}${finalLocation ? ` in ${finalLocation}` : ''}.`
         : `Got it, ${areaDisplayLabel}${finalLocation ? ` in ${finalLocation}` : ''}.`;
+      const productOptions = planWallPanels
+        ? 'flat beams, T-beams, or wall panels'
+        : 'flat beams or T-beams';
       finalReply =
-        `${prefix} Would you like the quote for flat beams or T-beams?${!finalLocation ? ' Also where is the site located?' : ''}`;
+        `${prefix} Would you like the quote for ${productOptions}?${!finalLocation ? ' Also where is the site located?' : ''}`;
     } else {
       // Save Project + Quote & share the quote PDF naturally (NO total amount in text, NO URL link!)
       if (args.autoSaveQuote !== false) {
@@ -1956,6 +2117,7 @@ export async function runWhatsAppAiCloser(args: {
     extractedRooms: currentRooms,
     extractedAreaSqm: currentArea,
     extractedBeamsOnly: currentBeamsOnly,
+    extractedWallPanels: currentWallPanels,
     photoAttachments: (analysis as any).photoAttachments,
     bothSystemsComparison,
     usedFallback,

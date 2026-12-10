@@ -105,6 +105,10 @@ export default function AdminDashboardPage() {
         blockTbeamRate: 100,
         promaxTbeamBuyRate: 900,
         promaxFlatBuyRate: 500,
+        wallPanelRate: 900,
+        wallPanelBuyRate: 650,
+        wallPanelProfitMarginPercentage: 0,
+        wallPanelWeightKgPerM: 50,
         cementRate: 800,
         sandRate: 3000,
         ballastRate: 3200,
@@ -163,6 +167,10 @@ export default function AdminDashboardPage() {
                 blockFlatRate: pricingRates.blockFlatRate ?? 85,
                 promaxTbeamBuyRate: pricingRates.promaxTbeamBuyRate ?? 900,
                 promaxFlatBuyRate: pricingRates.promaxFlatBuyRate ?? 500,
+                wallPanelRate: pricingRates.wallPanelRate ?? 900,
+                wallPanelBuyRate: pricingRates.wallPanelBuyRate ?? 650,
+                wallPanelProfitMarginPercentage: pricingRates.wallPanelProfitMarginPercentage ?? 0,
+                wallPanelWeightKgPerM: pricingRates.wallPanelWeightKgPerM ?? 50,
                 profitMarginPercentage: fallbackMargin,
                 flatProfitMarginPercentage: pricingRates.flatProfitMarginPercentage ?? fallbackMargin,
                 tbeamProfitMarginPercentage: pricingRates.tbeamProfitMarginPercentage ?? fallbackMargin,
@@ -175,6 +183,7 @@ export default function AdminDashboardPage() {
             val !== '' && val !== undefined && !isNaN(Number(val)) ? Number(val) : fb;
         const flatMargin = parseMargin(tempRates.flatProfitMarginPercentage, 15);
         const tbeamMargin = parseMargin(tempRates.tbeamProfitMarginPercentage, 15);
+        const wallPanelMargin = parseMargin(tempRates.wallPanelProfitMarginPercentage, 0);
         const nextPayload = {
             beamFlatRate: Number(tempRates.beamFlatRate) || 520,
             beamTbeamRate: Number(tempRates.beamTbeamRate) || 1200,
@@ -182,6 +191,10 @@ export default function AdminDashboardPage() {
             blockTbeamRate: Number(tempRates.blockTbeamRate) || 100,
             promaxTbeamBuyRate: Number(tempRates.promaxTbeamBuyRate) || 900,
             promaxFlatBuyRate: Number(tempRates.promaxFlatBuyRate) || 500,
+            wallPanelRate: Number(tempRates.wallPanelRate) || 900,
+            wallPanelBuyRate: Number(tempRates.wallPanelBuyRate) || 650,
+            wallPanelProfitMarginPercentage: wallPanelMargin,
+            wallPanelWeightKgPerM: Number(tempRates.wallPanelWeightKgPerM) || 50,
             cementRate: Number(tempRates.cementRate) || 800,
             sandRate: Number(tempRates.sandRate) || 3000,
             ballastRate: Number(tempRates.ballastRate) || 3200,
@@ -203,10 +216,14 @@ export default function AdminDashboardPage() {
                 changes.push(`Flat Block: KES ${nextPayload.blockFlatRate}`);
             if (Number(pricingRates.blockTbeamRate) !== nextPayload.blockTbeamRate)
                 changes.push(`T-Beam Block: KES ${nextPayload.blockTbeamRate}`);
+            if (Number(pricingRates.wallPanelRate ?? 900) !== nextPayload.wallPanelRate)
+                changes.push(`Wall Panels: KES ${nextPayload.wallPanelRate}/m`);
             if (Number(pricingRates.flatProfitMarginPercentage ?? pricingRates.profitMarginPercentage ?? 15) !== flatMargin)
                 changes.push(`Flat Margin: ${flatMargin}%`);
             if (Number(pricingRates.tbeamProfitMarginPercentage ?? pricingRates.profitMarginPercentage ?? 15) !== tbeamMargin)
                 changes.push(`T-Beam Margin: ${tbeamMargin}%`);
+            if (Number(pricingRates.wallPanelProfitMarginPercentage ?? 0) !== wallPanelMargin)
+                changes.push(`Wall Panel Margin: ${wallPanelMargin}%`);
         }
 
         await updatePricingRates({
@@ -1212,7 +1229,7 @@ export default function AdminDashboardPage() {
                             <h4 className="font-bold text-slate-900 uppercase text-[11px] tracking-wider flex items-center gap-1.5 border-b pb-1">
                                 <TrendingUp size={14} className="text-amber-500" /> Separate Profit Margin (%) per Product — Live Synced to AI
                             </h4>
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                                 <div className="bg-gradient-to-r from-sky-50 to-blue-50 border border-sky-200/80 p-3.5 rounded-xl space-y-2">
                                     <div className="flex items-center justify-between">
                                         <label className="font-bold text-slate-900 text-xs">Prestressed T-Beam Margin</label>
@@ -1254,6 +1271,28 @@ export default function AdminDashboardPage() {
                                             className="w-24 font-bold text-slate-900 bg-white border-amber-300"
                                         />
                                         <span className="text-[11px] font-semibold text-slate-600">% margin on Flat Beams</span>
+                                    </div>
+                                </div>
+
+                                <div className="bg-gradient-to-r from-cyan-50 to-teal-50 border border-cyan-200/80 p-3.5 rounded-xl space-y-2">
+                                    <div className="flex items-center justify-between">
+                                        <label className="font-bold text-slate-900 text-xs">Wall Panels Margin</label>
+                                        <span className="font-extrabold text-cyan-800 bg-cyan-100 border border-cyan-200 px-2 py-0.5 rounded text-xs">
+                                            {tempRates.wallPanelProfitMarginPercentage ?? 0}%
+                                        </span>
+                                    </div>
+                                    <div className="flex items-center gap-2">
+                                        <Input
+                                            type="number"
+                                            min="0"
+                                            max="100"
+                                            step="any"
+                                            value={tempRates.wallPanelProfitMarginPercentage ?? 0}
+                                            onChange={e => setTempRates((prev: any) => ({ ...prev, wallPanelProfitMarginPercentage: e.target.value }))}
+                                            placeholder="0"
+                                            className="w-24 font-bold text-slate-900 bg-white border-cyan-300"
+                                        />
+                                        <span className="text-[11px] font-semibold text-slate-600">% margin on Wall Panels</span>
                                     </div>
                                 </div>
                             </div>
@@ -1300,6 +1339,36 @@ export default function AdminDashboardPage() {
                                         <Input
                                             type="number"
                                             value={tempRates[field.key]}
+                                            onChange={e => setTempRates((prev: any) => ({ ...prev, [field.key]: e.target.value }))}
+                                            placeholder={field.placeholder}
+                                            className="bg-white"
+                                        />
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+
+                        {/* Precast Wall Panels (4" x 2ft) Live Rates */}
+                        <div className="space-y-3">
+                            <div className="flex items-center justify-between border-b pb-1">
+                                <h4 className="font-bold text-slate-900 uppercase text-[11px] tracking-wider flex items-center gap-1.5">
+                                    <Layers size={14} className="text-cyan-600" /> Precast Wall Panels (4&quot; &times; 2ft &middot; 2.7m / 3.0m)
+                                </h4>
+                                <span className="text-[11px] font-semibold text-cyan-800 bg-cyan-50 border border-cyan-200 px-2 py-0.5 rounded">
+                                    2.7m = KES {Math.round((Number(tempRates.wallPanelRate) || 900) * 2.7).toLocaleString()} &middot; 3.0m = KES {Math.round((Number(tempRates.wallPanelRate) || 900) * 3.0).toLocaleString()}
+                                </span>
+                            </div>
+                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                                {[
+                                    { key: 'wallPanelRate', label: 'Wall Panel Sell Rate (KSh / m)', placeholder: '900' },
+                                    { key: 'wallPanelBuyRate', label: 'Wall Panel Buy Rate (KSh / m)', placeholder: '650' },
+                                    { key: 'wallPanelWeightKgPerM', label: 'Panel Weight (kg / m · editable)', placeholder: '50' },
+                                ].map(field => (
+                                    <div key={field.key} className="space-y-1.5 bg-cyan-50/50 p-3 rounded-lg border border-cyan-200/80">
+                                        <label className="font-semibold text-slate-800 text-xs block">{field.label}</label>
+                                        <Input
+                                            type="number"
+                                            value={tempRates[field.key] ?? field.placeholder}
                                             onChange={e => setTempRates((prev: any) => ({ ...prev, [field.key]: e.target.value }))}
                                             placeholder={field.placeholder}
                                             className="bg-white"

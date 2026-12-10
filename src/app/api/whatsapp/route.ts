@@ -204,6 +204,7 @@ async function handleInboundClientMessage(inbound: NormalizedInbound) {
       pendingAreaSqm: updatedThread.pendingAreaSqm ?? undefined,
       pendingRooms: updatedThread.pendingRooms ?? undefined,
       pendingBeamsOnly: (updatedThread as any).pendingBeamsOnly ?? undefined,
+      pendingWallPanels: (updatedThread as any).pendingWallPanels ?? undefined,
     },
     defaultBeamType: settings.defaultBeamType,
     autoSaveQuote: true,
@@ -236,11 +237,18 @@ async function handleInboundClientMessage(inbound: NormalizedInbound) {
     threadUpdates.pendingAreaSqm = null;
     threadUpdates.pendingRooms = null;
     threadUpdates.pendingBeamsOnly = null;
-  } else if (aiResult.extractedRooms?.length || aiResult.extractedAreaSqm || aiResult.extractedBeamsOnly) {
-    // Remember measurements / beams-only order while waiting for client to choose Flat Beam vs T-Beam!
+    threadUpdates.pendingWallPanels = null;
+  } else if (
+    aiResult.extractedRooms?.length ||
+    aiResult.extractedAreaSqm ||
+    aiResult.extractedBeamsOnly ||
+    aiResult.extractedWallPanels
+  ) {
+    // Remember measurements / beams-only / wall-panel dimensions while waiting for client's product choice!
     if (aiResult.extractedAreaSqm) threadUpdates.pendingAreaSqm = aiResult.extractedAreaSqm;
     if (aiResult.extractedRooms?.length) threadUpdates.pendingRooms = aiResult.extractedRooms;
     if (aiResult.extractedBeamsOnly) threadUpdates.pendingBeamsOnly = aiResult.extractedBeamsOnly;
+    if (aiResult.extractedWallPanels) threadUpdates.pendingWallPanels = aiResult.extractedWallPanels;
   }
 
   // Rule 2: If AI did NOT truly understand the message, leave it silent for human handling!
