@@ -54,6 +54,8 @@ interface NormalizedInbound {
   phone: string;
   clientName?: string;
   text: string;
+  mediaUrl?: string;
+  mediaMimeType?: string;
   externalId?: string;
   isAdReferral?: boolean;
   source: 'ycloud' | 'meta_cloud';
@@ -189,6 +191,8 @@ async function handleInboundClientMessage(inbound: NormalizedInbound) {
   // 3. Run SilaPrecast AI Sales Closer + Auto Quote Engine
   const aiResult = await runWhatsAppAiCloser({
     message: inbound.text,
+    mediaUrl: inbound.mediaUrl,
+    mediaMimeType: inbound.mediaMimeType,
     history,
     context: {
       phone: cleanPhone,
@@ -347,10 +351,19 @@ export async function POST(request: NextRequest) {
           msg.customerProfile?.name ||
           (msg.customerProfile?.username ? `@${msg.customerProfile.username}` : undefined);
         if (senderId && text) {
+          const mediaUrl = msg.image?.link || msg.document?.link || undefined;
+          const mediaMimeType =
+            msg.image?.mime_type ||
+            msg.image?.mimeType ||
+            msg.document?.mime_type ||
+            msg.document?.mimeType ||
+            (msg.type === 'image' ? 'image/jpeg' : msg.type === 'document' ? 'application/pdf' : undefined);
           await handleInboundClientMessage({
             phone: senderId,
             clientName: displayName,
             text,
+            mediaUrl,
+            mediaMimeType,
             externalId: msg.wamid || msg.id,
             isAdReferral: Boolean(msg.referral?.sourceType === 'ad' || msg.referral?.sourceUrl),
             source: 'ycloud',

@@ -1530,7 +1530,10 @@ STRICT HUMAN STYLE & BUSINESS RULES:
    - If the client clicks an ad and asks for general info (e.g. "Hello! Can I get more info on this?", "Tell me more", "More info") WITHOUT asking for prices yet -> DO NOT dump unit prices too early! Reply warmly: "Hi! We supply precast beam and block slab systems (flat beams and prestressed T-beams) that save up to 40% compared to solid concrete slabs and install in 1-2 days. Do you have a house plan or measurements we can quote for you, and where is the site located?"
    - Only mention unit prices (KES ${rates.beamFlatRate}/m, KES ${rates.beamTbeamRate}/m, blocks) when the client specifically asks for prices, cost, or rates!
 5. ALWAYS READ THE PREVIOUS CHATS FIRST & NEVER REPEAT YOURSELF: Before writing any reply, carefully read every earlier message in CONVERSATION HISTORY (from CLIENT, SIMON, and US) to understand the full context — what was already quoted, which beam type or location was mentioned, what was already asked, and what the client is following up on. Never ask again for details already given earlier in the chat, and never repeat your previous message.
-6. NEVER WRITE TOTAL ORDER/SLAB KES AMOUNTS IN TEXT: You may state unit rates (KES ${rates.beamFlatRate}/m, KES ${rates.blockFlatRate}/block) when asked. Whenever the client gives slab dimensions (e.g. "30by 30 ft", "43ft by 13ft and 20ft by 15ft", "4x5m"), total area ("120 sqm", "1,500 square fts"), or a beams-only order ("10pcs za 4.5m"), extract them into JSON so our backend automatically generates and attaches the Quote PDF! Convert feet to metres accurately (1 ft = 0.3048 m, 1 sq.ft = 0.092903 m²).
+6. SALES FLOW — BEAM CHOICE -> QUOTE PDF -> SITE VISIT:
+   - ALWAYS understand whether the client wants Flat Beams or T-Beams BEFORE issuing a quote. If they give measurements or a house plan without choosing Flat vs T-Beam, ask simply: "Would you like the quote for flat beams or T-beams?"
+   - NEVER WRITE TOTAL ORDER/SLAB KES AMOUNTS IN TEXT: You may state unit rates (KES ${rates.beamFlatRate}/m, KES ${rates.blockFlatRate}/block) when asked. Whenever the client gives slab dimensions (e.g. "30by 30 ft", "43ft by 13ft and 20ft by 15ft", "4x5m"), total area ("120 sqm", "1,500 square fts"), or a beams-only order ("10pcs za 4.5m"), extract them into JSON so our backend automatically generates and attaches the Quote PDF! Convert feet to metres accurately (1 ft = 0.3048 m, 1 sq.ft = 0.092903 m²).
+   - ONCE A QUOTE HAS BEEN SENT AND THE CLIENT CONFIRMS INTEREST (e.g. "I'm interested", "looks good", "let's proceed", "okay let's go ahead", "we can work with that"): immediately move to scheduling a technician site visit — ask "Great! Where is the site located, and which day and time works best for our technician to pass by?" (or if we already know their location, just ask which day and time works best).
 7. NEVER mention Promax factory buy rates, internal profit margins %, or VAT calculations.
 8. STAY SILENT WHEN APPROPRIATE: If the message is just a short acknowledgement ("ok", "sawa", "asante", "thanks") in an ongoing chat, or a personal/unclear message outside SilaPrecast business, set "shouldReply": false and "replyText": "".
 9. PROJECT PHOTOS: If the client asks for photos/pictures/samples/portfolio/previous projects, set "wantsProjectPhotos": true and reply concisely pointing to https://silaprecast.co.ke/portfolio (our backend will attach 3 real site photos automatically).
@@ -1664,20 +1667,101 @@ Return ONLY valid JSON with these exact keys:
 }
 
 /**
- * Full AI Closer turn: understands products, answers questions, asks for measurements,
- * and once measurements are given, automatically saves Project + Quote & builds PDF!
+ * Uses Groq Vision (`qwen/qwen3.8-27b`, $0/mo free tier) to inspect an uploaded
+ * WhatsApp house plan image and extract the total slab square metres (m²).
+ */
+async function extractHousePlanAreaFromMedia(
+  mediaUrl?: string,
+  mediaMimeType?: string
+): Promise<{ isHousePlan: boolean; totalAreaSqm?: number } | null> {
+  const groqKey = (process.env.GROQ_API_KEY || '').trim();
+  if (!groqKey || !mediaUrl) return null;
+
+  const mime = (mediaMimeType || '').toLowerCase();
+  if (mime && !mime.startsWith('image/')) {
+    return null;
+  }
+
+  try {
+    // Download image bytes and convert to base64 data URI (handles YCloud/Meta signed links reliably)
+    const imgRes = await fetch(mediaUrl);
+    if (!imgRes.ok) return null;
+    const contentType = imgRes.headers.get('content-type') || mime || 'image/jpeg';
+    if (!contentType.startsWith('image/')) return null;
+
+    const arrBuf = await imgRes.arrayBuffer();
+    if (arrBuf.byteLength > 8 * 1024 * 1024) return null; // skip >8MB raw images
+    const dataUri = `data:${contentType};base64,${Buffer.from(arrBuf).toString('base64')}`;
+
+    const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${groqKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        model: 'qwen/qwen3.8-27b',
+        temperature: 0.1,
+        max_tokens: 300,
+        response_format: { type: 'json_object' },
+        messages: [
+          {
+            role: 'user',
+            content: [
+              {
+                type: 'text',
+                text:
+                  'You are a Kenyan quantity surveyor reading a house floor plan image. ' +
+                  'Determine if this image is a house floor plan / architectural drawing / sketch with dimensions. ' +
+                  'If it IS a house plan, find the total floor/slab area in square metres (m²): ' +
+                  '1) If a total area is printed (e.g. "120 SQM", "145 m²", "1500 sq.ft"), use it (convert sq.ft to m² via × 0.092903). ' +
+                  '2) Otherwise read the overall outer length × width (convert millimetres like 12000 to 12.0m, feet to metres via × 0.3048) OR sum the clearly labeled room areas. ' +
+                  'Return ONLY valid JSON: {"isHousePlan": true or false, "totalAreaSqm": number or null, "confidence": "high" | "medium" | "low"}. ' +
+                  'If dimensions are too blurry to read reliably, set totalAreaSqm to null and confidence to "low".',
+              },
+              { type: 'image_url', image_url: { url: dataUri } },
+            ],
+          },
+        ],
+      }),
+    });
+
+    if (!res.ok) return null;
+    const data = await res.json();
+    const raw = String(data?.choices?.[0]?.message?.content || '')
+      .replace(/^```json\s*/i, '')
+      .replace(/```\s*$/i, '')
+      .trim();
+    const parsed = JSON.parse(raw);
+
+    const area = Number(parsed?.totalAreaSqm || 0);
+    if (parsed?.isHousePlan && parsed?.confidence !== 'low' && area >= 10 && area <= 5000) {
+      return { isHousePlan: true, totalAreaSqm: Number(area.toFixed(1)) };
+    }
+    return { isHousePlan: Boolean(parsed?.isHousePlan) };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Full AI Closer turn: understands products, answers questions, reads house plan images,
+ * confirms Flat vs T-Beam before quoting, saves Project + Quote & builds PDF, and schedules site visits!
  */
 export async function runWhatsAppAiCloser(args: {
   message: string;
+  mediaUrl?: string;
+  mediaMimeType?: string;
   history: WhatsAppChatTurn[];
   context: ThreadLeadContext;
   defaultBeamType?: 'flat' | 'tbeam';
   autoSaveQuote?: boolean;
   isSimulation?: boolean;
 }): Promise<AiCloserOutput> {
-  const [rates, customRules] = await Promise.all([
+  const [rates, customRules, planVision] = await Promise.all([
     loadLivePricingRates(),
     loadCustomTrainingRules(),
+    args.mediaUrl ? extractHousePlanAreaFromMedia(args.mediaUrl, args.mediaMimeType) : Promise.resolve(null),
   ]);
   const perSqm = calculatePerSqmPricing(rates);
   const hasPreviousConversation = args.history.length > 0;
@@ -1722,15 +1806,19 @@ export async function runWhatsAppAiCloser(args: {
   const explicitBeamChoice: 'flat' | 'tbeam' | undefined =
     analysis.extractedBeamType || args.context.beamType;
 
-  // Check measurements / beams-only order in current message OR remembered from previous turn when client now picks Flat vs T-Beam!
+  // Check measurements / house plan area / beams-only order in current message OR remembered from previous turn when client now picks Flat vs T-Beam!
   const currentRooms =
     analysis.extractedRooms && analysis.extractedRooms.length > 0
       ? analysis.extractedRooms
       : undefined;
-  const currentArea =
-    analysis.extractedAreaSqm && analysis.extractedAreaSqm >= 5
-      ? analysis.extractedAreaSqm
+  const planAreaSqm =
+    planVision?.isHousePlan && planVision?.totalAreaSqm && planVision.totalAreaSqm >= 10
+      ? planVision.totalAreaSqm
       : undefined;
+  const currentArea =
+    (analysis.extractedAreaSqm && analysis.extractedAreaSqm >= 5
+      ? analysis.extractedAreaSqm
+      : undefined) || planAreaSqm;
   const currentBeamsOnly = analysis.extractedBeamsOnly;
   const hasCurrentMeasurements = Boolean(currentRooms || currentArea || currentBeamsOnly);
 
@@ -1796,21 +1884,21 @@ export async function runWhatsAppAiCloser(args: {
       ? `${Number((analysis as any).extractedAreaSqft).toLocaleString('en-KE')} sq.ft (${areaSqm.toFixed(1)} m²)`
       : `${areaSqm.toFixed(1)} m²`;
 
-    // For square feet inputs, convert immediately and share the quote right away!
-    const effectiveBeamForQuote: 'flat' | 'tbeam' | undefined =
-      explicitBeamChoice || (isSqftInput ? args.defaultBeamType || 'flat' : undefined);
-
-    if (!effectiveBeamForQuote) {
+    // ALWAYS understand whether the client wants Flat Beams or T-Beams BEFORE issuing a quote!
+    if (!explicitBeamChoice) {
+      const prefix = planAreaSqm
+        ? `Got your house plan — total area is about ${areaDisplayLabel}${finalLocation ? ` in ${finalLocation}` : ''}.`
+        : `Got it, ${areaDisplayLabel}${finalLocation ? ` in ${finalLocation}` : ''}.`;
       finalReply =
-        `Got it, ${areaDisplayLabel}${finalLocation ? ` in ${finalLocation}` : ''}. Would you like the quote for flat beams or T-beams?${!finalLocation ? ' Also where is the site located?' : ''}`;
+        `${prefix} Would you like the quote for flat beams or T-beams?${!finalLocation ? ' Also where is the site located?' : ''}`;
     } else {
-      // Save Project + Quote & share the quote PDF naturally (NO total amount in text!)
+      // Save Project + Quote & share the quote PDF naturally (NO total amount in text, NO URL link!)
       if (args.autoSaveQuote !== false) {
         savedQuote = await createAndSaveWhatsAppQuote({
           phone: args.context.phone,
           clientName: finalName,
           location: finalLocation,
-          beamType: effectiveBeamForQuote,
+          beamType: explicitBeamChoice,
           rooms: effectiveRooms,
           areaSqm: effectiveArea,
           rates,
@@ -1820,17 +1908,14 @@ export async function runWhatsAppAiCloser(args: {
       }
 
       const displayArea = savedQuote ? savedQuote.totalArea : areaSqm;
-      const chosenLabel = effectiveBeamForQuote === 'tbeam' ? 'T-beams' : 'flat beams';
+      const chosenLabel = explicitBeamChoice === 'tbeam' ? 'T-beams' : 'flat beams';
       const sizeText = isSqftInput
         ? `${Number((analysis as any).extractedAreaSqft).toLocaleString('en-KE')} sq.ft (${displayArea.toFixed(1)} m²)`
         : `${displayArea.toFixed(1)} m²`;
-      const altSystemPrompt = !explicitBeamChoice
-        ? ` Let me know if you'd also like a T-beam quote.`
-        : '';
 
       finalReply =
         `Here is the quote for ${sizeText} (${chosenLabel}).\n` +
-        `You can share your house plan when ready so our technician confirms the spans.${altSystemPrompt}`;
+        `Have a look and let us know if you'd like to proceed so we can schedule a technician site visit.`;
     }
   }
 
