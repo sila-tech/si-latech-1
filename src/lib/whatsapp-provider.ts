@@ -622,7 +622,7 @@ export async function sendOutboundWhatsAppText(
         },
         body: JSON.stringify({
           from: fromNumber,
-          ...(isWhatsAppBsuid(cleanTo) ? { toUserId: cleanTo } : { to: `+${cleanTo}` }),
+          ...(isWhatsAppBsuid(cleanTo) ? { recipient: cleanTo } : { to: `+${cleanTo}` }),
           type: 'text',
           text: {
             body: bodyText,
@@ -727,7 +727,7 @@ export async function sendOutboundWhatsAppDocument(args: {
         },
         body: JSON.stringify({
           from: fromNumber,
-          ...(isWhatsAppBsuid(cleanTo) ? { toUserId: cleanTo } : { to: `+${cleanTo}` }),
+          ...(isWhatsAppBsuid(cleanTo) ? { recipient: cleanTo } : { to: `+${cleanTo}` }),
           type: 'document',
           document: {
             link: args.pdfUrl,
@@ -836,7 +836,7 @@ export async function sendOutboundWhatsAppImage(args: {
         },
         body: JSON.stringify({
           from: fromNumber,
-          ...(isWhatsAppBsuid(cleanTo) ? { toUserId: cleanTo } : { to: `+${cleanTo}` }),
+          ...(isWhatsAppBsuid(cleanTo) ? { recipient: cleanTo } : { to: `+${cleanTo}` }),
           type: 'image',
           image: {
             link: args.imageUrl,
