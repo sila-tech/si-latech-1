@@ -1153,11 +1153,11 @@ export default function AdminDashboardPage() {
                     </div>
                 </div>
 
-                <div className="grid grid-cols-1 gap-8">
+                <div className="grid grid-cols-2 gap-5">
                     {selectedProject?.rooms?.map((r: any, idx: number) => {
                         const BEAM_PRICE_PER_METER = selectedProject.settings?.beamType === 'tbeam' ? (pricingRates?.beamTbeamRate || 1200) : (pricingRates?.beamFlatRate || 545);
                         const roomCalcs = calcRoomBlocksAndBeams(r.length, r.width, selectedProject.settings || { beamSpacing: 0.55, blockWidth: 0.2, wastagePercentage: 10 }, BEAM_PRICE_PER_METER, r.name);
-                        return <RoomLayoutVisualizer key={idx} calc={roomCalcs} roomName={r.name} showInternal={true} />;
+                        return <RoomLayoutVisualizer key={idx} calc={roomCalcs} roomName={r.name} />;
                     })}
                 </div>
             </div>

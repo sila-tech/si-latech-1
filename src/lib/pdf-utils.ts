@@ -1167,178 +1167,117 @@ export const generateTechnicalLayoutPdf = (data: {
     const { clientInfo, perRoomCalculations, action = 'download' } = data;
     const doc = new jsPDF();
     const primaryColor = '#0f172a'; // Slate-900
-    
+
     addPdfBackground(doc);
     addLogoToPdf(doc, primaryColor);
     const reportDate = new Date().toLocaleDateString('en-GB');
     const reportNumber = `LAYOUT-${String(Date.now()).slice(-6)}`;
-    const beamSysLabel = clientInfo.beamType === 'tbeam' ? 'T-Beam System (Heavy Duty)' : 'Flat Beam System';
-    
+    const beamSysLabel = clientInfo.beamType === 'tbeam' ? 'T-Beam System' : 'Flat Beam System';
+
     doc.setFontSize(10);
     doc.setTextColor(100);
-    doc.text('TECHNICAL LAYOUT SHEET', 196, 14, { align: 'right' });
-    doc.setFontSize(12);
+    doc.text('SITE BEAM PLACEMENT PLAN', 196, 14, { align: 'right' });
+    doc.setFontSize(11);
     doc.setFont('helvetica', 'bold');
     doc.setTextColor(primaryColor);
     doc.text(`#${reportNumber}`, 196, 21, { align: 'right' });
     doc.setDrawColor(220, 220, 220);
     doc.line(14, 30, 196, 30);
 
-    doc.setFontSize(10);
-    doc.setFont('helvetica', 'bold');
-    doc.setTextColor(primaryColor);
-    doc.text('PROJECT TECHNICAL INFO:', 14, 48);
     doc.setFont('helvetica', 'normal');
+    doc.setFontSize(9);
     doc.setTextColor(50);
-    doc.text(`Project Name: ${clientInfo.projectName || 'N/A'}`, 14, 54);
-    doc.text(`Client Name: ${clientInfo.clientName || 'N/A'}`, 14, 59);
-    doc.text(`Site Location: ${clientInfo.projectLocation || 'N/A'}`, 14, 64);
-    doc.text(`Specification: ${beamSysLabel}`, 125, 54);
-    doc.text(`Date: ${reportDate}`, 125, 59);
+    doc.text(`Project: ${clientInfo.projectName || 'N/A'}`, 14, 38);
+    doc.text(`Location: ${clientInfo.projectLocation || 'N/A'}`, 14, 43);
+    doc.text(`System: ${beamSysLabel}`, 135, 38);
+    doc.text(`Date: ${reportDate}`, 135, 43);
 
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(11);
-    doc.setTextColor(primaryColor);
-    doc.text('SITE TECHNICIAN ROOM ALLOCATION & PLACEMENT GUIDE', 14, 73);
+    // Clean 2-column grid of proportional room placement diagrams (no totals, no linear metres, no prices)
+    const cardW = 88;
+    const cardH = 66;
+    const gapX = 6;
+    const gapY = 7;
+    let startY = 50;
 
-    const tableColumn = ['ROOM / SLAB AREA', 'ROOM SPAN (L × W)', 'BEAM CUT LENGTH', 'BEAM QTY', 'TOTAL LM', 'HOLLOW BLOCKS'];
-    const tableRows: any[] = [];
-    let grandTotalBeamsPcs = 0;
-    let grandTotalBeamLm = 0;
-    let grandTotalBlocks = 0;
-
-    (perRoomCalculations || []).forEach((p: any) => {
-        const calcs = p.roomCalcs || p;
-        const roomObj = p.room || p;
-        const roomName = roomObj.name || calcs.name || p.name || 'Room';
-        const lengthM = roomObj.length || calcs.length || 0;
-        const widthM = roomObj.width || calcs.width || 0;
-        const spanText = lengthM && widthM ? `${lengthM.toFixed(2)}m × ${widthM.toFixed(2)}m` : 'N/A';
-
-        const roomBeamLen = calcs.individualBeamLength || (lengthM && widthM ? Math.min(lengthM, widthM) + 0.20 : 0);
-        const roomBeamQty = calcs.actualBeamCount || calcs.invoiceBeamCount || 0;
-        const roomBlocks = Math.ceil(calcs.totalBlocks || 0);
-        const roomTotalLm = roomBeamLen * roomBeamQty;
-
-        grandTotalBeamsPcs += roomBeamQty;
-        grandTotalBeamLm += roomTotalLm;
-        grandTotalBlocks += roomBlocks;
-
-        tableRows.push([
-            roomName,
-            spanText,
-            roomBeamLen > 0 ? `${roomBeamLen.toFixed(2)} m` : 'N/A',
-            `${roomBeamQty} pcs`,
-            roomTotalLm > 0 ? `${roomTotalLm.toFixed(2)} m` : 'N/A',
-            `${roomBlocks} pcs`
-        ]);
-    });
-
-    tableRows.push([
-        { content: 'TOTAL PROJECT SITE ALLOCATION', styles: { fontStyle: 'bold' } },
-        { content: 'All Areas Combined', styles: { fontStyle: 'bold' } },
-        { content: '—', styles: { fontStyle: 'bold', halign: 'center' } },
-        { content: `${grandTotalBeamsPcs} pcs`, styles: { fontStyle: 'bold', halign: 'center' } },
-        { content: `${grandTotalBeamLm.toFixed(2)} m`, styles: { fontStyle: 'bold', halign: 'right' } },
-        { content: `${grandTotalBlocks} pcs`, styles: { fontStyle: 'bold', halign: 'right' } }
-    ]);
-
-    autoTable(doc, {
-        head: [tableColumn],
-        body: tableRows,
-        startY: 77,
-        theme: 'grid',
-        headStyles: { fillColor: primaryColor, textColor: 255, fontStyle: 'bold' },
-        styles: { fontSize: 9 },
-        columnStyles: {
-            1: { halign: 'center' },
-            2: { halign: 'center' },
-            3: { halign: 'center' },
-            4: { halign: 'right' },
-            5: { halign: 'right' },
-        }
-    });
-
-    let finalY = (doc as any).lastAutoTable.finalY + 12;
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(10);
-    doc.setTextColor(primaryColor);
-    doc.text('TECHNICAL SITE PLACEMENT GUIDELINES:', 14, finalY);
-    finalY += 6;
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(8.5);
-    doc.setTextColor(60);
-    doc.text('1. Beams must be laid parallel to the shorter clear span direction across support walls.', 14, finalY);
-    finalY += 5;
-    doc.text('2. Concrete hollow blocks are placed in single rows between adjacent beam flanges.', 14, finalY);
-    finalY += 5;
-    doc.text('3. Ensure temporary propping is installed at 1.2m intervals before casting concrete topping.', 14, finalY);
-    finalY += 5;
-    doc.text('4. Verify room clear spans on site before placing beams.', 14, finalY);
-
-    // Vector Room Diagrams Section
-    doc.addPage();
-    addPdfBackground(doc);
-    addLogoToPdf(doc, primaryColor);
-    
-    doc.setFontSize(12);
-    doc.setFont('helvetica', 'bold');
-    doc.setTextColor(primaryColor);
-    doc.text('ROOM LAYOUT DIAGRAMS & BEAM PLACEMENT SCHEMATICS', 14, 48);
-    
-    let diagY = 56;
     (perRoomCalculations || []).forEach((p: any, idx: number) => {
-        const calcs = p.roomCalcs || p;
-        const roomObj = p.room || p;
-        const roomName = roomObj.name || calcs.name || p.name || `Room ${idx + 1}`;
-        const lengthM = roomObj.length || calcs.length || 0;
-        const widthM = roomObj.width || calcs.width || 0;
-        
-        if (diagY + 75 > 280) {
+        const col = idx % 2;
+        const row = Math.floor(idx / 2);
+        let cardX = 14 + col * (cardW + gapX);
+        let cardY = startY + row * (cardH + gapY);
+
+        if (cardY + cardH > 276) {
             doc.addPage();
             addPdfBackground(doc);
             addLogoToPdf(doc, primaryColor);
-            diagY = 48;
+            startY = 38 - row * (cardH + gapY);
+            cardY = startY + row * (cardH + gapY);
         }
 
-        // Room Card Header
-        doc.setFillColor(248, 250, 252);
-        doc.roundedRect(14, diagY, 182, 70, 2, 2, 'F');
-        doc.setDrawColor(203, 213, 225);
-        doc.roundedRect(14, diagY, 182, 70, 2, 2, 'D');
+        const calcs = p.roomCalcs || p;
+        const roomObj = p.room || p;
+        const roomName = String(roomObj.name || calcs.name || p.name || `Room ${idx + 1}`);
+        const lengthM = Number(roomObj.length || calcs.length || 0);
+        const widthM = Number(roomObj.width || calcs.width || 0);
+        const isBalcony = /balcony|verand|veland/i.test(roomName);
+        const shorter = Math.min(lengthM, widthM);
+        const longer = Math.max(lengthM, widthM);
+        const clearBeamLen = isBalcony ? longer : shorter;
+        const beamCutLen = Number(calcs.individualBeamLength || (clearBeamLen > 0 ? clearBeamLen + 0.2 : 0));
+        const beamQty = Number(calcs.layout?.beamCount ?? calcs.actualBeamCount ?? 0);
+        const blocksPerRow = Number(calcs.layout?.blocksPerRow || Math.max(1, Math.round(clearBeamLen / 0.2)));
 
-        doc.setFont('helvetica', 'bold');
-        doc.setFontSize(10);
-        doc.setTextColor(primaryColor);
-        doc.text(`${roomName} (${widthM.toFixed(2)}m × ${lengthM.toFixed(2)}m)`, 20, diagY + 8);
-
-        const beamQty = calcs.actualBeamCount || calcs.invoiceBeamCount || 0;
-        const blockQty = Math.ceil(calcs.totalBlocks || 0);
-        doc.setFontSize(9);
-        doc.setTextColor(71, 85, 105);
-        doc.text(`${beamQty} Beams  |  ${blockQty} Blocks`, 135, diagY + 8);
-
-        // Vector Diagram Box
-        const boxX = 20;
-        const boxY = diagY + 14;
-        const boxW = 170;
-        const boxH = 50;
-        
+        // Card container
         doc.setFillColor(255, 255, 255);
-        doc.rect(boxX, boxY, boxW, boxH, 'F');
-        doc.setDrawColor(100, 116, 139);
-        doc.rect(boxX, boxY, boxW, boxH, 'D');
+        doc.setDrawColor(203, 213, 225);
+        doc.roundedRect(cardX, cardY, cardW, cardH, 2, 2, 'FD');
 
-        // Draw Beams as vertical lines inside box
-        const numBeams = Math.max(1, beamQty);
-        const spacing = boxW / (numBeams + 1);
-        doc.setFillColor(71, 85, 105);
-        for (let b = 1; b <= numBeams; b++) {
-            const bx = boxX + (b * spacing);
-            doc.rect(bx - 1.5, boxY + 2, 3, boxH - 4, 'F');
+        // Room title & dimensions
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(9);
+        doc.setTextColor(primaryColor);
+        doc.text(roomName.slice(0, 26), cardX + 4, cardY + 6.5);
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(7.5);
+        doc.setTextColor(100);
+        doc.text(`${widthM.toFixed(2)}m x ${lengthM.toFixed(2)}m`, cardX + cardW - 4, cardY + 6.5, { align: 'right' });
+
+        // Proportional room schematic inside card
+        const maxDrawW = cardW - 18;
+        const maxDrawH = 38;
+        const scale = Math.min(maxDrawW / Math.max(widthM, 0.5), maxDrawH / Math.max(lengthM, 0.5));
+        const drawW = Math.max(16, widthM * scale);
+        const drawH = Math.max(14, lengthM * scale);
+        const rx = cardX + (cardW - drawW) / 2;
+        const ry = cardY + 11 + (maxDrawH - drawH) / 2;
+
+        doc.setFillColor(248, 250, 252);
+        doc.setDrawColor(30, 41, 59);
+        doc.setLineWidth(0.5);
+        doc.rect(rx, ry, drawW, drawH, 'FD');
+
+        // Beams drawn in exact true direction (along shorter span, or longer for balconies)
+        const beamsParallelToLength = isBalcony ? lengthM >= widthM : lengthM <= widthM;
+        const linesToDraw = Math.max(1, Math.min(beamQty || 1, 20));
+        doc.setFillColor(51, 65, 85);
+        for (let b = 1; b <= linesToDraw; b++) {
+            if (beamsParallelToLength) {
+                const bx = rx + (b * drawW) / (linesToDraw + 1);
+                doc.rect(bx - 0.6, ry + 0.5, 1.2, drawH - 1, 'F');
+            } else {
+                const by = ry + (b * drawH) / (linesToDraw + 1);
+                doc.rect(rx + 0.5, by - 0.6, drawW - 1, 1.2, 'F');
+            }
         }
 
-        diagY += 76;
+        // Single clean technician placement instruction at bottom of card
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(8);
+        doc.setTextColor(9, 83, 136);
+        const footerLine =
+            beamQty > 0
+                ? `${beamQty} pcs of ${beamCutLen.toFixed(2)}m  |  ${blocksPerRow} blocks per row`
+                : `Wall-to-wall  |  ${blocksPerRow} blocks per row`;
+        doc.text(footerLine, cardX + cardW / 2, cardY + cardH - 4, { align: 'center' });
     });
 
     if (action === 'print') {
