@@ -1223,8 +1223,13 @@ export const generateTechnicalLayoutPdf = (data: {
         const longer = Math.max(lengthM, widthM);
         const clearBeamLen = isBalcony ? longer : shorter;
         const beamCutLen = Number(calcs.individualBeamLength || (clearBeamLen > 0 ? clearBeamLen + 0.2 : 0));
-        const beamQty = Number(calcs.layout?.beamCount ?? calcs.actualBeamCount ?? 0);
-        const blocksPerRow = Number(calcs.layout?.blocksPerRow || Math.max(1, Math.round(clearBeamLen / 0.2)));
+        const totalBeamPcs = Number(calcs.layout?.beamCount ?? calcs.actualBeamCount ?? 0);
+        const isDoubleTBeam =
+            (clientInfo.beamType === 'tbeam' || calcs.beamType === 'tbeam') &&
+            (calcs.beamMultiplier === 2 ||
+                (totalBeamPcs >= 4 && totalBeamPcs % 2 === 0 && totalBeamPcs * 0.55 > Math.max(lengthM, widthM) * 1.35));
+        const beamPositions = isDoubleTBeam ? Math.max(1, Math.round(totalBeamPcs / 2)) : totalBeamPcs;
+        const blocksPerRow = Math.max(1, Math.ceil(Number(calcs.layout?.blocksPerRow || clearBeamLen / 0.25)));
 
         // Card container
         doc.setFillColor(255, 255, 255);
@@ -1255,28 +1260,45 @@ export const generateTechnicalLayoutPdf = (data: {
         doc.setLineWidth(0.5);
         doc.rect(rx, ry, drawW, drawH, 'FD');
 
-        // Beams drawn in exact true direction (along shorter span, or longer for balconies)
+        // Beams drawn FIRST, strictly inside the room walls (paired for Double T-Beams)
         const beamsParallelToLength = isBalcony ? lengthM >= widthM : lengthM <= widthM;
-        const linesToDraw = Math.max(1, Math.min(beamQty || 1, 20));
+        const positionsToDraw = Math.max(1, Math.min(beamPositions || 1, 20));
+        const barW = isDoubleTBeam ? 1.8 : 1.0;
+        const runDist = beamsParallelToLength ? drawW : drawH;
+        const usableRun = Math.max(0, runDist - barW - 1.2);
         doc.setFillColor(51, 65, 85);
-        for (let b = 1; b <= linesToDraw; b++) {
+        for (let b = 0; b < positionsToDraw; b++) {
+            const offset =
+                positionsToDraw === 1
+                    ? (runDist - barW) / 2
+                    : 0.6 + (b * usableRun) / (positionsToDraw - 1);
             if (beamsParallelToLength) {
-                const bx = rx + (b * drawW) / (linesToDraw + 1);
-                doc.rect(bx - 0.6, ry + 0.5, 1.2, drawH - 1, 'F');
+                if (isDoubleTBeam) {
+                    doc.rect(rx + offset, ry + 0.5, 0.75, drawH - 1, 'F');
+                    doc.rect(rx + offset + 1.0, ry + 0.5, 0.75, drawH - 1, 'F');
+                } else {
+                    doc.rect(rx + offset, ry + 0.5, 1.0, drawH - 1, 'F');
+                }
             } else {
-                const by = ry + (b * drawH) / (linesToDraw + 1);
-                doc.rect(rx + 0.5, by - 0.6, drawW - 1, 1.2, 'F');
+                if (isDoubleTBeam) {
+                    doc.rect(rx + 0.5, ry + offset, drawW - 1, 0.75, 'F');
+                    doc.rect(rx + 0.5, ry + offset + 1.0, drawW - 1, 0.75, 'F');
+                } else {
+                    doc.rect(rx + 0.5, ry + offset, drawW - 1, 1.0, 'F');
+                }
             }
         }
 
         // Single clean technician placement instruction at bottom of card
         doc.setFont('helvetica', 'bold');
-        doc.setFontSize(8);
+        doc.setFontSize(7.8);
         doc.setTextColor(9, 83, 136);
         const footerLine =
-            beamQty > 0
-                ? `${beamQty} pcs of ${beamCutLen.toFixed(2)}m  |  ${blocksPerRow} blocks per row`
-                : `Wall-to-wall  |  ${blocksPerRow} blocks per row`;
+            totalBeamPcs > 0
+                ? isDoubleTBeam
+                    ? `${totalBeamPcs} pcs (${beamPositions} double) of ${beamCutLen.toFixed(2)}m | ${blocksPerRow} blocks/row`
+                    : `${totalBeamPcs} pcs of ${beamCutLen.toFixed(2)}m | ${blocksPerRow} blocks per row`
+                : `Wall-to-wall | ${blocksPerRow} blocks per row`;
         doc.text(footerLine, cardX + cardW / 2, cardY + cardH - 4, { align: 'center' });
     });
 

@@ -12,8 +12,6 @@ interface RoomLayoutVisualizerProps {
 export function RoomLayoutVisualizer({ calc, roomName }: RoomLayoutVisualizerProps) {
   const { length, width, shorter, longer, layout } = calc;
 
-  const numberOfSpaces = layout.beamCount === 0 ? 1 : layout.beamCount;
-
   // Scale factor for proportional SVG plan
   const scale = 260 / Math.max(length || 1, width || 1);
   const svgWidth = Math.max(40, width * scale);
@@ -30,7 +28,20 @@ export function RoomLayoutVisualizer({ calc, roomName }: RoomLayoutVisualizerPro
   const clearBeamLength = isBalcony ? longer : shorter;
   const physicalBeamLength =
     calc.individualBeamLength || (clearBeamLength > 0 ? clearBeamLength + 0.2 : 0);
-  const spanLength = isBalcony ? shorter : longer;
+
+  // Double beams ONLY apply to T-Beams when beamMultiplier === 2 (or beamCount > span/0.45)
+  const isDoubleTBeam =
+    calc.beamType === 'tbeam' &&
+    ((calc as any).beamMultiplier === 2 ||
+      (layout.beamCount >= 4 && layout.beamCount % 2 === 0 && layout.beamCount * 0.55 > Math.max(length, width) * 1.35));
+
+  const totalBeamPieces = layout.beamCount || calc.actualBeamCount || 0;
+  const beamPositions = isDoubleTBeam
+    ? Math.max(1, Math.round(totalBeamPieces / 2))
+    : totalBeamPieces;
+
+  // Clean integer blocks per row (never raw decimals like 7.3999999999999995)
+  const blocksPerRowInt = Math.max(1, Math.ceil(Number(layout.blocksPerRow) || clearBeamLength / 0.25));
 
   // Simple Trapezium / Tapering Slab Plan
   if (calc.trapezium && calc.beamSchedule) {
@@ -74,7 +85,7 @@ export function RoomLayoutVisualizer({ calc, roomName }: RoomLayoutVisualizerPro
               strokeLinejoin="round"
             />
             {calc.beamSchedule.map((b) => {
-              const xPos = 24 + b.position * tScale;
+              const xPos = Math.min(24 + svgW - 3, Math.max(27, 24 + b.position * tScale));
               const bH = b.clearSpan * tScale;
               return (
                 <g key={b.beamNumber}>
@@ -106,10 +117,53 @@ export function RoomLayoutVisualizer({ calc, roomName }: RoomLayoutVisualizerPro
     );
   }
 
+  // Technicians ALWAYS start with BEAMS first, fitting strictly inside the room walls!
+  // For N beam positions inside the room:
+  //   - Beam positions are evenly distributed from the start wall edge to the far wall edge
+  //   - Block rows sit strictly BETWEEN adjacent beams (N - 1 bays; or 1 bay if 0-1 beams)
+  const runPx = beamsParallelToLength ? svgWidth : svgHeight;
+  const beamSpanPx = beamsParallelToLength ? svgHeight : svgWidth;
+  const singleBarPx = Math.max(3.5, Math.min(8, 0.15 * scale));
+  const barThicknessPx = isDoubleTBeam ? singleBarPx * 2 + 1.2 : singleBarPx;
+
+  const beamOffsets: number[] = [];
+  if (beamPositions === 1) {
+    beamOffsets.push(Math.max(2, (runPx - barThicknessPx) / 2));
+  } else if (beamPositions > 1) {
+    const usableRun = Math.max(0, runPx - barThicknessPx - 4);
+    for (let i = 0; i < beamPositions; i++) {
+      beamOffsets.push(2 + (i * usableRun) / (beamPositions - 1));
+    }
+  }
+
+  // Bays strictly between adjacent beams (never outside the room walls!)
+  const bayCenters: number[] = [];
+  if (beamOffsets.length <= 1) {
+    bayCenters.push(runPx / 2);
+  } else {
+    for (let i = 0; i < beamOffsets.length - 1; i++) {
+      const bayStart = beamOffsets[i] + barThicknessPx;
+      const bayEnd = beamOffsets[i + 1];
+      if (bayEnd > bayStart + 2) {
+        bayCenters.push((bayStart + bayEnd) / 2);
+      }
+    }
+  }
+
+  const blockCellAlongBeam = Math.max(4, (beamSpanPx - 6) / blocksPerRowInt);
+  const blockSizeAlongBeam = Math.max(3, Math.min(11, blockCellAlongBeam - 2));
+  const bayWidthPx =
+    beamOffsets.length > 1
+      ? Math.max(4, beamOffsets[1] - (beamOffsets[0] + barThicknessPx))
+      : runPx - 8;
+  const blockSizeAcrossBay = Math.max(3, Math.min(11, bayWidthPx - 3));
+
   const beamSummary =
-    layout.beamCount > 0
-      ? `${layout.beamCount} pcs of ${physicalBeamLength.toFixed(2)}m · ${layout.blocksPerRow} blocks/row`
-      : `Wall-to-wall · ${layout.blocksPerRow} blocks/row`;
+    totalBeamPieces > 0
+      ? isDoubleTBeam
+        ? `${totalBeamPieces} pcs (${beamPositions} double) of ${physicalBeamLength.toFixed(2)}m · ${blocksPerRowInt} blocks/row`
+        : `${totalBeamPieces} pcs of ${physicalBeamLength.toFixed(2)}m · ${blocksPerRowInt} blocks/row`
+      : `Wall-to-wall · ${blocksPerRowInt} blocks/row`;
 
   return (
     <div className="flex flex-col gap-3 p-4 bg-white rounded-xl border border-slate-200 print-room-card print:border-slate-300 print:p-4 print:shadow-none print:break-inside-avoid print:page-break-inside-avoid">
@@ -156,7 +210,7 @@ export function RoomLayoutVisualizer({ calc, roomName }: RoomLayoutVisualizerPro
             {length.toFixed(2)}m
           </text>
 
-          {/* Room Outline */}
+          {/* Room Outline (Strict Inner Boundary) */}
           <rect
             x="28"
             y="24"
@@ -168,76 +222,79 @@ export function RoomLayoutVisualizer({ calc, roomName }: RoomLayoutVisualizerPro
             rx="2"
           />
 
-          {/* Subtle Block Row Indicators */}
-          {Array.from({ length: numberOfSpaces }).map((_, i) => {
-            const rowCenterPos =
-              layout.beamCount === 0
-                ? (spanLength / 2) * scale
-                : layout.startWithBlock
-                ? (0.2 + i * layout.unitSpan) * scale
-                : (i * layout.unitSpan + layout.beamWidth + layout.beamSpacing / 2) * scale;
+          {/* Block Rows strictly inside bays between adjacent beams */}
+          {bayCenters.map((bayCenter, i) => (
+            <g key={`bay-${i}`}>
+              {Array.from({ length: blocksPerRowInt }).map((_, j) => {
+                const alongCenter = 3 + (j + 0.5) * blockCellAlongBeam;
+                const w = beamsParallelToLength ? blockSizeAcrossBay : blockSizeAlongBeam;
+                const h = beamsParallelToLength ? blockSizeAlongBeam : blockSizeAcrossBay;
+                const x = beamsParallelToLength ? 28 + bayCenter - w / 2 : 28 + alongCenter - w / 2;
+                const y = beamsParallelToLength ? 24 + alongCenter - h / 2 : 24 + bayCenter - h / 2;
+                return (
+                  <rect
+                    key={j}
+                    x={x}
+                    y={y}
+                    width={w}
+                    height={h}
+                    fill="#f59e0b"
+                    fillOpacity="0.18"
+                    stroke="#d97706"
+                    strokeWidth="0.8"
+                    strokeDasharray="2 1.5"
+                    rx="1"
+                  />
+                );
+              })}
+            </g>
+          ))}
 
-            return (
-              <g key={`row-${i}`}>
-                {Array.from({ length: layout.blocksPerRow }).map((_, j) => {
-                  const blockPos =
-                    (j * (clearBeamLength / Math.max(1, layout.blocksPerRow)) +
-                      clearBeamLength / Math.max(1, layout.blocksPerRow) / 2) *
-                    scale;
-                  return (
-                    <rect
-                      key={j}
-                      x={beamsParallelToLength ? 28 + rowCenterPos - 6 : 28 + blockPos - 6}
-                      y={beamsParallelToLength ? 24 + blockPos - 6 : 24 + rowCenterPos - 6}
-                      width="12"
-                      height="12"
-                      fill="#f59e0b"
-                      fillOpacity="0.16"
-                      stroke="#d97706"
-                      strokeWidth="0.9"
-                      strokeDasharray="2 2"
-                      rx="1.5"
-                    />
-                  );
-                })}
+          {/* Beams laid FIRST, strictly inside the room walls (paired side-by-side for Double T-Beams) */}
+          {beamOffsets.map((offset, i) =>
+            isDoubleTBeam ? (
+              <g key={`beam-pair-${i}`}>
+                {beamsParallelToLength ? (
+                  <>
+                    <rect x={28 + offset} y="25" width={singleBarPx} height={svgHeight - 2} fill="#1e293b" rx="0.8" />
+                    <rect x={28 + offset + singleBarPx + 1.2} y="25" width={singleBarPx} height={svgHeight - 2} fill="#1e293b" rx="0.8" />
+                  </>
+                ) : (
+                  <>
+                    <rect x="29" y={24 + offset} width={svgWidth - 2} height={singleBarPx} fill="#1e293b" rx="0.8" />
+                    <rect x="29" y={24 + offset + singleBarPx + 1.2} width={svgWidth - 2} height={singleBarPx} fill="#1e293b" rx="0.8" />
+                  </>
+                )}
               </g>
-            );
-          })}
-
-          {/* Beams laid in true span direction */}
-          {Array.from({ length: layout.beamCount }).map((_, i) => {
-            const pos =
-              (layout.startWithBlock ? 0.4 + i * layout.unitSpan : i * layout.unitSpan) * scale;
-            const bWidth = Math.max(4, layout.beamWidth * scale);
-            return beamsParallelToLength ? (
+            ) : beamsParallelToLength ? (
               <rect
-                key={i}
-                x={28 + pos}
-                y="24"
-                width={bWidth}
-                height={svgHeight}
+                key={`beam-${i}`}
+                x={28 + offset}
+                y="25"
+                width={singleBarPx}
+                height={svgHeight - 2}
                 fill="#334155"
-                rx="1"
+                rx="0.8"
               />
             ) : (
               <rect
-                key={i}
-                x="28"
-                y={24 + pos}
-                width={svgWidth}
-                height={bWidth}
+                key={`beam-${i}`}
+                x="29"
+                y={24 + offset}
+                width={svgWidth - 2}
+                height={singleBarPx}
                 fill="#334155"
-                rx="1"
+                rx="0.8"
               />
-            );
-          })}
+            )
+          )}
         </svg>
       </div>
 
       <p className="text-[11px] font-medium text-slate-600 text-center">
-        {layout.beamCount > 0
-          ? `Lay ${layout.beamCount} beams (${physicalBeamLength.toFixed(2)}m) along the ${clearBeamLength.toFixed(2)}m side · ${layout.blocksPerRow} blocks per row`
-          : `Span wall-to-wall along the ${clearBeamLength.toFixed(2)}m side · ${layout.blocksPerRow} blocks per row`}
+        {totalBeamPieces > 0
+          ? `Start with beams first: ${totalBeamPieces} pcs (${physicalBeamLength.toFixed(2)}m) along ${clearBeamLength.toFixed(2)}m side · ${blocksPerRowInt} blocks/row`
+          : `Wall-to-wall along ${clearBeamLength.toFixed(2)}m side · ${blocksPerRowInt} blocks/row`}
       </p>
     </div>
   );
