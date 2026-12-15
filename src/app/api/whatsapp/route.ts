@@ -27,6 +27,24 @@ import {
   type WhatsAppQuoteSummary,
 } from '@/lib/whatsapp-provider';
 import { runWhatsAppAiCloser, type WhatsAppChatTurn } from '@/lib/whatsapp-ai-closer';
+import {
+  isAuthorizedBossPhone,
+  parseBossCommand,
+  runCloudBossCommand,
+} from '@/lib/whatsapp-boss-mode';
+import { initializeApp, getApps, getApp } from 'firebase/app';
+import { getFirestore, collection, addDoc, serverTimestamp } from 'firebase/firestore';
+
+function getAgentQueueDb() {
+  const app = getApps().length
+    ? getApp()
+    : initializeApp({
+        apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY || 'AIzaSyAFGP49gapYCyHkJhyqKhQXKy8gxs_KLT0',
+        authDomain: 'si-latech.firebaseapp.com',
+        projectId: 'si-latech',
+      });
+  return getFirestore(app);
+}
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -147,6 +165,52 @@ async function handleInboundClientMessage(inbound: NormalizedInbound) {
   const recentMessages = await getThreadMessages(cleanPhone, 25);
   if (inbound.externalId && recentMessages.some((m) => m.externalId === inbound.externalId)) {
     return;
+  }
+
+  // === AUTHORIZED BOSS MODE (#admin 24/7 Cloud) & ANTIGRAVITY AGENT QUEUE (#dev PC Bridge) ===
+  if (isAuthorizedBossPhone(cleanPhone)) {
+    const bossCmd = parseBossCommand(inbound.text);
+    if (bossCmd) {
+      if (bossCmd.mode === 'admin') {
+        const result = await runCloudBossCommand(cleanPhone, bossCmd.command);
+        await sendOutboundWhatsAppText(cleanPhone, result.replyText, settings.fromNumber);
+        if (result.pdfAttachment) {
+          await sendOutboundWhatsAppDocument({
+            toPhone: cleanPhone,
+            pdfUrl: result.pdfAttachment.pdfUrl,
+            filename: result.pdfAttachment.filename,
+            caption: result.pdfAttachment.caption,
+            fromNumberOverride: settings.fromNumber,
+          }).catch(() => {});
+        }
+        return;
+      }
+
+      if (bossCmd.mode === 'dev') {
+        if (!bossCmd.command) {
+          await sendOutboundWhatsAppText(
+            cleanPhone,
+            'Send a task after #dev, e.g. "#dev check unanswered whatsapp leads and fix any issue".',
+            settings.fromNumber
+          );
+          return;
+        }
+        const qDb = getAgentQueueDb();
+        const docRef = await addDoc(collection(qDb, 'agent_commands'), {
+          phone: cleanPhone,
+          command: bossCmd.command,
+          status: 'pending',
+          createdAt: serverTimestamp(),
+          createdAtMs: now,
+        });
+        await sendOutboundWhatsAppText(
+          cleanPhone,
+          `Queued for your Antigravity PC Agent (ID: ${docRef.id.slice(0, 6)}): "${bossCmd.command}". Keep your PC & Antigravity bridge open — I will reply here once done.`,
+          settings.fromNumber
+        );
+        return;
+      }
+    }
   }
 
   // If a brand-new contact's very first message arrives as `[unsupported]` (common for Meta Click-to-WhatsApp ad cards
