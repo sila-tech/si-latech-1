@@ -1648,6 +1648,29 @@ export default function AdminDashboardPage() {
                                         <Button variant="outline" className="border-primary text-primary hover:bg-primary/5 font-bold h-11" onClick={() => setIsLayoutViewOpen(true)}>
                                             <ImageIcon className="mr-2 h-4 w-4" /> View Layout Diagrams
                                         </Button>
+                                        <Button
+                                            className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold h-11"
+                                            onClick={() => {
+                                                const settings = liveSettlement.effectiveSettings || selectedProject.settings || { beamSpacing: 0.55, blockWidth: 0.2, wastagePercentage: 10 };
+                                                const beamRate = settings?.beamType === 'tbeam' ? (pricingRates?.beamTbeamRate || 1200) : (pricingRates?.beamFlatRate || 520);
+                                                const perRoomCalculations = (selectedProject.rooms || []).map((r: any) => ({
+                                                    room: r,
+                                                    roomCalcs: calcRoomBlocksAndBeams(r.length, r.width, settings, beamRate, r.name),
+                                                }));
+                                                generateTechnicalLayoutPdf({
+                                                    clientInfo: {
+                                                        projectName: getProjectName(selectedProject),
+                                                        projectLocation: getProjectLocation(selectedProject),
+                                                        clientName: selectedProject.clientName || 'N/A',
+                                                        beamType: settings?.beamType || 'flat',
+                                                    },
+                                                    perRoomCalculations,
+                                                    action: 'download',
+                                                });
+                                            }}
+                                        >
+                                            <Download className="mr-2 h-4 w-4" /> Download Technical Layout (.pdf)
+                                        </Button>
                                         <Button variant="outline" className="border-slate-200 text-slate-600 hover:bg-slate-50 font-bold h-11" onClick={() => generateProfitRequestPdf({ clientInfo: { projectName: getProjectName(selectedProject), projectLocation: getProjectLocation(selectedProject), clientName: selectedProject.clientName || 'N/A' }, totals: { beamProfit: liveSettlement.totalNetDue - liveSettlement.blockCommission, blockCommission: liveSettlement.blockCommission, totalProfit: liveSettlement.totalNetDue, totalBeams: liveSettlement.tbeamInvoicedM + liveSettlement.flatInvoicedM, totalBlocks: liveSettlement.totalBlocks } })}>
                                             <FileText className="mr-2 h-4 w-4" /> Profit Request
                                         </Button>
@@ -1688,13 +1711,27 @@ export default function AdminDashboardPage() {
                         <div className="flex gap-2">
                             <Button
                                 className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold h-11 px-6 rounded-xl gap-2 shadow-sm"
-                                onClick={async () => {
+                                onClick={() => {
                                     if (!selectedProject) return;
-                                    const projName = getProjectName(selectedProject) || 'Site';
-                                    await exportLayoutSheetToPdf('printable-layout-sheet', `Technical-Layout-${projName}.pdf`);
+                                    const settings = selectedProject.settings || { beamSpacing: 0.55, blockWidth: 0.2, wastagePercentage: 10 };
+                                    const beamRate = settings?.beamType === 'tbeam' ? (pricingRates?.beamTbeamRate || 1200) : (pricingRates?.beamFlatRate || 520);
+                                    const perRoomCalculations = (selectedProject.rooms || []).map((r: any) => ({
+                                        room: r,
+                                        roomCalcs: calcRoomBlocksAndBeams(r.length, r.width, settings, beamRate, r.name),
+                                    }));
+                                    generateTechnicalLayoutPdf({
+                                        clientInfo: {
+                                            projectName: getProjectName(selectedProject) || 'Site',
+                                            projectLocation: getProjectLocation(selectedProject) || 'N/A',
+                                            clientName: selectedProject.clientName || 'N/A',
+                                            beamType: settings?.beamType || 'flat',
+                                        },
+                                        perRoomCalculations,
+                                        action: 'download',
+                                    });
                                 }}
                             >
-                                <Download size={16} /> Download Technical Layout Sheet (.pdf)
+                                <Download size={16} /> Download Technical Layout (.pdf)
                             </Button>
                         </div>
                     </CardFooter>

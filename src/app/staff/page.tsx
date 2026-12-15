@@ -346,6 +346,31 @@ export default function StaffDashboardPage() {
                                 <ImageIcon size={18} />
                                 <span className="text-xs font-bold">View Technical Diagrams</span>
                             </Button>
+
+                            <Button 
+                                className="h-14 sm:col-span-2 bg-emerald-600 hover:bg-emerald-700 text-white flex items-center justify-center gap-2 rounded-xl font-bold"
+                                onClick={() => {
+                                    const settings = selectedProject.settings || { beamSpacing: 0.55, blockWidth: 0.2, wastagePercentage: 10 };
+                                    const beamRate = settings?.beamType === 'tbeam' ? 1200 : 520;
+                                    const perRoomCalculations = (selectedProject.rooms || []).map((r: any) => ({
+                                        room: r,
+                                        roomCalcs: calcRoomBlocksAndBeams(r.length, r.width, settings, beamRate, r.name),
+                                    }));
+                                    generateTechnicalLayoutPdf({
+                                        clientInfo: {
+                                            projectName: selectedProject.name || 'Site',
+                                            projectLocation: selectedProject.projectLocation || 'N/A',
+                                            clientName: selectedProject.clientName || 'N/A',
+                                            beamType: settings?.beamType || 'flat',
+                                        },
+                                        perRoomCalculations,
+                                        action: 'download',
+                                    });
+                                }}
+                            >
+                                <Download size={18} />
+                                <span className="text-xs font-bold">Download Technical Layout (.pdf)</span>
+                            </Button>
                         </div>
                     </div>
                 </DialogContent>
@@ -378,13 +403,27 @@ export default function StaffDashboardPage() {
                         <div className="flex gap-2">
                             <Button
                                 className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold h-11 px-6 rounded-xl gap-2 shadow-sm"
-                                onClick={async () => {
+                                onClick={() => {
                                     if (!selectedProject) return;
-                                    const projName = selectedProject.name || 'Site';
-                                    await exportLayoutSheetToPdf('printable-layout-sheet', `Technical-Layout-${projName}.pdf`);
+                                    const settings = selectedProject.settings || { beamSpacing: 0.55, blockWidth: 0.2, wastagePercentage: 10 };
+                                    const beamRate = settings?.beamType === 'tbeam' ? 1200 : 520;
+                                    const perRoomCalculations = (selectedProject.rooms || []).map((r: any) => ({
+                                        room: r,
+                                        roomCalcs: calcRoomBlocksAndBeams(r.length, r.width, settings, beamRate, r.name),
+                                    }));
+                                    generateTechnicalLayoutPdf({
+                                        clientInfo: {
+                                            projectName: selectedProject.name || 'Site',
+                                            projectLocation: selectedProject.projectLocation || 'N/A',
+                                            clientName: selectedProject.clientName || 'N/A',
+                                            beamType: settings?.beamType || 'flat',
+                                        },
+                                        perRoomCalculations,
+                                        action: 'download',
+                                    });
                                 }}
                             >
-                                <Download size={16} /> Download Technical Layout Sheet (.pdf)
+                                <Download size={16} /> Download Technical Layout (.pdf)
                             </Button>
                         </div>
                     </div>
