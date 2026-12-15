@@ -103,6 +103,13 @@ export interface WhatsAppThread {
   latestQuote?: WhatsAppQuoteSummary | null;
   pendingAreaSqm?: number | null;
   pendingRooms?: Array<{ name: string; length: number; width: number }> | null;
+  pendingBeamsOnly?: { pieces: number; lengthM: number; totalMetres: number } | null;
+  pendingWallPanels?: {
+    totalWallLengthFt?: number;
+    totalWallLengthM?: number;
+    doorCount?: number;
+    panelHeightM?: number;
+  } | null;
   source?: string;
   channel: 'whatsapp';
   freeWindow?: FreeWindowInfo;
@@ -502,6 +509,12 @@ export async function upsertWhatsAppThread(
   if (fields.pendingRooms !== undefined) merged.pendingRooms = fields.pendingRooms;
   else if (existing.pendingRooms !== undefined) merged.pendingRooms = existing.pendingRooms;
 
+  if (fields.pendingBeamsOnly !== undefined) merged.pendingBeamsOnly = fields.pendingBeamsOnly;
+  else if (existing.pendingBeamsOnly !== undefined) merged.pendingBeamsOnly = existing.pendingBeamsOnly;
+
+  if (fields.pendingWallPanels !== undefined) merged.pendingWallPanels = fields.pendingWallPanels;
+  else if (existing.pendingWallPanels !== undefined) merged.pendingWallPanels = existing.pendingWallPanels;
+
   if (fields.source !== undefined) merged.source = fields.source;
   else if (existing.source !== undefined) merged.source = existing.source;
 
@@ -527,6 +540,10 @@ export async function upsertWhatsAppThread(
     pendingDraft: merged.pendingDraft ?? null,
     pendingQuote: merged.pendingQuote ?? null,
     latestQuote: merged.latestQuote ?? null,
+    pendingAreaSqm: merged.pendingAreaSqm ?? null,
+    pendingRooms: merged.pendingRooms ?? null,
+    pendingBeamsOnly: merged.pendingBeamsOnly ?? null,
+    pendingWallPanels: merged.pendingWallPanels ?? null,
     source: merged.source,
     channel: 'whatsapp',
   };

@@ -1583,6 +1583,8 @@ STRICT HUMAN STYLE & BUSINESS RULES:
 5. ALWAYS READ THE PREVIOUS CHATS FIRST & NEVER REPEAT YOURSELF: Before writing any reply, carefully read every earlier message in CONVERSATION HISTORY (from CLIENT, SIMON, and US) to understand the full context — what was already quoted, which beam type or location was mentioned, what was already asked, and what the client is following up on. Never ask again for details already given earlier in the chat, and never repeat your previous message.
 6. SALES FLOW — BEAM CHOICE -> QUOTE PDF -> SITE VISIT:
    - ALWAYS understand whether the client wants Flat Beams or T-Beams BEFORE issuing a quote. If they give measurements or a house plan without choosing Flat vs T-Beam, ask simply: "Would you like the quote for flat beams or T-beams?"
+   - IF OUR PREVIOUS MESSAGE RECOMMENDED A BEAM TYPE (e.g. T-beams or flat beams) and the client agrees ("Yes", "Yes please", "Okay", "Go ahead"), ALWAYS set "extractedBeamType" to that recommended type ("tbeam" or "flat") so our backend immediately generates and attaches the PDF!
+   - NEVER CLAIM A QUOTE OR PDF WAS SENT IN YOUR TEXT: NEVER write "I have sent the quote", "Please see the attached PDF", or "I'll resend the quote now". Our backend automatically generates and attaches the real PDF whenever measurements + beam choice are present.
    - NEVER WRITE TOTAL ORDER/SLAB KES AMOUNTS IN TEXT: You may state unit rates (KES ${rates.beamFlatRate}/m, KES ${rates.blockFlatRate}/block) when asked. Whenever the client gives slab dimensions (e.g. "30by 30 ft", "43ft by 13ft and 20ft by 15ft", "4x5m"), total area ("120 sqm", "1,500 square fts"), or a beams-only order ("10pcs za 4.5m"), extract them into JSON so our backend automatically generates and attaches the Quote PDF! Convert feet to metres accurately (1 ft = 0.3048 m, 1 sq.ft = 0.092903 m²).
    - ONCE A QUOTE HAS BEEN SENT AND THE CLIENT CONFIRMS INTEREST (e.g. "I'm interested", "looks good", "let's proceed", "okay let's go ahead", "we can work with that"): immediately move to scheduling a technician site visit — ask "Great! Where is the site located, and which day and time works best for our technician to pass by?" (or if we already know their location, just ask which day and time works best).
 7. NEVER mention Promax factory buy rates, internal profit margins %, or VAT calculations.
@@ -1904,8 +1906,26 @@ export async function runWhatsAppAiCloser(args: {
 
   const finalName = analysis.extractedName || args.context.clientName || 'Valued Client';
   const finalLocation = analysis.extractedLocation || args.context.location;
+  // If client replies "yes" / "yes please" / "go ahead" right after we recommended T-beams or flat beams for a pending area, infer that beam choice!
+  const lastOutboundText =
+    [...args.history].reverse().find((h) => h.direction === 'outbound')?.text || '';
+  const isShortAgreement =
+    /^(?:yes|yeah|yep|yup|sure|ok|okay|sawa|yes please|please do|go ahead|send it|proceed|that one|that works)[\s.!]*$/i.test(
+      args.message.trim()
+    );
+  let inferredBeamFromAgreement: 'flat' | 'tbeam' | undefined;
+  if (
+    isShortAgreement &&
+    !analysis.extractedBeamType &&
+    (args.context.pendingAreaSqm || args.context.pendingRooms?.length)
+  ) {
+    const recTbeam = /\bt[-\s]?beams?\b/i.test(lastOutboundText) && !/\bflat\s*beams?\b/i.test(lastOutboundText);
+    const recFlat = /\bflat\s*beams?\b/i.test(lastOutboundText) && !/\bt[-\s]?beams?\b/i.test(lastOutboundText);
+    if (recTbeam) inferredBeamFromAgreement = 'tbeam';
+    else if (recFlat) inferredBeamFromAgreement = 'flat';
+  }
   const explicitBeamChoice: 'flat' | 'tbeam' | undefined =
-    analysis.extractedBeamType || args.context.beamType;
+    analysis.extractedBeamType || inferredBeamFromAgreement || args.context.beamType;
 
   // Check measurements / house plan area / beams-only order in current message OR remembered from previous turn when client now picks Flat vs T-Beam!
   // Guard: ignore text-extracted measurements if the current message contains NO digits (prevents LLM echoing old history measurements on follow-ups like "looks good, let's proceed").
