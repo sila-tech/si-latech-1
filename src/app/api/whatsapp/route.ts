@@ -134,10 +134,14 @@ async function handlePhoneEcho(echo: NormalizedPhoneEcho) {
     deliveryProvider: `${echo.source}_phone_echo`,
   });
 
-  // Do NOT auto-pause AI when the phone only sent WhatsApp Business App's automated greeting/away message!
+  // Do NOT auto-pause AI when the phone only sent WhatsApp Business App's automated greeting/away message
+  // OR a short greeting like "Good morning.." / "Hello" / "Hi"!
   const isAutomatedPhoneGreeting =
     /thank\s*you for reaching out|si-latech\.com|silaprecast\.co\.ke|away right now|currently unavailable/i.test(
       echo.text
+    ) ||
+    /^(?:hi|hello|hey|habari|good\s*(?:morning|afternoon|evening)|morning|afternoon|evening)[\s.!🙏👋]*$/i.test(
+      echo.text.trim()
     );
 
   await upsertWhatsAppThread(cleanPhone, {
@@ -289,6 +293,8 @@ async function handleInboundClientMessage(inbound: NormalizedInbound) {
       pendingRooms: updatedThread.pendingRooms ?? undefined,
       pendingBeamsOnly: (updatedThread as any).pendingBeamsOnly ?? undefined,
       pendingWallPanels: (updatedThread as any).pendingWallPanels ?? undefined,
+      lastQuotedAreaSqm: updatedThread.latestQuote?.totalArea ?? undefined,
+      lastQuotedBeamType: updatedThread.latestQuote?.beamType ?? undefined,
     },
     defaultBeamType: settings.defaultBeamType,
     autoSaveQuote: true,

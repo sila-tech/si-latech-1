@@ -9,6 +9,7 @@
  * SECURITY: Never exposes Promax factory buy rates, internal profit margins, or VAT to clients.
  */
 
+import zlib from 'zlib';
 import { initializeApp, getApps, getApp } from 'firebase/app';
 import {
   getFirestore,
@@ -62,6 +63,8 @@ export interface ThreadLeadContext {
     doorCount?: number;
     panelHeightM?: number;
   };
+  lastQuotedAreaSqm?: number;
+  lastQuotedBeamType?: 'flat' | 'tbeam';
 }
 
 export interface SavedWhatsAppQuote {
@@ -1567,8 +1570,10 @@ LIVE SILAPRECAST RATES (always up to date from Firestore):
 - Prestressed T-Beams (150mm, C50/60, BS 8110): KES ${rates.beamTbeamRate}/metre | 150mm Hollow Blocks: KES ${rates.blockTbeamRate} each | Supply estimate: ~KES ${tbeamSupply.toLocaleString()}/m² | Zero formwork, zero props, spans up to 6.5m+.
 - Precast Wall Panels (4 inches thick x 2 ft wide / 0.6m, standard 2.7m and 3.0m heights): KES ${wpRates.ratePerMetre}/metre (2.7m panel = KES ${wpRates.price27m.toLocaleString()}, 3.0m panel = KES ${wpRates.price30m.toLocaleString()}). 1 panel replaces ~22 quarry stones, walls go up in 2-3 days, smooth factory finish (no plastering needed), and hollow cores let electrical conduits & plumbing drop through without wall chasing. Wall calculation rule: sum all wall lengths minus doors & full open spaces (keep windows included since window offcuts cover door lintels), then divide by 2 ft (0.6m) for panel count.
 - Other products: Concrete Cabros (60mm/80mm).
-- IMPORTANT LABOUR & INSTALLATION POLICY: We do NOT offer or include labour! Our quotes cover precast materials supply ONLY (beams & blocks, or wall panels). We provide a qualified technician to guide/supervise installation on site, and the technician is paid by the client. NEVER say labour is included!
-- Technical facts: ~7.5 hollow blocks per m²; 50mm concrete topping (1:2:4 mix) + BRC A142; flat beams need 3x2 timber for simple shuttering & light props plus cement, sand, ballast for concreting; typical slab installs in 1-2 days.
+- IMPORTANT LABOUR & INSTALLATION POLICY: We do NOT offer or include labour! Our quotes cover precast materials supply ONLY (beams & blocks, or wall panels). We provide a qualified technician to guide/supervise installation on site, and the technician is paid by the client (KES 2,000/day during installation). NEVER say labour is included!
+- STRICT TRANSPORT POLICY: Transport is paid by the client and depends on tonnage and distance. NEVER guess or invent any KES transport price or per-tonne rate (e.g. NEVER say "KES 1,200 per ton")! Simply tell the client that transport is paid by the client depending on tonnage and distance, and we connect them with our driver for the exact rate once ready.
+- KENYAN SLANG / TERMINOLOGY: If a client says "silent beams", "soundproof beams", or "acoustic beams", they mean our precast beam & block slab systems (both flat beams and prestressed T-beams are sound and vibration proof). Acknowledge warmly and ask whether they prefer flat beams or T-beams, plus their measurements/plan and where the site is located.
+- Technical facts: ~7.5 hollow blocks per m²; 50mm (2-inch) concrete topping (1:2:4 mix) + BRC A142; flat beams need 3x2 timber for simple shuttering & light props plus cement, sand, ballast for concreting; typical slab installs in 1-2 days (2-3 days for large >200m² slabs).
 - Commercial facts: Yard in Ruiru, behind Rubis Petrol Station; nationwide delivery (transport depends on tonnage & distance); terms: 50% deposit to start casting, 50% balance before dispatch; Paybill 247247, Acc 07766 (Promax EcoSlabs) — only share Paybill if client asks how/where to pay.
 ${customRulesText}
 
@@ -1756,8 +1761,47 @@ Return ONLY valid JSON with these exact keys (ONLY fill extracted* measurement f
 }
 
 /**
- * Uses Groq Vision (`qwen/qwen3.8-27b`, $0/mo free tier) to inspect an uploaded
- * WhatsApp house plan image and extract BOTH:
+ * Lightweight zero-dependency PDF text extractor for architectural CAD/ArchiCAD/GSPublisher PDFs.
+ * Decompresses FlateDecode streams via Node's built-in zlib and extracts readable text tokens.
+ */
+function extractTextFromPdfBuffer(buf: Buffer): string {
+  const chunks: string[] = [];
+  const rawLatin = buf.toString('latin1');
+  const streamRegex = /stream\r?\n([\s\S]*?)\r?\nendstream/g;
+  let match: RegExpExecArray | null;
+  let scannedStreams = 0;
+
+  while ((match = streamRegex.exec(rawLatin)) !== null && scannedStreams < 120) {
+    scannedStreams++;
+    const streamBytes = Buffer.from(match[1], 'latin1');
+    let decoded = '';
+    try {
+      decoded = zlib.inflateSync(streamBytes).toString('latin1');
+    } catch {
+      decoded = match[1];
+    }
+    // Extract literal PDF text strings inside parentheses: (Area= 124.2SM) Tj or [(...)] TJ
+    const textMatches = decoded.match(/\((?:\\.|[^\\()]){1,180}\)/g);
+    if (textMatches) {
+      for (const t of textMatches) {
+        const cleaned = t
+          .slice(1, -1)
+          .replace(/\\([()\\])/g, '$1')
+          .replace(/\\n|\\r|\\t/g, ' ')
+          .replace(/[^\x20-\x7E]/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim();
+        if (cleaned.length >= 2) chunks.push(cleaned);
+      }
+    }
+  }
+  return chunks.join(' ').slice(0, 12000);
+}
+
+/**
+ * Inspects an uploaded WhatsApp house plan (BOTH image photos via Groq Vision `qwen/qwen3.8-27b`
+ * AND architectural PDF drawings via text extraction + Groq `openai/gpt-oss-120b`, $0/mo free tier)
+ * to extract BOTH:
  * 1) Total slab square metres (m²) for Flat/T-Beam quoting
  * 2) Total linear wall length (m) minus doors/open spaces (windows kept in!) for Wall Panel quoting
  */
@@ -1774,19 +1818,65 @@ async function extractHousePlanAreaFromMedia(
   if (!groqKey || !mediaUrl) return null;
 
   const mime = (mediaMimeType || '').toLowerCase();
-  if (mime && !mime.startsWith('image/')) {
+  const isPdfHint = mime.includes('pdf') || mediaUrl.toLowerCase().includes('.pdf');
+  if (mime && !mime.startsWith('image/') && !isPdfHint) {
     return null;
   }
 
   try {
-    // Download image bytes and convert to base64 data URI (handles YCloud/Meta signed links reliably)
-    const imgRes = await fetch(mediaUrl);
-    if (!imgRes.ok) return null;
-    const contentType = imgRes.headers.get('content-type') || mime || 'image/jpeg';
-    if (!contentType.startsWith('image/')) return null;
+    // Download media bytes (handles YCloud/Meta signed links reliably)
+    const mediaRes = await fetch(mediaUrl);
+    if (!mediaRes.ok) return null;
+    const contentType = (mediaRes.headers.get('content-type') || mime || '').toLowerCase();
+    const isPdf = contentType.includes('pdf') || isPdfHint;
+    if (!contentType.startsWith('image/') && !isPdf) return null;
 
-    const arrBuf = await imgRes.arrayBuffer();
-    if (arrBuf.byteLength > 8 * 1024 * 1024) return null; // skip >8MB raw images
+    const arrBuf = await mediaRes.arrayBuffer();
+    if (arrBuf.byteLength > 12 * 1024 * 1024) return null; // skip >12MB files
+
+    if (isPdf) {
+      const pdfText = extractTextFromPdfBuffer(Buffer.from(arrBuf));
+      if (!pdfText || pdfText.length < 25) return { isHousePlan: true };
+
+      const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${groqKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          model: 'openai/gpt-oss-120b',
+          temperature: 0.1,
+          max_tokens: 350,
+          response_format: { type: 'json_object' },
+          messages: [
+            {
+              role: 'system',
+              content:
+                'You are a Kenyan quantity surveyor reading extracted text from an architectural house plan PDF. ' +
+                'Determine if this is a house floor plan and extract the SINGLE-FLOOR slab area in square metres (m²):\n' +
+                '1) If floor areas are printed (e.g. "FIRST FLOOR PLAN 228 M2", "Area= 124.2SM", "GROUND FLOOR 150 SQM"), return the First Floor / primary slab area in m² (do NOT double-count multiple floors unless only one total is shown).\n' +
+                '2) Otherwise sum the clearly printed room m² areas for one floor, or use overall outer length x width (convert mm like 12000 to 12.0m, feet to m via x 0.3048).\n' +
+                'Return ONLY valid JSON: {"isHousePlan": true or false, "totalAreaSqm": number or null, "confidence": "high" | "medium" | "low"}.',
+            },
+            { role: 'user', content: `EXTRACTED PDF TEXT:\n${pdfText}` },
+          ],
+        }),
+      });
+      if (!res.ok) return { isHousePlan: true };
+      const data = await res.json();
+      const raw = String(data?.choices?.[0]?.message?.content || '')
+        .replace(/^```json\s*/i, '')
+        .replace(/```\s*$/i, '')
+        .trim();
+      const parsed = JSON.parse(raw);
+      const area = Number(parsed?.totalAreaSqm || 0);
+      if (parsed?.isHousePlan && parsed?.confidence !== 'low' && area >= 10 && area <= 5000) {
+        return { isHousePlan: true, totalAreaSqm: Number(area.toFixed(1)) };
+      }
+      return { isHousePlan: Boolean(parsed?.isHousePlan) };
+    }
+
     const dataUri = `data:${contentType};base64,${Buffer.from(arrBuf).toString('base64')}`;
 
     const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
@@ -1967,6 +2057,17 @@ export async function runWhatsAppAiCloser(args: {
   );
   const hasBeamSelectionOrBoth = Boolean(explicitBeamChoice || wantsBothBeamTypes);
 
+  // If client already received a quote and now asks for the OTHER beam type (e.g. "How about the flat beams quotation?"),
+  // reuse lastQuotedAreaSqm so we immediately generate & attach the comparison PDF!
+  const wantsComparisonQuote = Boolean(
+    !msgHasDigits &&
+      args.context.lastQuotedAreaSqm &&
+      args.context.lastQuotedAreaSqm >= 5 &&
+      analysis.extractedBeamType &&
+      args.context.lastQuotedBeamType &&
+      analysis.extractedBeamType !== args.context.lastQuotedBeamType
+  );
+
   const effectiveWallPanels = wantsWallPanels
     ? currentWallPanels || args.context.pendingWallPanels
     : undefined;
@@ -1975,8 +2076,13 @@ export async function runWhatsAppAiCloser(args: {
       ? currentRooms || (hasBeamSelectionOrBoth ? args.context.pendingRooms : undefined)
       : undefined;
   const effectiveArea =
-    !effectiveWallPanels && (currentArea || (hasBeamSelectionOrBoth ? args.context.pendingAreaSqm : undefined))
-      ? currentArea || (hasBeamSelectionOrBoth ? args.context.pendingAreaSqm : undefined)
+    !effectiveWallPanels &&
+    (currentArea ||
+      (hasBeamSelectionOrBoth ? args.context.pendingAreaSqm : undefined) ||
+      (wantsComparisonQuote ? args.context.lastQuotedAreaSqm : undefined))
+      ? currentArea ||
+        (hasBeamSelectionOrBoth ? args.context.pendingAreaSqm : undefined) ||
+        (wantsComparisonQuote ? args.context.lastQuotedAreaSqm : undefined)
       : undefined;
   const effectiveBeamsOnly =
     !effectiveWallPanels &&
