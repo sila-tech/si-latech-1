@@ -9,8 +9,6 @@
  * SECURITY: Never exposes Promax factory buy rates, internal profit margins, or VAT to clients.
  */
 
-import path from 'path';
-import { createRequire } from 'module';
 import zlib from 'zlib';
 import { initializeApp, getApps, getApp } from 'firebase/app';
 import {
@@ -1838,9 +1836,9 @@ function parseJsonObjectSafely(rawContent: string): any | null {
  */
 async function extractTextFromPdfSmart(buf: Buffer): Promise<string> {
   try {
-    const req = createRequire(path.join(process.cwd(), 'package.json'));
-    const pdfjs = req('pdfjs-dist/legacy/build/pdf.js');
-    const doc = await pdfjs.getDocument({
+    const pdfjs: any = await import('pdfjs-dist/legacy/build/pdf.js');
+    const getDocument = pdfjs.getDocument || pdfjs.default?.getDocument;
+    const doc = await getDocument({
       data: new Uint8Array(buf),
       disableFontFace: true,
       verbosity: 0,

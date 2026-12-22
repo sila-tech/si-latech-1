@@ -1,7 +1,6 @@
 import type {NextConfig} from 'next';
 
 const nextConfig: NextConfig = {
-  serverExternalPackages: ['pdfjs-dist'],
   webpack: (config) => {
     config.resolve.alias = {
       ...config.resolve.alias,
