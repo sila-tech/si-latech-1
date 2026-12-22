@@ -9,6 +9,8 @@
  * SECURITY: Never exposes Promax factory buy rates, internal profit margins, or VAT to clients.
  */
 
+import path from 'path';
+import { createRequire } from 'module';
 import zlib from 'zlib';
 import { initializeApp, getApps, getApp } from 'firebase/app';
 import {
@@ -666,8 +668,12 @@ function regexFallbackAnalyze(
     };
   }
 
-  // Real-client pattern: Client asks what other materials are needed ("Which other materials are needed?")
-  if (/\b(other\s*materials?|what\s*else\s*(?:is\s*needed|do\s*i\s*need)|additional\s*materials?|extra\s*materials?)\b/i.test(lower)) {
+  // Real-client pattern: Client asks what other materials are needed / what else is added / is everything included
+  if (
+    /\b(other\s*materials?|what\s*else\s*(?:is\s*(?:needed|added|required)|do\s*i\s*need)|after\s*installing\s*(?:these|them|beams)|additional\s*materials?|extra\s*materials?|everything\s*included|all\s*inclusive|inclusive\s*of\s*everything)\b/i.test(
+      lower
+    )
+  ) {
     return {
       intent: 'PRODUCT_INFO',
       shouldReply: true,
@@ -675,7 +681,7 @@ function regexFallbackAnalyze(
       extractedName,
       extractedLocation: extractedLocation || historyLocation,
       extractedBeamType,
-      replyText: `You will need 3x2 timber for simple shuttering and props (for flat beams), plus cement, sand, ballast, and BRC A142 for concreting.`,
+      replyText: `Our quote covers precast beams and hollow blocks supply only. On site you will also need BRC mesh A142, cement, sand, and ballast for the 50mm concrete topping (plus 3x2 timber and props for flat beams, or zero formwork for T-beams), transport, and our technician paid directly by you on site.`,
     };
   }
 
@@ -778,9 +784,9 @@ function regexFallbackAnalyze(
     };
   }
 
-  // Client asks for project photos / samples / portfolio / previous work
+  // Client asks for project photos / videos / samples / portfolio / previous work / beam visuals
   if (
-    /\b(photos?|pictures?|pics?|picha|images?|samples?|portfolio|projects?\s*(?:you\s*have\s*done|done|completed)|previous\s*(?:work|projects?)|past\s*projects?|show\s*me\s*(?:your\s*)?(?:work|projects?))\b/i.test(
+    /\b(photos?|pictures?|pics?|picha|images?|videos?|samples?|portfolio|projects?\s*(?:you\s*have\s*done|done|completed)|previous\s*(?:work|projects?)|past\s*projects?|show\s*me\s*(?:your\s*)?(?:work|projects?|beams?|slabs?)|see\s+(?:this|these|the)\s*(?:beams?|blocks?|slabs?|floors?))\b/i.test(
       lower
     )
   ) {
@@ -1474,15 +1480,15 @@ export async function createAndSaveWhatsAppQuote(args: {
 const PROJECT_PHOTO_ATTACHMENTS = [
   {
     url: 'https://silaprecast.co.ke/visuals/tbeam-site-1.jpg',
-    caption: 'T-Beam slab installation',
+    caption: 'Prestressed T-Beam slab installation (zero formwork & zero props)',
   },
   {
     url: 'https://silaprecast.co.ke/visuals/flat-beam-site-1.jpg',
-    caption: 'Flat beam & hollow block deck',
+    caption: 'Flat Precast Beams & 120mm Hollow Blocks installation',
   },
   {
-    url: 'https://silaprecast.co.ke/visuals/tbeam-site-2.jpg',
-    caption: 'Recent SilaPrecast slab project',
+    url: 'https://silaprecast.co.ke/visuals/real-turnkey-slab.jpg',
+    caption: 'Completed SilaPrecast beam & block slab ready for 50mm topping',
   },
 ];
 
@@ -1569,7 +1575,9 @@ LIVE SILAPRECAST RATES (always up to date from Firestore):
 - Flat Precast Beams (150mm): KES ${rates.beamFlatRate}/metre | 120mm Hollow Blocks: KES ${rates.blockFlatRate} each | Supply estimate: ~KES ${flatSupply.toLocaleString()}/m² | Spans up to 4m, no trappers, light props, smooth level ceiling.
 - Prestressed T-Beams (150mm, C50/60, BS 8110): KES ${rates.beamTbeamRate}/metre | 150mm Hollow Blocks: KES ${rates.blockTbeamRate} each | Supply estimate: ~KES ${tbeamSupply.toLocaleString()}/m² | Zero formwork, zero props, spans up to 6.5m+.
 - Precast Wall Panels (4 inches thick x 2 ft wide / 0.6m, standard 2.7m and 3.0m heights): KES ${wpRates.ratePerMetre}/metre (2.7m panel = KES ${wpRates.price27m.toLocaleString()}, 3.0m panel = KES ${wpRates.price30m.toLocaleString()}). 1 panel replaces ~22 quarry stones, walls go up in 2-3 days, smooth factory finish (no plastering needed), and hollow cores let electrical conduits & plumbing drop through without wall chasing. Wall calculation rule: sum all wall lengths minus doors & full open spaces (keep windows included since window offcuts cover door lintels), then divide by 2 ft (0.6m) for panel count.
-- Other products: Concrete Cabros (60mm/80mm).
+- Other products & piece sales: Concrete Cabros (60mm/80mm). Yes, customers can also buy individual beams per metre and hollow blocks piece-by-piece directly from our Ruiru yard even without a full house plan.
+- APPLICATIONS (SINGLE-STOREY & MULTI-STOREY): Our precast beam & block slabs are used for multi-storey floors, suspended ground-floor foundation slabs (ideal for black cotton soil or sloped plots), and flat / hidden roof slabs (great for weatherproofing & rooftop terraces).
+- WHAT IS INCLUDED vs WHAT ELSE IS NEEDED AFTER INSTALLING BEAMS & BLOCKS: Our quotes cover precast beams and hollow blocks supply ONLY. When a client asks "what else is added after installing these", "which other materials are needed", or "is everything included", ALWAYS answer clearly: on site they will need BRC mesh A142, cement, sand, and ballast for the 50mm concrete topping (plus 3x2 timber and light props for flat beams, or zero formwork/props for T-beams), transport, and our technician paid directly on site. NEVER answer "what else is added" with generic benefits like "smooth ceiling".
 - IMPORTANT LABOUR & INSTALLATION POLICY: We do NOT offer or include labour! Our quotes cover precast materials supply ONLY (beams & blocks, or wall panels). We provide a qualified technician to guide/supervise installation on site, and the technician is paid by the client (KES 2,000/day during installation). NEVER say labour is included!
 - STRICT TRANSPORT POLICY: Transport is paid by the client and depends on tonnage and distance. NEVER guess or invent any KES transport price or per-tonne rate (e.g. NEVER say "KES 1,200 per ton")! Simply tell the client that transport is paid by the client depending on tonnage and distance, and we connect them with our driver for the exact rate once ready.
 - KENYAN SLANG / TERMINOLOGY: If a client says "silent beams", "soundproof beams", or "acoustic beams", they mean our precast beam & block slab systems (both flat beams and prestressed T-beams are sound and vibration proof). Acknowledge warmly and ask whether they prefer flat beams or T-beams, plus their measurements/plan and where the site is located.
@@ -1594,7 +1602,7 @@ STRICT HUMAN STYLE & BUSINESS RULES:
    - ONCE A QUOTE HAS BEEN SENT AND THE CLIENT CONFIRMS INTEREST (e.g. "I'm interested", "looks good", "let's proceed", "okay let's go ahead", "we can work with that"): immediately move to scheduling a technician site visit — ask "Great! Where is the site located, and which day and time works best for our technician to pass by?" (or if we already know their location, just ask which day and time works best).
 7. NEVER mention Promax factory buy rates, internal profit margins %, or VAT calculations.
 8. STAY SILENT WHEN APPROPRIATE: If the message is just a short acknowledgement ("ok", "sawa", "asante", "thanks") in an ongoing chat, or a personal/unclear message outside SilaPrecast business, set "shouldReply": false and "replyText": "".
-9. PROJECT PHOTOS: If the client asks for photos/pictures/samples/portfolio/previous projects, set "wantsProjectPhotos": true and reply concisely pointing to https://silaprecast.co.ke/portfolio (our backend will attach 3 real site photos automatically).
+9. PROJECT PHOTOS & VIDEOS: Whenever the client asks for photos, pictures, samples, or videos of our beams, blocks, completed floors, or past projects (e.g. "send me photos of these beams", "do you have a video of the floor being complete"), ALWAYS set "wantsProjectPhotos": true and reply warmly in 1 short sentence explaining that you've shared photos of our T-beams, flat beams, and completed slab (plus https://silaprecast.co.ke/portfolio for more). Our backend will attach the 3 real site photos directly in WhatsApp.
 
 KNOWN CONTEXT:
 - Client Name: ${context.clientName || 'Unknown'}
@@ -1799,17 +1807,182 @@ function extractTextFromPdfBuffer(buf: Buffer): string {
 }
 
 /**
- * Inspects an uploaded WhatsApp house plan (BOTH image photos via Groq Vision `qwen/qwen3.8-27b`
- * AND architectural PDF drawings via text extraction + Groq `openai/gpt-oss-120b`, $0/mo free tier)
- * to extract BOTH:
- * 1) Total slab square metres (m²) for Flat/T-Beam quoting
- * 2) Total linear wall length (m) minus doors/open spaces (windows kept in!) for Wall Panel quoting
+ * Safely parses JSON from LLM/Vision responses even when wrapped in `<think>...</think>` blocks or markdown fences.
  */
-async function extractHousePlanAreaFromMedia(
+function parseJsonObjectSafely(rawContent: string): any | null {
+  if (!rawContent) return null;
+  const withoutThink = rawContent.replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
+  const stripped = withoutThink
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/```\s*$/i, '')
+    .trim();
+  try {
+    return JSON.parse(stripped);
+  } catch {
+    const firstBrace = stripped.indexOf('{');
+    const lastBrace = stripped.lastIndexOf('}');
+    if (firstBrace >= 0 && lastBrace > firstBrace) {
+      try {
+        return JSON.parse(stripped.slice(firstBrace, lastBrace + 1));
+      } catch {
+        return null;
+      }
+    }
+    return null;
+  }
+}
+
+/**
+ * Extracts text from architectural CAD / ArchiCAD / GSPublisherEngine / AutoCAD PDFs using `pdfjs-dist`
+ * (which decodes CID/TrueType font glyph maps that raw regex misses), falling back to zlib stream scan.
+ */
+async function extractTextFromPdfSmart(buf: Buffer): Promise<string> {
+  try {
+    const req = createRequire(path.join(process.cwd(), 'package.json'));
+    const pdfjs = req('pdfjs-dist/legacy/build/pdf.js');
+    const doc = await pdfjs.getDocument({
+      data: new Uint8Array(buf),
+      disableFontFace: true,
+      verbosity: 0,
+    }).promise;
+    const maxPages = Math.min(doc.numPages || 1, 6);
+    const pages: string[] = [];
+    for (let p = 1; p <= maxPages; p++) {
+      const page = await doc.getPage(p);
+      const tc = await page.getTextContent();
+      const pageText = (tc.items || [])
+        .map((it: any) => String(it?.str || '').trim())
+        .filter(Boolean)
+        .join(' ');
+      if (pageText) {
+        pages.push(`[Page ${p}] ${pageText}`);
+      }
+    }
+    const joined = pages.join('\n').trim();
+    if (joined.length >= 25) {
+      return joined.slice(0, 18000);
+    }
+  } catch {
+    // Fallback to raw FlateDecode regex extractor below
+  }
+  return extractTextFromPdfBuffer(buf);
+}
+
+/**
+ * Scans a scanned/image-only PDF buffer for the largest embedded JPEG image (`FF D8 FF` ... `FF D9`)
+ * so Groq Vision (`qwen/qwen3.8-27b`) can visually read scanned paper plans at $0 cost.
+ */
+function extractLargestEmbeddedJpegFromPdf(buf: Buffer): Buffer | null {
+  let best: Buffer | null = null;
+  let pos = 0;
+  let scanned = 0;
+  while (pos < buf.length - 4 && scanned < 40) {
+    const start = buf.indexOf(Buffer.from([0xff, 0xd8, 0xff]), pos);
+    if (start < 0) break;
+    scanned++;
+    const end = buf.indexOf(Buffer.from([0xff, 0xd9]), start + 3);
+    if (end < 0) break;
+    const candidate = buf.subarray(start, end + 2);
+    if (candidate.length >= 12 * 1024 && candidate.length <= 8 * 1024 * 1024) {
+      if (!best || candidate.length > best.length) {
+        best = Buffer.from(candidate);
+      }
+    }
+    pos = end + 2;
+  }
+  return best;
+}
+
+/**
+ * Resolves shared floor-plan links pasted in WhatsApp text (e.g. `https://share.google/...`,
+ * Google Images `?imgurl=...`, Pinterest pins, or direct `.jpg`/`.png`/`.pdf` URLs).
+ */
+async function resolveSharedPlanUrlFromMessage(
+  message: string
+): Promise<{ mediaUrl: string; mediaMimeType?: string } | null> {
+  const urlMatch = message.match(/https?:\/\/[^\s<>"{}|\\^`[\]]+/i);
+  if (!urlMatch) return null;
+  const rawUrl = urlMatch[0].replace(/[.,;!?)]+$/, '');
+  if (/silaprecast\.co\.ke|si-latech/i.test(rawUrl)) return null;
+
+  try {
+    const res = await fetch(rawUrl, { redirect: 'follow' });
+    const finalUrl = res.url || rawUrl;
+
+    try {
+      const parsedUrl = new URL(finalUrl);
+      const imgUrlParam = parsedUrl.searchParams.get('imgurl');
+      if (imgUrlParam && /^https?:\/\//i.test(imgUrlParam)) {
+        return { mediaUrl: imgUrlParam, mediaMimeType: 'image/jpeg' };
+      }
+    } catch {
+      // ignore URL parse error
+    }
+
+    const ct = (res.headers.get('content-type') || '').toLowerCase();
+    if (ct.startsWith('image/') || ct.includes('pdf')) {
+      return { mediaUrl: finalUrl, mediaMimeType: ct.split(';')[0].trim() };
+    }
+
+    if (ct.includes('text/html')) {
+      const html = (await res.text()).slice(0, 120000);
+      const imgUrlInHtml = html.match(/[?&]imgurl=(https?(?:%3A%2F%2F|:\/\/)[^&"'\s<>]+)/i);
+      if (imgUrlInHtml?.[1]) {
+        const decoded = decodeURIComponent(imgUrlInHtml[1]);
+        if (/^https?:\/\//i.test(decoded)) {
+          return { mediaUrl: decoded, mediaMimeType: 'image/jpeg' };
+        }
+      }
+      const ogMatch =
+        html.match(/<meta[^>]+property=["']og:image["'][^>]+content=["'](https?:\/\/[^"']+)["']/i) ||
+        html.match(/<meta[^>]+content=["'](https?:\/\/[^"']+)["'][^>]+property=["']og:image["']/i) ||
+        html.match(/<meta[^>]+name=["']twitter:image["'][^>]+content=["'](https?:\/\/[^"']+)["']/i);
+      if (ogMatch?.[1]) {
+        return { mediaUrl: ogMatch[1], mediaMimeType: 'image/jpeg' };
+      }
+    }
+  } catch {
+    // non-fatal
+  }
+  return null;
+}
+
+function sanitizePlanRooms(rawRooms: any): Array<{ name: string; length: number; width: number }> | undefined {
+  if (!Array.isArray(rawRooms)) return undefined;
+  const cleaned = rawRooms
+    .map((r: any, idx: number) => ({
+      name: String(r?.name || `Room ${idx + 1}`).trim().slice(0, 48),
+      length: Number(Number(r?.length || 0).toFixed(2)),
+      width: Number(Number(r?.width || 0).toFixed(2)),
+    }))
+    .filter(
+      (r) =>
+        Number.isFinite(r.length) &&
+        Number.isFinite(r.width) &&
+        r.length >= 0.7 &&
+        r.length <= 25 &&
+        r.width >= 0.7 &&
+        r.width <= 25 &&
+        Math.min(r.length, r.width) <= 7.2
+    );
+  return cleaned.length > 0 ? cleaned.slice(0, 40) : undefined;
+}
+
+/**
+ * Inspects an uploaded WhatsApp house plan (photos via Groq Vision `qwen/qwen3.8-27b`,
+ * CAD/ArchiCAD/GSPublisher PDFs via `pdfjs-dist` + `openai/gpt-oss-120b`, and scanned PDFs via
+ * embedded JPEG extraction -> `qwen/qwen3.8-27b`, all at $0/mo free tier) to extract:
+ * 1) Room-by-room dimensions (`rooms: [{ name, length, width }]`) in metres
+ * 2) Total single-floor slab square metres (`totalAreaSqm`)
+ * 3) Total linear wall length (`totalWallLengthM`) & `doorCount` for Wall Panel quoting
+ */
+export async function extractHousePlanAreaFromMedia(
   mediaUrl?: string,
-  mediaMimeType?: string
+  mediaMimeType?: string,
+  clientMessageHint?: string
 ): Promise<{
   isHousePlan: boolean;
+  rooms?: Array<{ name: string; length: number; width: number }>;
   totalAreaSqm?: number;
   totalWallLengthM?: number;
   doorCount?: number;
@@ -1823,62 +1996,7 @@ async function extractHousePlanAreaFromMedia(
     return null;
   }
 
-  try {
-    // Download media bytes (handles YCloud/Meta signed links reliably)
-    const mediaRes = await fetch(mediaUrl);
-    if (!mediaRes.ok) return null;
-    const contentType = (mediaRes.headers.get('content-type') || mime || '').toLowerCase();
-    const isPdf = contentType.includes('pdf') || isPdfHint;
-    if (!contentType.startsWith('image/') && !isPdf) return null;
-
-    const arrBuf = await mediaRes.arrayBuffer();
-    if (arrBuf.byteLength > 12 * 1024 * 1024) return null; // skip >12MB files
-
-    if (isPdf) {
-      const pdfText = extractTextFromPdfBuffer(Buffer.from(arrBuf));
-      if (!pdfText || pdfText.length < 25) return { isHousePlan: true };
-
-      const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${groqKey}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          model: 'openai/gpt-oss-120b',
-          temperature: 0.1,
-          max_tokens: 350,
-          response_format: { type: 'json_object' },
-          messages: [
-            {
-              role: 'system',
-              content:
-                'You are a Kenyan quantity surveyor reading extracted text from an architectural house plan PDF. ' +
-                'Determine if this is a house floor plan and extract the SINGLE-FLOOR slab area in square metres (m²):\n' +
-                '1) If floor areas are printed (e.g. "FIRST FLOOR PLAN 228 M2", "Area= 124.2SM", "GROUND FLOOR 150 SQM"), return the First Floor / primary slab area in m² (do NOT double-count multiple floors unless only one total is shown).\n' +
-                '2) Otherwise sum the clearly printed room m² areas for one floor, or use overall outer length x width (convert mm like 12000 to 12.0m, feet to m via x 0.3048).\n' +
-                'Return ONLY valid JSON: {"isHousePlan": true or false, "totalAreaSqm": number or null, "confidence": "high" | "medium" | "low"}.',
-            },
-            { role: 'user', content: `EXTRACTED PDF TEXT:\n${pdfText}` },
-          ],
-        }),
-      });
-      if (!res.ok) return { isHousePlan: true };
-      const data = await res.json();
-      const raw = String(data?.choices?.[0]?.message?.content || '')
-        .replace(/^```json\s*/i, '')
-        .replace(/```\s*$/i, '')
-        .trim();
-      const parsed = JSON.parse(raw);
-      const area = Number(parsed?.totalAreaSqm || 0);
-      if (parsed?.isHousePlan && parsed?.confidence !== 'low' && area >= 10 && area <= 5000) {
-        return { isHousePlan: true, totalAreaSqm: Number(area.toFixed(1)) };
-      }
-      return { isHousePlan: Boolean(parsed?.isHousePlan) };
-    }
-
-    const dataUri = `data:${contentType};base64,${Buffer.from(arrBuf).toString('base64')}`;
-
+  const runVisionOnImageDataUri = async (dataUriOrUrl: string) => {
     const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
       method: 'POST',
       headers: {
@@ -1888,7 +2006,7 @@ async function extractHousePlanAreaFromMedia(
       body: JSON.stringify({
         model: 'qwen/qwen3.8-27b',
         temperature: 0.1,
-        max_tokens: 400,
+        max_tokens: 2400,
         response_format: { type: 'json_object' },
         messages: [
           {
@@ -1898,14 +2016,15 @@ async function extractHousePlanAreaFromMedia(
                 type: 'text',
                 text:
                   'You are a Kenyan quantity surveyor reading a house floor plan image. ' +
+                  (clientMessageHint ? `Client note: "${clientMessageHint.slice(0, 200)}". ` : '') +
                   'Determine if this image is a house floor plan / architectural drawing / sketch with dimensions. ' +
-                  'If it IS a house plan, extract TWO measurements:\n' +
-                  '1) totalAreaSqm: total floor/slab area in square metres (m²). If a total area is printed (e.g. "120 SQM", "145 m²", "1500 sq.ft"), use it (convert sq.ft to m² via x 0.092903). Otherwise use outer length x width (convert mm like 12000 to 12.0m, feet to metres via x 0.3048) or sum labeled rooms.\n' +
-                  '2) totalWallLengthM & doorCount (for precast wall panels): estimate the combined linear length in metres of ALL walls (outer perimeter walls + internal room partition walls) BEFORE deducting doors, and count the number of doors (doorCount). DO NOT subtract windows — keep windows included in totalWallLengthM! Only subtract wide open verandahs/archways where no wall exists.\n' +
-                  'Return ONLY valid JSON: {"isHousePlan": true or false, "totalAreaSqm": number or null, "totalWallLengthM": number or null, "doorCount": number or null, "confidence": "high" | "medium" | "low"}. ' +
-                  'If dimensions are too blurry to read reliably, set totalAreaSqm and totalWallLengthM to null and confidence to "low".',
+                  'If it IS a house plan, extract:\n' +
+                  '1) rooms: list EVERY labeled room/space on ONE primary slab floor (if multi-storey and client wants 1st floor, extract FIRST FLOOR rooms; if twin units and only 1 unit requested, extract 1 unit) with {"name": string, "length": metres, "width": metres}. Convert mm (e.g. 3,700 -> 3.7) and feet (x 0.3048) to metres!\n' +
+                  '2) totalAreaSqm: total single-floor slab area in m² (sum of rooms or printed floor area like "131M2", converting sq.ft via x 0.092903).\n' +
+                  '3) totalWallLengthM & doorCount: combined linear length in metres of all walls before deducting doors (keep windows included!), plus doorCount.\n' +
+                  'Keep thinking brief and return ONLY valid JSON: {"isHousePlan": true or false, "rooms": [{"name": "Bedroom 1", "length": 3.5, "width": 3.0}] or null, "totalAreaSqm": number or null, "totalWallLengthM": number or null, "doorCount": number or null, "confidence": "high" | "medium" | "low"}.',
               },
-              { type: 'image_url', image_url: { url: dataUri } },
+              { type: 'image_url', image_url: { url: dataUriOrUrl } },
             ],
           },
         ],
@@ -1914,24 +2033,111 @@ async function extractHousePlanAreaFromMedia(
 
     if (!res.ok) return null;
     const data = await res.json();
-    const raw = String(data?.choices?.[0]?.message?.content || '')
-      .replace(/^```json\s*/i, '')
-      .replace(/```\s*$/i, '')
-      .trim();
-    const parsed = JSON.parse(raw);
+    const raw = String(data?.choices?.[0]?.message?.content || '');
+    const parsed = parseJsonObjectSafely(raw);
+    if (!parsed) return null;
 
-    const area = Number(parsed?.totalAreaSqm || 0);
+    const rooms = sanitizePlanRooms(parsed.rooms);
+    const roomsArea = rooms?.reduce((s, r) => s + r.length * r.width, 0) || 0;
+    const rawArea = Number(parsed?.totalAreaSqm || 0);
+    const area = roomsArea >= 10 ? roomsArea : rawArea;
     const wallM = Number(parsed?.totalWallLengthM || 0);
     const doors = Math.max(0, Math.round(Number(parsed?.doorCount || 0)));
+
     if (parsed?.isHousePlan && parsed?.confidence !== 'low') {
       return {
         isHousePlan: true,
+        rooms,
         totalAreaSqm: area >= 10 && area <= 5000 ? Number(area.toFixed(1)) : undefined,
         totalWallLengthM: wallM >= 5 && wallM <= 1500 ? Number(wallM.toFixed(1)) : undefined,
         doorCount: doors,
       };
     }
     return { isHousePlan: Boolean(parsed?.isHousePlan) };
+  };
+
+  try {
+    const mediaRes = await fetch(mediaUrl);
+    if (!mediaRes.ok) return null;
+    const contentType = (mediaRes.headers.get('content-type') || mime || '').toLowerCase();
+    const isPdf = contentType.includes('pdf') || isPdfHint;
+    if (!contentType.startsWith('image/') && !isPdf) return null;
+
+    const arrBuf = await mediaRes.arrayBuffer();
+    if (arrBuf.byteLength > 20 * 1024 * 1024) return null; // skip >20MB files
+    const nodeBuf = Buffer.from(arrBuf);
+
+    if (isPdf) {
+      const pdfText = await extractTextFromPdfSmart(nodeBuf);
+      if (pdfText && pdfText.length >= 25) {
+        const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${groqKey}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            model: 'openai/gpt-oss-120b',
+            temperature: 0.1,
+            max_tokens: 1800,
+            response_format: { type: 'json_object' },
+            messages: [
+              {
+                role: 'system',
+                content:
+                  'You are a Kenyan quantity surveyor reading extracted text from an architectural house plan PDF (ArchiCAD / AutoCAD / GSPublisher). ' +
+                  (clientMessageHint ? `Client note: "${clientMessageHint.slice(0, 200)}". ` : '') +
+                  'Determine if this is a house floor plan and extract:\n' +
+                  '1) rooms: list the rooms on ONE primary slab floor (prefer FIRST FLOOR if multi-storey, unless client asked for ground/second floor; if room sizes like "3.0Mx3.5M" or mm grids like "3,700" x "4,100" appear next to room names like Master Bedroom, Bedroom 1/2, Lounge, Kitchen, Dining, Bath, Balcony, Passage, extract each room in metres!).\n' +
+                  '2) totalAreaSqm: single-floor slab area in m² (if printed e.g. "FLOOR AREA- 131M2" or "FIRST FLOOR 228 M2", or sum of extracted rooms; do NOT double-count multiple sheets/floors unless twin units are explicitly requested).\n' +
+                  '3) totalWallLengthM & doorCount: estimated total wall length in metres if clear, else null.\n' +
+                  'Return ONLY valid JSON: {"isHousePlan": true or false, "rooms": [{"name": "Master Bedroom", "length": 4.8, "width": 3.5}] or null, "totalAreaSqm": number or null, "totalWallLengthM": number or null, "doorCount": number or null, "confidence": "high" | "medium" | "low"}.',
+              },
+              { role: 'user', content: `EXTRACTED PDF TEXT:\n${pdfText}` },
+            ],
+          }),
+        });
+
+        if (res.ok) {
+          const data = await res.json();
+          const parsed = parseJsonObjectSafely(String(data?.choices?.[0]?.message?.content || ''));
+          if (parsed) {
+            const rooms = sanitizePlanRooms(parsed.rooms);
+            const roomsArea = rooms?.reduce((s, r) => s + r.length * r.width, 0) || 0;
+            const rawArea = Number(parsed?.totalAreaSqm || 0);
+            const area = roomsArea >= 10 ? roomsArea : rawArea;
+            const wallM = Number(parsed?.totalWallLengthM || 0);
+            const doors = Math.max(0, Math.round(Number(parsed?.doorCount || 0)));
+            if (parsed?.isHousePlan && parsed?.confidence !== 'low' && (rooms?.length || (area >= 10 && area <= 5000))) {
+              return {
+                isHousePlan: true,
+                rooms,
+                totalAreaSqm: area >= 10 && area <= 5000 ? Number(area.toFixed(1)) : undefined,
+                totalWallLengthM: wallM >= 5 && wallM <= 1500 ? Number(wallM.toFixed(1)) : undefined,
+                doorCount: doors,
+              };
+            }
+          }
+        }
+      }
+
+      // Fallback for scanned / image-only PDFs: pull largest embedded JPEG page image and run Vision!
+      const embeddedJpeg = extractLargestEmbeddedJpegFromPdf(nodeBuf);
+      if (embeddedJpeg) {
+        const visionRes = await runVisionOnImageDataUri(
+          `data:image/jpeg;base64,${embeddedJpeg.toString('base64')}`
+        );
+        if (visionRes) return visionRes;
+      }
+      return { isHousePlan: true };
+    }
+
+    const imageInput =
+      nodeBuf.byteLength <= 3.5 * 1024 * 1024
+        ? `data:${contentType.split(';')[0] || 'image/jpeg'};base64,${nodeBuf.toString('base64')}`
+        : mediaUrl;
+
+    return await runVisionOnImageDataUri(imageInput);
   } catch {
     return null;
   }
@@ -1951,10 +2157,19 @@ export async function runWhatsAppAiCloser(args: {
   autoSaveQuote?: boolean;
   isSimulation?: boolean;
 }): Promise<AiCloserOutput> {
+  const resolvedSharedMedia =
+    !args.mediaUrl && /https?:\/\//i.test(args.message)
+      ? await resolveSharedPlanUrlFromMessage(args.message)
+      : null;
+  const effectiveMediaUrl = args.mediaUrl || resolvedSharedMedia?.mediaUrl;
+  const effectiveMediaMime = args.mediaMimeType || resolvedSharedMedia?.mediaMimeType;
+
   const [rates, customRules, planVision] = await Promise.all([
     loadLivePricingRates(),
     loadCustomTrainingRules(),
-    args.mediaUrl ? extractHousePlanAreaFromMedia(args.mediaUrl, args.mediaMimeType) : Promise.resolve(null),
+    effectiveMediaUrl
+      ? extractHousePlanAreaFromMedia(effectiveMediaUrl, effectiveMediaMime, args.message)
+      : Promise.resolve(null),
   ]);
   const perSqm = calculatePerSqmPricing(rates);
   const hasPreviousConversation = args.history.length > 0;
@@ -2020,10 +2235,30 @@ export async function runWhatsAppAiCloser(args: {
   // Check measurements / house plan area / beams-only order in current message OR remembered from previous turn when client now picks Flat vs T-Beam!
   // Guard: ignore text-extracted measurements if the current message contains NO digits (prevents LLM echoing old history measurements on follow-ups like "looks good, let's proceed").
   const msgHasDigits = /\d/.test(args.message);
-  const currentRooms =
+  const rawTextRooms =
     msgHasDigits && analysis.extractedRooms && analysis.extractedRooms.length > 0
       ? analysis.extractedRooms
       : undefined;
+
+  // Guard: If a client gave a single house footprint like "13.0m x 12.0m" or "40 by 30 ft" (1 room where BOTH sides > 6.6m),
+  // treat it as total house areaSqm (plus outer perimeter for wall panels) instead of an impossible 12m single-span room!
+  let footprintAreaFromSingleBox: number | undefined;
+  let footprintOuterWallM: number | undefined;
+  let filteredTextRooms = rawTextRooms;
+  if (rawTextRooms && rawTextRooms.length === 1) {
+    const r0 = rawTextRooms[0];
+    if (Math.min(Number(r0.length), Number(r0.width)) > 6.6) {
+      footprintAreaFromSingleBox = Number((Number(r0.length) * Number(r0.width)).toFixed(2));
+      footprintOuterWallM = Number((2 * (Number(r0.length) + Number(r0.width))).toFixed(1));
+      filteredTextRooms = undefined;
+    }
+  }
+
+  const planRooms =
+    planVision?.isHousePlan && planVision?.rooms && planVision.rooms.length > 0
+      ? planVision.rooms
+      : undefined;
+  const currentRooms = filteredTextRooms || planRooms;
   const planAreaSqm =
     planVision?.isHousePlan && planVision?.totalAreaSqm && planVision.totalAreaSqm >= 10
       ? planVision.totalAreaSqm
@@ -2035,11 +2270,19 @@ export async function runWhatsAppAiCloser(args: {
           doorCount: planVision.doorCount || 0,
           panelHeightM: 2.7,
         }
+      : footprintOuterWallM
+      ? {
+          totalWallLengthM: footprintOuterWallM,
+          doorCount: 2,
+          panelHeightM: 2.7,
+        }
       : undefined;
   const currentArea =
+    footprintAreaFromSingleBox ||
     (msgHasDigits && analysis.extractedAreaSqm && analysis.extractedAreaSqm >= 5
       ? analysis.extractedAreaSqm
-      : undefined) || planAreaSqm;
+      : undefined) ||
+    planAreaSqm;
   const currentBeamsOnly = msgHasDigits ? analysis.extractedBeamsOnly : undefined;
   const textWallPanels = msgHasDigits ? (analysis as any).extractedWallPanels : undefined;
   const currentWallPanels = textWallPanels || planWallPanels;
@@ -2048,6 +2291,16 @@ export async function runWhatsAppAiCloser(args: {
       (analysis as any).wantsWallPanelsQuote ||
       textWallPanels
   );
+
+  // Also ensure direct WhatsApp photos are attached whenever client asks for photos/videos of beams, blocks, or completed floors!
+  const asksForVisuals =
+    /\b(photos?|pictures?|pics?|picha|images?|videos?|samples?|show\s*me\s*(?:your\s*)?(?:work|projects?|beams?|slabs?|floors?)|see\s+(?:this|these|the)\s*(?:beams?|blocks?|slabs?|floors?))\b/i.test(
+      args.message
+    );
+  if (asksForVisuals && !(analysis as any).photoAttachments?.length) {
+    (analysis as any).photoAttachments = PROJECT_PHOTO_ATTACHMENTS;
+  }
+
   const hasCurrentMeasurements = Boolean(
     currentRooms || currentArea || currentBeamsOnly || currentWallPanels
   );
@@ -2068,8 +2321,25 @@ export async function runWhatsAppAiCloser(args: {
       analysis.extractedBeamType !== args.context.lastQuotedBeamType
   );
 
+  // If client asks for a Wall Panels quote on top of an already-known house area (like David Aningu's 40x30ft),
+  // derive a rough outer-wall perimeter estimate (4 * sqrt(areaSqm)) if exact wall length wasn't provided yet!
+  const fallbackKnownAreaForWalls =
+    currentArea || args.context.pendingAreaSqm || args.context.lastQuotedAreaSqm;
+  const derivedOuterWallPanels =
+    wantsWallPanels &&
+    !currentWallPanels &&
+    !args.context.pendingWallPanels &&
+    fallbackKnownAreaForWalls &&
+    fallbackKnownAreaForWalls >= 15
+      ? {
+          totalWallLengthM: Number((4 * Math.sqrt(fallbackKnownAreaForWalls)).toFixed(1)),
+          doorCount: 2,
+          panelHeightM: 2.7,
+        }
+      : undefined;
+
   const effectiveWallPanels = wantsWallPanels
-    ? currentWallPanels || args.context.pendingWallPanels
+    ? currentWallPanels || args.context.pendingWallPanels || derivedOuterWallPanels
     : undefined;
   const effectiveRooms =
     !effectiveWallPanels && (currentRooms || (hasBeamSelectionOrBoth ? args.context.pendingRooms : undefined))
@@ -2215,9 +2485,11 @@ export async function runWhatsAppAiCloser(args: {
       const planWallPreview = planWallPanels
         ? `, est. ${calculateWallPanels({ ...planWallPanels, rates }).panelCount} wall panels`
         : '';
-      const prefix = planAreaSqm
-        ? `Got your house plan — total area is about ${areaDisplayLabel}${planWallPreview}${finalLocation ? ` in ${finalLocation}` : ''}.`
-        : `Got it, ${areaDisplayLabel}${finalLocation ? ` in ${finalLocation}` : ''}.`;
+      const planRoomsPreview = planRooms?.length ? ` (${planRooms.length} rooms read from your plan)` : '';
+      const prefix =
+        planAreaSqm || planRooms?.length
+          ? `Got your house plan${planRoomsPreview} — total slab area is about ${areaDisplayLabel}${planWallPreview}${finalLocation ? ` in ${finalLocation}` : ''}.`
+          : `Got it, ${areaDisplayLabel}${finalLocation ? ` in ${finalLocation}` : ''}.`;
       const productOptions = planWallPanels
         ? 'flat beams, T-beams, or wall panels'
         : 'flat beams or T-beams';

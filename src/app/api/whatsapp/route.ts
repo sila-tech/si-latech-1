@@ -261,6 +261,7 @@ async function handleInboundClientMessage(inbound: NormalizedInbound) {
     freeWindowHours,
     unreadCount: (existingThread?.unreadCount || 0) + 1,
     source: isAdLead ? 'click_to_whatsapp_ad' : existingThread?.source || inbound.source,
+    ...(inbound.mediaUrl ? { lastPlanUrl: inbound.mediaUrl } : {}),
   });
 
   // 2. Respect AI Mode & per-chat pause switch
