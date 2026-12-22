@@ -1231,67 +1231,229 @@ export const generateTechnicalLayoutPdf = (data: {
         const beamPositions = isDoubleTBeam ? Math.max(1, Math.round(totalBeamPcs / 2)) : totalBeamPcs;
         const blocksPerRow = Math.max(1, Math.ceil(Number(calcs.layout?.blocksPerRow || clearBeamLen / 0.25)));
 
-        // Card container
+        // Modern Card container with subtle top accent strip
         doc.setFillColor(255, 255, 255);
         doc.setDrawColor(203, 213, 225);
-        doc.roundedRect(cardX, cardY, cardW, cardH, 2, 2, 'FD');
+        doc.setLineWidth(0.35);
+        doc.roundedRect(cardX, cardY, cardW, cardH, 2.5, 2.5, 'FD');
+
+        // Header bar accent
+        doc.setFillColor(241, 245, 249);
+        doc.roundedRect(cardX + 0.5, cardY + 0.5, cardW - 1, 9.5, 2, 2, 'F');
+        doc.setFillColor(9, 83, 136);
+        doc.rect(cardX + 0.5, cardY + 9.2, cardW - 1, 0.5, 'F');
 
         // Room title & dimensions
         doc.setFont('helvetica', 'bold');
-        doc.setFontSize(9);
-        doc.setTextColor(primaryColor);
-        doc.text(roomName.slice(0, 26), cardX + 4, cardY + 6.5);
-        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(8.8);
+        doc.setTextColor(15, 23, 42);
+        doc.text(roomName.slice(0, 24), cardX + 4, cardY + 6.3);
+        doc.setFont('helvetica', 'bold');
         doc.setFontSize(7.5);
-        doc.setTextColor(100);
-        doc.text(`${widthM.toFixed(2)}m x ${lengthM.toFixed(2)}m`, cardX + cardW - 4, cardY + 6.5, { align: 'right' });
+        doc.setTextColor(9, 83, 136);
+        doc.text(`${widthM.toFixed(2)}m x ${lengthM.toFixed(2)}m`, cardX + cardW - 4, cardY + 6.3, { align: 'right' });
 
-        // Proportional room schematic inside card
-        const maxDrawW = cardW - 18;
-        const maxDrawH = 38;
-        const scale = Math.min(maxDrawW / Math.max(widthM, 0.5), maxDrawH / Math.max(lengthM, 0.5));
-        const drawW = Math.max(16, widthM * scale);
-        const drawH = Math.max(14, lengthM * scale);
-        const rx = cardX + (cardW - drawW) / 2;
-        const ry = cardY + 11 + (maxDrawH - drawH) / 2;
+        // ── Pure-vector 3D Isometric Slab Schematic inside card ──
+        const cosA = 0.866;
+        const sinA = 0.45;
+        const proj = (x: number, y: number, z: number): [number, number] => [
+            (x - y) * cosA,
+            (x + y) * sinA - z,
+        ];
 
-        doc.setFillColor(248, 250, 252);
-        doc.setDrawColor(30, 41, 59);
-        doc.setLineWidth(0.5);
-        doc.rect(rx, ry, drawW, drawH, 'FD');
+        const drawQuad = (
+            p0: [number, number],
+            p1: [number, number],
+            p2: [number, number],
+            p3: [number, number],
+            fill: [number, number, number],
+            stroke?: [number, number, number],
+            sw = 0.12
+        ) => {
+            doc.setFillColor(fill[0], fill[1], fill[2]);
+            if (stroke) {
+                doc.setDrawColor(stroke[0], stroke[1], stroke[2]);
+                doc.setLineWidth(sw);
+            }
+            const style = stroke ? 'FD' : 'F';
+            doc.lines(
+                [
+                    [p1[0] - p0[0], p1[1] - p0[1]],
+                    [p2[0] - p1[0], p2[1] - p1[1]],
+                    [p3[0] - p2[0], p3[1] - p2[1]],
+                ],
+                p0[0],
+                p0[1],
+                [1, 1],
+                style,
+                true
+            );
+        };
 
-        // Beams drawn FIRST, strictly inside the room walls (paired for Double T-Beams)
+        const rW = Math.max(0.8, widthM);
+        const rL = Math.max(0.8, lengthM);
+        const normScale = 30 / Math.max(rW, rL);
+        const wIso = rW * normScale;
+        const lIso = rL * normScale;
+        const zBase = 2.6;
+        const zBeam = 3.2;
+        const zBlock = 2.7;
+
+        const isoCorners = [
+            proj(0, 0, zBeam),
+            proj(wIso, 0, zBeam),
+            proj(wIso, lIso, -zBase),
+            proj(0, lIso, -zBase),
+            proj(0, 0, -zBase),
+            proj(wIso, lIso, 0),
+        ];
+        const minIx = Math.min(...isoCorners.map((c) => c[0]));
+        const maxIx = Math.max(...isoCorners.map((c) => c[0]));
+        const minIy = Math.min(...isoCorners.map((c) => c[1]));
+        const maxIy = Math.max(...isoCorners.map((c) => c[1]));
+        const fitScale = Math.min((cardW - 14) / Math.max(1, maxIx - minIx), 36 / Math.max(1, maxIy - minIy));
+        const ox = cardX + cardW / 2 - ((minIx + maxIx) / 2) * fitScale;
+        const oy = cardY + 30.5 - ((minIy + maxIy) / 2) * fitScale;
+
+        const mapPt = (x: number, y: number, z: number): [number, number] => {
+            const p = proj(x, y, z);
+            return [ox + p[0] * fitScale, oy + p[1] * fitScale];
+        };
+
+        const drawIsoBox = (
+            x0: number,
+            y0: number,
+            x1: number,
+            y1: number,
+            z0: number,
+            z1: number,
+            topRgb: [number, number, number],
+            leftRgb: [number, number, number],
+            rightRgb: [number, number, number],
+            strokeRgb: [number, number, number],
+            sw = 0.1
+        ) => {
+            const t00 = mapPt(x0, y0, z1);
+            const t10 = mapPt(x1, y0, z1);
+            const t11 = mapPt(x1, y1, z1);
+            const t01 = mapPt(x0, y1, z1);
+            const b10 = mapPt(x1, y0, z0);
+            const b11 = mapPt(x1, y1, z0);
+            const b01 = mapPt(x0, y1, z0);
+            drawQuad(t01, t11, b11, b01, leftRgb, strokeRgb, sw);
+            drawQuad(t10, t11, b11, b10, rightRgb, strokeRgb, sw);
+            drawQuad(t00, t10, t11, t01, topRgb, strokeRgb, sw);
+        };
+
+        // Ambient shadow
+        drawQuad(
+            mapPt(0.9, 0.9, -zBase - 0.8),
+            mapPt(wIso + 0.9, 0.9, -zBase - 0.8),
+            mapPt(wIso + 0.9, lIso + 0.9, -zBase - 0.8),
+            mapPt(0.9, lIso + 0.9, -zBase - 0.8),
+            [226, 232, 240]
+        );
+
+        // Slab support base
+        drawIsoBox(0, 0, wIso, lIso, -zBase, 0, [241, 245, 249], [203, 213, 225], [148, 163, 184], [71, 85, 105], 0.18);
+
+        // Beams & blocks strictly inside the room walls (painter's sorted back-to-front)
         const beamsParallelToLength = isBalcony ? lengthM >= widthM : lengthM <= widthM;
-        const positionsToDraw = Math.max(1, Math.min(beamPositions || 1, 20));
-        const barW = isDoubleTBeam ? 1.8 : 1.0;
-        const runDist = beamsParallelToLength ? drawW : drawH;
-        const usableRun = Math.max(0, runDist - barW - 1.2);
-        doc.setFillColor(51, 65, 85);
-        for (let b = 0; b < positionsToDraw; b++) {
-            const offset =
-                positionsToDraw === 1
-                    ? (runDist - barW) / 2
-                    : 0.6 + (b * usableRun) / (positionsToDraw - 1);
-            if (beamsParallelToLength) {
-                if (isDoubleTBeam) {
-                    doc.rect(rx + offset, ry + 0.5, 0.75, drawH - 1, 'F');
-                    doc.rect(rx + offset + 1.0, ry + 0.5, 0.75, drawH - 1, 'F');
-                } else {
-                    doc.rect(rx + offset, ry + 0.5, 1.0, drawH - 1, 'F');
-                }
-            } else {
-                if (isDoubleTBeam) {
-                    doc.rect(rx + 0.5, ry + offset, drawW - 1, 0.75, 'F');
-                    doc.rect(rx + 0.5, ry + offset + 1.0, drawW - 1, 0.75, 'F');
-                } else {
-                    doc.rect(rx + 0.5, ry + offset, drawW - 1, 1.0, 'F');
-                }
+        const runIso = beamsParallelToLength ? wIso : lIso;
+        const spanIso = beamsParallelToLength ? lIso : wIso;
+        const positionsToDraw = Math.max(1, Math.min(beamPositions || 1, 14));
+        const singleThick = Math.max(0.75, Math.min(1.4, runIso * 0.042));
+        const pairGap = isDoubleTBeam ? 0.25 : 0;
+        const groupThick = isDoubleTBeam ? singleThick * 2 + pairGap : singleThick;
+        const pad = 0.5;
+        const usableRun = Math.max(0, runIso - groupThick - pad * 2);
+
+        const groupStarts: number[] = [];
+        if (positionsToDraw === 1) {
+            groupStarts.push((runIso - groupThick) / 2);
+        } else {
+            for (let b = 0; b < positionsToDraw; b++) {
+                groupStarts.push(pad + (b * usableRun) / (positionsToDraw - 1));
             }
         }
 
+        const pdfBoxes: Array<{
+            depth: number;
+            x0: number;
+            y0: number;
+            x1: number;
+            y1: number;
+            z1: number;
+            isBeam: boolean;
+        }> = [];
+
+        // Add beams
+        groupStarts.forEach((gs) => {
+            const subs = isDoubleTBeam ? [gs, gs + singleThick + pairGap] : [gs];
+            subs.forEach((bs) => {
+                const x0 = beamsParallelToLength ? bs : pad;
+                const x1 = beamsParallelToLength ? bs + singleThick : spanIso - pad;
+                const y0 = beamsParallelToLength ? pad : bs;
+                const y1 = beamsParallelToLength ? spanIso - pad : bs + singleThick;
+                pdfBoxes.push({ depth: (x0 + x1) / 2 + (y0 + y1) / 2 + 0.05, x0, y0, x1, y1, z1: zBeam, isBeam: true });
+            });
+        });
+
+        // Add hollow blocks inside bays between adjacent beams
+        const renderBlocks = Math.min(blocksPerRow, 12);
+        for (let bi = 0; bi < groupStarts.length - 1; bi++) {
+            const bayStart = groupStarts[bi] + groupThick + 0.25;
+            const bayEnd = groupStarts[bi + 1] - 0.25;
+            if (bayEnd <= bayStart + 0.35) continue;
+            const usableSpan = spanIso - pad * 2;
+            const cell = usableSpan / renderBlocks;
+            for (let j = 0; j < renderBlocks; j++) {
+                const s0 = pad + j * cell + cell * 0.08;
+                const s1 = pad + (j + 1) * cell - cell * 0.08;
+                const x0 = beamsParallelToLength ? bayStart : s0;
+                const x1 = beamsParallelToLength ? bayEnd : s1;
+                const y0 = beamsParallelToLength ? s0 : bayStart;
+                const y1 = beamsParallelToLength ? s1 : bayEnd;
+                pdfBoxes.push({ depth: (x0 + x1) / 2 + (y0 + y1) / 2, x0, y0, x1, y1, z1: zBlock, isBeam: false });
+            }
+        }
+
+        pdfBoxes.sort((a, b) => a.depth - b.depth);
+        pdfBoxes.forEach((box) => {
+            if (box.isBeam) {
+                drawIsoBox(
+                    box.x0,
+                    box.y0,
+                    box.x1,
+                    box.y1,
+                    0,
+                    box.z1,
+                    isDoubleTBeam ? [29, 78, 216] : [9, 83, 136],
+                    isDoubleTBeam ? [30, 58, 138] : [12, 74, 110],
+                    isDoubleTBeam ? [23, 37, 84] : [8, 47, 73],
+                    [15, 23, 42],
+                    0.1
+                );
+            } else {
+                drawIsoBox(
+                    box.x0,
+                    box.y0,
+                    box.x1,
+                    box.y1,
+                    0,
+                    box.z1,
+                    [253, 230, 138],
+                    [245, 158, 11],
+                    [217, 119, 6],
+                    [146, 64, 14],
+                    0.07
+                );
+            }
+        });
+
         // Single clean technician placement instruction at bottom of card
         doc.setFont('helvetica', 'bold');
-        doc.setFontSize(7.8);
+        doc.setFontSize(7.4);
         doc.setTextColor(9, 83, 136);
         const footerLine =
             totalBeamPcs > 0
@@ -1299,7 +1461,7 @@ export const generateTechnicalLayoutPdf = (data: {
                     ? `${totalBeamPcs} pcs (${beamPositions} double) of ${beamCutLen.toFixed(2)}m | ${blocksPerRow} blocks/row`
                     : `${totalBeamPcs} pcs of ${beamCutLen.toFixed(2)}m | ${blocksPerRow} blocks per row`
                 : `Wall-to-wall | ${blocksPerRow} blocks per row`;
-        doc.text(footerLine, cardX + cardW / 2, cardY + cardH - 4, { align: 'center' });
+        doc.text(footerLine, cardX + cardW / 2, cardY + cardH - 3.8, { align: 'center' });
     });
 
     if (action === 'print') {
