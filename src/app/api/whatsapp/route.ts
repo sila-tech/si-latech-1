@@ -325,10 +325,19 @@ async function handleInboundClientMessage(inbound: NormalizedInbound) {
   if (aiResult.extractedBeamType) threadUpdates.beamType = aiResult.extractedBeamType;
   if (quoteSummary) {
     threadUpdates.latestQuote = quoteSummary;
-    threadUpdates.pendingAreaSqm = null;
-    threadUpdates.pendingRooms = null;
-    threadUpdates.pendingBeamsOnly = null;
-    threadUpdates.pendingWallPanels = null;
+    const isWallPanelsQuote = /wall\s*panels?\s*quote/i.test(aiResult.replyText || '');
+    const isBeamsOnlyQuote = /pcs\s*x\s*[\d.]+m/i.test(aiResult.replyText || '');
+    if (isWallPanelsQuote) {
+      threadUpdates.pendingWallPanels = null;
+      // Preserve pendingAreaSqm / pendingRooms so a client who asks for wall panels AND slab
+      // still gets their slab Quote PDF as soon as they choose flat vs T-beams!
+    } else if (isBeamsOnlyQuote) {
+      threadUpdates.pendingBeamsOnly = null;
+    } else {
+      threadUpdates.pendingAreaSqm = null;
+      threadUpdates.pendingRooms = null;
+      threadUpdates.pendingBeamsOnly = null;
+    }
   } else if (
     aiResult.extractedRooms?.length ||
     aiResult.extractedAreaSqm ||
