@@ -50,6 +50,7 @@ import { DEFAULT_GOOGLE_ADS_CONFIG, type GoogleAdsConfig } from '@/lib/google-ad
 import { PromaxSettlementPanel } from '@/components/admin/promax-settlement-panel';
 import { PerSqmPricingPanel } from '@/components/admin/per-sqm-pricing-panel';
 import { RoomLayoutVisualizer } from '@/components/silacalc/room-layout-visualizer';
+import { CadLayingPlanModal } from '@/components/silacalc/cad-laying-plan-modal';
 import { StaffManagement } from '@/components/admin/staff-management';
 import { FinanceManagement } from '@/components/admin/finance-management';
 import { InvestorManagement } from '@/components/admin/investor-management';
@@ -78,6 +79,7 @@ export default function AdminDashboardPage() {
     const [projectStatusFilter, setProjectStatusFilter] = useState('running');
     const [selectedProject, setSelectedProject] = useState<any>(null);
     const [isLayoutViewOpen, setIsLayoutViewOpen] = useState(false);
+    const [isCadPlanOpen, setIsCadPlanOpen] = useState(false);
     const [isSuperAdmin, setIsSuperAdmin] = useState(false);
     const [adminName, setAdminName] = useState('Admin');
 
@@ -1708,7 +1710,14 @@ export default function AdminDashboardPage() {
                     </div>
                     <CardFooter className="flex justify-between border-t pt-4 print:hidden">
                         <p className="text-xs text-slate-400 italic">SilaPrecast & EcoSlabs Technical Document (No Financial Figures)</p>
-                        <div className="flex gap-2">
+                        <div className="flex gap-2 flex-wrap">
+                            <Button
+                                variant="outline"
+                                className="border-[#095388] text-[#095388] hover:bg-sky-50 font-bold h-11 px-5 rounded-xl gap-2"
+                                onClick={() => setIsCadPlanOpen(true)}
+                            >
+                                <FileText size={16} /> CAD Laying Plan (A3)
+                            </Button>
                             <Button
                                 className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold h-11 px-6 rounded-xl gap-2 shadow-sm"
                                 onClick={() => {
@@ -1737,6 +1746,19 @@ export default function AdminDashboardPage() {
                     </CardFooter>
                 </DialogContent>
             </Dialog>
+
+            {/* A3 CAD Beam & Block Laying Plan Editor */}
+            {selectedProject && (
+                <CadLayingPlanModal
+                    open={isCadPlanOpen}
+                    onOpenChange={setIsCadPlanOpen}
+                    projectName={getProjectName(selectedProject) || 'Site'}
+                    clientName={selectedProject.clientName || 'N/A'}
+                    location={getProjectLocation(selectedProject) || ''}
+                    defaultBeamType={selectedProject.settings?.beamType === 'tbeam' ? 'tbeam' : 'flat'}
+                    rooms={selectedProject.rooms || []}
+                />
+            )}
 
             {/* Admin Full Project & Quote Editor Modal */}
             <AdminProjectEditorModal

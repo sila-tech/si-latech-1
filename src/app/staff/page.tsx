@@ -16,6 +16,7 @@ import { format } from 'date-fns';
 import { generateMaterialSchedulePdf, generateTechnicalLayoutPdf, exportLayoutSheetToPdf } from '@/lib/pdf-utils';
 import { calcRoomBlocksAndBeams } from '@/lib/calculator';
 import { RoomLayoutVisualizer } from '@/components/silacalc/room-layout-visualizer';
+import { CadLayingPlanModal } from '@/components/silacalc/cad-laying-plan-modal';
 import { StaffAiAssistant } from '@/components/staff/staff-ai-assistant';
 import { StaffSidebar, type StaffSection } from '@/components/staff/staff-sidebar';
 
@@ -26,6 +27,7 @@ export default function StaffDashboardPage() {
     const [activeSection, setActiveSection] = useState<StaffSection>('projects');
     const [selectedProject, setSelectedProject] = useState<any>(null);
     const [isLayoutViewOpen, setIsLayoutViewOpen] = useState(false);
+    const [isCadPlanOpen, setIsCadPlanOpen] = useState(false);
     
     // Facilitation state
     const [facAmount, setFacAmount] = useState('');
@@ -400,7 +402,14 @@ export default function StaffDashboardPage() {
                     
                     <div className="flex justify-between border-t pt-4 print:hidden">
                         <p className="text-xs text-slate-400 italic">SilaPrecast & EcoSlabs Technical Document (No Financial Figures)</p>
-                        <div className="flex gap-2">
+                        <div className="flex gap-2 flex-wrap">
+                            <Button
+                                variant="outline"
+                                className="border-[#095388] text-[#095388] hover:bg-sky-50 font-bold h-11 px-5 rounded-xl gap-2"
+                                onClick={() => setIsCadPlanOpen(true)}
+                            >
+                                <FileText size={16} /> CAD Laying Plan (A3)
+                            </Button>
                             <Button
                                 className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold h-11 px-6 rounded-xl gap-2 shadow-sm"
                                 onClick={() => {
@@ -429,6 +438,19 @@ export default function StaffDashboardPage() {
                     </div>
                 </DialogContent>
             </Dialog>
+
+            {/* A3 CAD Beam & Block Laying Plan Editor */}
+            {selectedProject && (
+                <CadLayingPlanModal
+                    open={isCadPlanOpen}
+                    onOpenChange={setIsCadPlanOpen}
+                    projectName={selectedProject.name || 'Site'}
+                    clientName={selectedProject.clientName || 'N/A'}
+                    location={selectedProject.projectLocation || ''}
+                    defaultBeamType={selectedProject.settings?.beamType === 'tbeam' ? 'tbeam' : 'flat'}
+                    rooms={selectedProject.rooms || []}
+                />
+            )}
         </div>
     );
 }

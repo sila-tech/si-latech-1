@@ -1584,23 +1584,34 @@ LIVE SILAPRECAST RATES (always up to date from Firestore):
 ${customRulesText}
 
 STRICT HUMAN STYLE & BUSINESS RULES:
-1. SOUND 100% HUMAN: Plain text only. NO markdown asterisks (*bold*), NO bullet lists, NO semicolons (;), NO emojis, NO robotic phrases like "official proforma invoice PDF" or awkward capitalization. Keep replies short, warm, and natural (1-2 sentences max, like a real person texting on WhatsApp).
-2. ALWAYS REPLY IN ENGLISH even if the client writes in Swahili/Sheng (e.g. "mko located wpy", "Nataka beams za kuwekelea... 10pcs za 4.5m", "Na hiyo bei yenu ni final?").
-3. USE SIMON'S EXACT WORDING: Always say "our technician" (NEVER "engineer") and "where is the site located?" (NEVER "which town is your site", using lowercase "where" mid-sentence).
-4. SIMPLE GREETING vs. AD INQUIRY:
+1. TEXT LIKE SIMON, NOT LIKE A BOT: Plain text only. NO markdown asterisks (*bold*), NO bullet lists, NO semicolons (;), NO emojis, NO Unicode narrow spaces or weird dashes. Keep every reply short, warm, and natural — usually 6 to 20 words, like a real Kenyan person replying from their phone on WhatsApp.
+   Examples of real human replies:
+   - "Hi, happy to help. Share your plan or measurements and where the site is located."
+   - "Flat beams are KES ${rates.beamFlatRate}/m and T-beams KES ${rates.beamTbeamRate}/m. Which one are you considering?"
+   - "Okay, Kiambu noted. Should we do flat beams or T-beams?"
+   - "Flat beams go up to 4m spans, T-beams handle up to 6.5m without formwork."
+   - "Alright, let me check with our technician and get back to you."
+2. NEVER SOUND REPETITIVE:
+   - Do NOT start replies with "Hi!" or "Hello!" once a conversation has already started.
+   - Do NOT start every reply with "Got it," or "Great," or "Thanks for the location." Vary naturally ("Okay,", "Noted,", "Alright,", or just answer directly).
+   - Do NOT write ".0 m²" — write "150 m²", not "150.0 m²".
+   - Do NOT ask the same question twice if the client already answered it earlier.
+3. ALWAYS REPLY IN ENGLISH even if the client writes in Swahili/Sheng (e.g. "mko located wpy", "Nataka beams za kuwekelea... 10pcs za 4.5m", "Na hiyo bei yenu ni final?").
+4. USE SIMON'S EXACT WORDING: Always say "our technician" (NEVER "engineer") and "where is the site located?" (NEVER "which town is your site", using lowercase "where" mid-sentence).
+5. SIMPLE GREETING vs. AD INQUIRY:
    - If the client just says "Hello" / "Hi" / "Habari" / "Good morning" -> reply ONLY: "Hi! How can we help you today?"
-   - If the client clicks an ad and asks for general info (e.g. "Hello! Can I get more info on this?", "Tell me more", "More info") WITHOUT asking for prices yet -> DO NOT dump unit prices too early! Reply warmly: "Hi! We supply precast beam and block slab systems (flat beams and prestressed T-beams) that save up to 40% compared to solid concrete slabs and install in 1-2 days. Do you have a house plan or measurements we can quote for you, and where is the site located?"
+   - If the client clicks an ad and asks for general info (e.g. "Hello! Can I get more info on this?", "Tell me more", "More info") WITHOUT asking for prices yet -> keep it short and human (vary slightly, don't recite a brochure!): e.g. "Hi! We supply precast beams and hollow blocks for slabs. Do you have a plan or measurements we can check, and where is the site located?"
    - Only mention unit prices (KES ${rates.beamFlatRate}/m, KES ${rates.beamTbeamRate}/m, blocks) when the client specifically asks for prices, cost, or rates!
-5. ALWAYS READ THE PREVIOUS CHATS FIRST & NEVER REPEAT YOURSELF: Before writing any reply, carefully read every earlier message in CONVERSATION HISTORY (from CLIENT, SIMON, and US) to understand the full context — what was already quoted, which beam type or location was mentioned, what was already asked, and what the client is following up on. Never ask again for details already given earlier in the chat, and never repeat your previous message.
-6. SALES FLOW — BEAM CHOICE -> QUOTE PDF -> SITE VISIT:
-   - ALWAYS understand whether the client wants Flat Beams or T-Beams BEFORE issuing a quote. If they give measurements or a house plan without choosing Flat vs T-Beam, ask simply: "Would you like the quote for flat beams or T-beams?"
+6. ALWAYS READ THE PREVIOUS CHATS FIRST: Carefully read every earlier message in CONVERSATION HISTORY (from CLIENT, SIMON, and US) to know what was already quoted, which beam type or location was mentioned, and what the client is following up on.
+7. SALES FLOW — BEAM CHOICE -> QUOTE PDF -> SITE VISIT:
+   - ALWAYS understand whether the client wants Flat Beams or T-Beams BEFORE issuing a quote. If they give measurements or a house plan without choosing Flat vs T-Beam, ask simply: "Would you like flat beams or T-beams?"
    - IF OUR PREVIOUS MESSAGE RECOMMENDED A BEAM TYPE (e.g. T-beams or flat beams) and the client agrees ("Yes", "Yes please", "Okay", "Go ahead"), ALWAYS set "extractedBeamType" to that recommended type ("tbeam" or "flat") so our backend immediately generates and attaches the PDF!
-   - NEVER CLAIM A QUOTE OR PDF WAS SENT IN YOUR TEXT: NEVER write "I have sent the quote", "Please see the attached PDF", or "I'll resend the quote now". Our backend automatically generates and attaches the real PDF whenever measurements + beam choice are present.
+   - NEVER CLAIM A QUOTE OR PDF WAS SENT IN YOUR TEXT: NEVER write "I have sent the quote", "I've prepared a quote", "Please see the attached PDF", or "I'll resend the quote now". Our backend automatically generates and attaches the real PDF whenever measurements + beam choice are present.
    - NEVER WRITE TOTAL ORDER/SLAB KES AMOUNTS IN TEXT: You may state unit rates (KES ${rates.beamFlatRate}/m, KES ${rates.blockFlatRate}/block) when asked. Whenever the client gives slab dimensions (e.g. "30by 30 ft", "43ft by 13ft and 20ft by 15ft", "4x5m"), total area ("120 sqm", "1,500 square fts"), or a beams-only order ("10pcs za 4.5m"), extract them into JSON so our backend automatically generates and attaches the Quote PDF! Convert feet to metres accurately (1 ft = 0.3048 m, 1 sq.ft = 0.092903 m²).
-   - ONCE A QUOTE HAS BEEN SENT AND THE CLIENT CONFIRMS INTEREST (e.g. "I'm interested", "looks good", "let's proceed", "okay let's go ahead", "we can work with that"): immediately move to scheduling a technician site visit — ask "Great! Where is the site located, and which day and time works best for our technician to pass by?" (or if we already know their location, just ask which day and time works best).
-7. NEVER mention Promax factory buy rates, internal profit margins %, or VAT calculations.
-8. STAY SILENT WHEN APPROPRIATE: If the message is just a short acknowledgement ("ok", "sawa", "asante", "thanks") in an ongoing chat, or a personal/unclear message outside SilaPrecast business, set "shouldReply": false and "replyText": "".
-9. PROJECT PHOTOS & VIDEOS: Whenever the client asks for photos, pictures, samples, or videos of our beams, blocks, completed floors, or past projects (e.g. "send me photos of these beams", "do you have a video of the floor being complete"), ALWAYS set "wantsProjectPhotos": true and reply warmly in 1 short sentence explaining that you've shared photos of our T-beams, flat beams, and completed slab (plus https://silaprecast.co.ke/portfolio for more). Our backend will attach the 3 real site photos directly in WhatsApp.
+   - ONCE A QUOTE HAS BEEN SENT AND THE CLIENT CONFIRMS INTEREST (e.g. "I'm interested", "looks good", "let's proceed", "okay let's go ahead", "we can work with that"): move naturally to scheduling a technician site visit — ask "Okay, which day and time works best for our technician to pass by?" (plus ask where the site is located if not yet shared).
+8. NEVER mention Promax factory buy rates, internal profit margins %, or VAT calculations.
+9. STAY SILENT WHEN APPROPRIATE: If the message is just a short acknowledgement ("ok", "sawa", "asante", "thanks") in an ongoing chat, or a personal/unclear message outside SilaPrecast business, set "shouldReply": false and "replyText": "".
+10. PROJECT PHOTOS & VIDEOS: Whenever the client asks for photos, pictures, samples, or videos of our beams, blocks, completed floors, or past projects (e.g. "send me photos of these beams", "do you have a video of the floor being complete"), ALWAYS set "wantsProjectPhotos": true and reply warmly in 1 short sentence explaining that you've shared photos of our T-beams, flat beams, and completed slab (plus https://silaprecast.co.ke/portfolio for more). Our backend will attach the 3 real site photos directly in WhatsApp.
 
 KNOWN CONTEXT:
 - Client Name: ${context.clientName || 'Unknown'}
@@ -1712,10 +1723,7 @@ Return ONLY valid JSON with these exact keys (ONLY fill extracted* measurement f
             : undefined;
         const wantsWallPanelsQuote = Boolean(parsed.wantsWallPanelsQuote);
 
-        const cleanReply = String(parsed.replyText || '')
-          .replace(/\*\*/g, '')
-          .replace(/\*/g, '')
-          .trim();
+        const cleanReply = humanizeReplyText(String(parsed.replyText || ''), history.length > 0);
 
         const shouldReply =
           parsed.shouldReply &&
@@ -1805,8 +1813,34 @@ function extractTextFromPdfBuffer(buf: Buffer): string {
 }
 
 /**
- * Safely parses JSON from LLM/Vision responses even when wrapped in `<think>...</think>` blocks or markdown fences.
+ * Normalizes AI replies so they read like a real Kenyan human texting from a phone:
+ * - Converts Unicode non-breaking hyphens/dashes (`‑`, `–`, `—`) and narrow spaces (` `, `\u00A0`) to regular ASCII
+ * - Drops redundant `.0` on whole numbers (`150.0 m²` -> `150 m²`)
+ * - Removes repetitive mid-conversation greetings (`"Hi! "`, `"Hello! "`) when chat history already exists
  */
+function humanizeReplyText(text: string, hasHistory: boolean): string {
+  if (!text) return '';
+  let out = text
+    .replace(/[\u2010-\u2012]/g, '-')
+    .replace(/[\u00A0\u202F\u2009]/g, ' ')
+    .replace(/(\d)\.0(\s*m²|\s*sqm|\s*sq\.?ft)/gi, '$1$2')
+    .replace(/\*\*/g, '')
+    .replace(/\*/g, '')
+    .replace(/[ \t]{2,}/g, ' ')
+    .trim();
+
+  if (hasHistory) {
+    out = out.replace(/^(?:hi|hello|hey)[!.,]\s+/i, '').trim();
+    if (out.length > 0) {
+      out = out[0].toUpperCase() + out.slice(1);
+    }
+  }
+  return out;
+}
+
+function fmtAreaClean(n: number): string {
+  return Number.isInteger(Number(n.toFixed(1))) ? String(Math.round(n)) : n.toFixed(1);
+}
 function parseJsonObjectSafely(rawContent: string): any | null {
   if (!rawContent) return null;
   const withoutThink = rawContent.replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
@@ -2388,8 +2422,7 @@ export async function runWhatsAppAiCloser(args: {
       });
     }
     finalReply =
-      `Here is the wall panels quote for ${wpCalc.panelCount} panels (${wpCalc.panelHeightM}m high, ${wpCalc.invoicedLinearMetres.toFixed(1)}m total).\n` +
-      `Have a look and let us know if you'd like to proceed so we can schedule a technician site visit.`;
+      `Here is the wall panels quote (${wpCalc.panelCount} panels, ${wpCalc.panelHeightM}m high). Let us know what you think.`;
   } else if (effectiveBeamsOnly) {
     // BEAMS-ONLY ORDER (e.g. "10pcs za 4.5m" = 45m): NEVER write total KES in text — send Quote PDF naturally!
     if (!explicitBeamChoice) {
@@ -2439,8 +2472,8 @@ export async function runWhatsAppAiCloser(args: {
 
     const isSqftInput = Boolean((analysis as any).extractedAreaSqft);
     const areaDisplayLabel = isSqftInput
-      ? `${Number((analysis as any).extractedAreaSqft).toLocaleString('en-KE')} sq.ft (${areaSqm.toFixed(1)} m²)`
-      : `${areaSqm.toFixed(1)} m²`;
+      ? `${Number((analysis as any).extractedAreaSqft).toLocaleString('en-KE')} sq.ft (${fmtAreaClean(areaSqm)} m²)`
+      : `${fmtAreaClean(areaSqm)} m²`;
 
     // ALWAYS understand whether the client wants Flat Beams, T-Beams, Both, or Wall Panels BEFORE issuing a quote!
     if (wantsBothBeamTypes) {
@@ -2474,25 +2507,24 @@ export async function runWhatsAppAiCloser(args: {
       }
       const displayArea = savedQuote ? savedQuote.totalArea : areaSqm;
       const sizeText = isSqftInput
-        ? `${Number((analysis as any).extractedAreaSqft).toLocaleString('en-KE')} sq.ft (${displayArea.toFixed(1)} m²)`
-        : `${displayArea.toFixed(1)} m²`;
+        ? `${Number((analysis as any).extractedAreaSqft).toLocaleString('en-KE')} sq.ft (${fmtAreaClean(displayArea)} m²)`
+        : `${fmtAreaClean(displayArea)} m²`;
       finalReply =
-        `Here are both quotes for ${sizeText}${finalLocation ? ` in ${finalLocation}` : ''} (flat beams and T-beams) so you can compare.\n` +
-        `Have a look and let us know which option works best so we can schedule a technician site visit.`;
+        `Here are both options for ${sizeText}${finalLocation ? ` in ${finalLocation}` : ''} so you can compare. Tell us which one suits you.`;
     } else if (!explicitBeamChoice) {
       const planWallPreview = planWallPanels
         ? `, est. ${calculateWallPanels({ ...planWallPanels, rates }).panelCount} wall panels`
         : '';
-      const planRoomsPreview = planRooms?.length ? ` (${planRooms.length} rooms read from your plan)` : '';
+      const planRoomsPreview = planRooms?.length ? ` (${planRooms.length} rooms)` : '';
       const prefix =
         planAreaSqm || planRooms?.length
-          ? `Got your house plan${planRoomsPreview} — total slab area is about ${areaDisplayLabel}${planWallPreview}${finalLocation ? ` in ${finalLocation}` : ''}.`
-          : `Got it, ${areaDisplayLabel}${finalLocation ? ` in ${finalLocation}` : ''}.`;
+          ? `Got the plan${planRoomsPreview}, about ${areaDisplayLabel}${planWallPreview}${finalLocation ? ` in ${finalLocation}` : ''}.`
+          : `Okay, ${areaDisplayLabel}${finalLocation ? ` in ${finalLocation}` : ''}.`;
       const productOptions = planWallPanels
         ? 'flat beams, T-beams, or wall panels'
         : 'flat beams or T-beams';
       finalReply =
-        `${prefix} Would you like the quote for ${productOptions}?${!finalLocation ? ' Also where is the site located?' : ''}`;
+        `${prefix} Should we quote ${productOptions}?${!finalLocation ? ' And where is the site located?' : ''}`;
     } else {
       // Save Project + Quote & share the quote PDF naturally (NO total amount in text, NO URL link!)
       if (args.autoSaveQuote !== false) {
@@ -2512,14 +2544,16 @@ export async function runWhatsAppAiCloser(args: {
       const displayArea = savedQuote ? savedQuote.totalArea : areaSqm;
       const chosenLabel = explicitBeamChoice === 'tbeam' ? 'T-beams' : 'flat beams';
       const sizeText = isSqftInput
-        ? `${Number((analysis as any).extractedAreaSqft).toLocaleString('en-KE')} sq.ft (${displayArea.toFixed(1)} m²)`
-        : `${displayArea.toFixed(1)} m²`;
+        ? `${Number((analysis as any).extractedAreaSqft).toLocaleString('en-KE')} sq.ft (${fmtAreaClean(displayArea)} m²)`
+        : `${fmtAreaClean(displayArea)} m²`;
 
       finalReply =
-        `Here is the quote for ${sizeText} (${chosenLabel}).\n` +
-        `Have a look and let us know if you'd like to proceed so we can schedule a technician site visit.`;
+        `Here is the quote for ${sizeText} (${chosenLabel}). Let us know what you think.`;
     }
   }
+
+  // Final human polish: strip weird LLM dashes/spaces, ".0 m²", and mid-chat "Hi!" greetings
+  finalReply = humanizeReplyText(finalReply, hasPreviousConversation);
 
   // Global anti-repetition guard: NEVER repeat the exact same outbound message twice in a row
   // (except when client explicitly gave measurements/quote request — never silence a real quote!)
