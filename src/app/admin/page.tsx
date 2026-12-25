@@ -1,9 +1,10 @@
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
+import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
-import { collection, query, orderBy, doc, updateDoc, addDoc, setDoc, onSnapshot, serverTimestamp, where, getDocs, deleteDoc } from 'firebase/firestore';
+import { collection, query, orderBy, limit, doc, updateDoc, addDoc, setDoc, onSnapshot, serverTimestamp, where, getDocs, deleteDoc } from 'firebase/firestore';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogClose } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
@@ -50,19 +51,25 @@ import { DEFAULT_GOOGLE_ADS_CONFIG, type GoogleAdsConfig } from '@/lib/google-ad
 import { PromaxSettlementPanel } from '@/components/admin/promax-settlement-panel';
 import { PerSqmPricingPanel } from '@/components/admin/per-sqm-pricing-panel';
 import { RoomLayoutVisualizer } from '@/components/silacalc/room-layout-visualizer';
-import { CadLayingPlanModal } from '@/components/silacalc/cad-laying-plan-modal';
-import { StaffManagement } from '@/components/admin/staff-management';
-import { FinanceManagement } from '@/components/admin/finance-management';
-import { InvestorManagement } from '@/components/admin/investor-management';
-import { PortfolioManagement } from '@/components/admin/portfolio-management';
-import { ProductManagement } from '@/components/admin/product-management';
-import { PartnerManagement } from '@/components/admin/partner-management';
-import { MarketingAiManagement } from '@/components/admin/marketing-ai-management';
-import { WhatsAppAiInbox } from '@/components/admin/whatsapp-ai-inbox';
-import { GrowthMarketingPlan } from '@/components/admin/growth-marketing-plan';
 import { AdminSidebar, type AdminSection } from '@/components/admin/admin-sidebar';
-import { AdminProjectEditorModal } from '@/components/admin/admin-project-editor-modal';
-import { AdminOperationsAiModal } from '@/components/admin/admin-operations-ai-modal';
+
+const TabLoader = () => (
+    <div className="flex items-center justify-center py-20 text-slate-400 gap-2 text-sm font-medium">
+        <Loader2 className="h-5 w-5 animate-spin text-[#095388]" /> Loading module…
+    </div>
+);
+const CadLayingPlanModal = dynamic(() => import('@/components/silacalc/cad-laying-plan-modal').then(m => m.CadLayingPlanModal), { ssr: false });
+const StaffManagement = dynamic(() => import('@/components/admin/staff-management').then(m => m.StaffManagement), { ssr: false, loading: TabLoader });
+const FinanceManagement = dynamic(() => import('@/components/admin/finance-management').then(m => m.FinanceManagement), { ssr: false, loading: TabLoader });
+const InvestorManagement = dynamic(() => import('@/components/admin/investor-management').then(m => m.InvestorManagement), { ssr: false, loading: TabLoader });
+const PortfolioManagement = dynamic(() => import('@/components/admin/portfolio-management').then(m => m.PortfolioManagement), { ssr: false, loading: TabLoader });
+const ProductManagement = dynamic(() => import('@/components/admin/product-management').then(m => m.ProductManagement), { ssr: false, loading: TabLoader });
+const PartnerManagement = dynamic(() => import('@/components/admin/partner-management').then(m => m.PartnerManagement), { ssr: false, loading: TabLoader });
+const MarketingAiManagement = dynamic(() => import('@/components/admin/marketing-ai-management').then(m => m.MarketingAiManagement), { ssr: false, loading: TabLoader });
+const WhatsAppAiInbox = dynamic(() => import('@/components/admin/whatsapp-ai-inbox').then(m => m.WhatsAppAiInbox), { ssr: false, loading: TabLoader });
+const GrowthMarketingPlan = dynamic(() => import('@/components/admin/growth-marketing-plan').then(m => m.GrowthMarketingPlan), { ssr: false, loading: TabLoader });
+const AdminProjectEditorModal = dynamic(() => import('@/components/admin/admin-project-editor-modal').then(m => m.AdminProjectEditorModal), { ssr: false });
+const AdminOperationsAiModal = dynamic(() => import('@/components/admin/admin-operations-ai-modal').then(m => m.AdminOperationsAiModal), { ssr: false });
 import { useToast } from '@/hooks/use-toast';
 import {
     DropdownMenu,
@@ -323,26 +330,29 @@ export default function AdminDashboardPage() {
         router.replace('/admin/login');
     };
 
+    const [projectFetchLimit, setProjectFetchLimit] = useState(50);
+    const [quoteFetchLimit, setQuoteFetchLimit] = useState(50);
+
     const staffQuery = useMemoFirebase(
-        () => query(collection(firestore, 'staff'), orderBy('createdAt', 'desc')),
+        () => query(collection(firestore, 'staff'), orderBy('createdAt', 'desc'), limit(50)),
         [firestore]
     );
     const { data: staffList } = useCollection<any>(staffQuery);
 
     const projectsQuery = useMemoFirebase(
-        () => query(collection(firestore, 'projects'), orderBy('createdAt', 'desc')),
-        [firestore]
+        () => query(collection(firestore, 'projects'), orderBy('createdAt', 'desc'), limit(projectFetchLimit)),
+        [firestore, projectFetchLimit]
     );
     const { data: projects, isLoading: projectsLoading } = useCollection<any>(projectsQuery);
 
     const invoicesQuery = useMemoFirebase(
-        () => query(collection(firestore, 'quotes'), orderBy('createdAt', 'desc')),
-        [firestore]
+        () => query(collection(firestore, 'quotes'), orderBy('createdAt', 'desc'), limit(quoteFetchLimit)),
+        [firestore, quoteFetchLimit]
     );
     const { data: invoices, isLoading: invoicesLoading } = useCollection<any>(invoicesQuery);
 
     const financesQuery = useMemoFirebase(
-        () => query(collection(firestore, 'finances'), orderBy('createdAt', 'desc')),
+        () => query(collection(firestore, 'finances'), orderBy('createdAt', 'desc'), limit(100)),
         [firestore]
     );
     const { data: finances } = useCollection<any>(financesQuery);
@@ -520,22 +530,18 @@ export default function AdminDashboardPage() {
         };
     }, [projects, invoices, finances, pricingRates]);
 
-    if (projectsLoading || invoicesLoading) {
-        return (
-            <div className="flex h-screen w-full items-center justify-center bg-slate-50">
-                <div className="text-center space-y-3">
-                    <Loader2 className="h-10 w-10 animate-spin text-[#095388] mx-auto" />
-                    <p className="text-sm text-slate-500 font-medium">Loading admin dashboard…</p>
-                </div>
-            </div>
-        );
-    }
-
     const renderOverview = () => (
         <div className="space-y-8">
-            <div>
-                <h1 className="text-3xl font-black text-slate-900 tracking-tight font-headline">Operations Overview</h1>
-                <p className="text-slate-500 text-sm mt-1">SilaPrecast & EcoSlabs operations, project statistics, and financial health.</p>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                    <h1 className="text-3xl font-black text-slate-900 tracking-tight font-headline">Operations Overview</h1>
+                    <p className="text-slate-500 text-sm mt-1">SilaPrecast & EcoSlabs operations, project statistics, and financial health.</p>
+                </div>
+                {(projectsLoading || invoicesLoading) && (
+                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#095388] bg-sky-50 border border-sky-200 px-3 py-1 rounded-full">
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" /> Syncing latest records…
+                    </span>
+                )}
             </div>
 
             {/* Stat Cards with Solid Colored Backgrounds */}
@@ -991,18 +997,22 @@ export default function AdminDashboardPage() {
                                 </div>
                             ))}
 
-                            {filteredProjects.length > displayLimit && (
+                            {(filteredProjects.length > displayLimit || (projects?.length || 0) >= projectFetchLimit) && (
                                 <div className="flex flex-col items-center gap-2 pt-4">
                                     <p className="text-xs text-slate-500">
-                                        Showing {Math.min(displayLimit, filteredProjects.length)} of {filteredProjects.length} projects
+                                        Showing {Math.min(displayLimit, filteredProjects.length)} of {filteredProjects.length} loaded projects
                                     </p>
                                     <div className="flex gap-3">
-                                        <Button onClick={() => setDisplayLimit(prev => prev + PAGE_SIZE)} className="bg-primary hover:bg-primary/90 text-white font-bold text-xs h-9 px-5 rounded-xl">
-                                            Load More ({filteredProjects.length - displayLimit} remaining)
-                                        </Button>
-                                        <Button variant="outline" onClick={() => setDisplayLimit(filteredProjects.length)} className="border-slate-300 text-slate-700 font-semibold text-xs h-9 px-4 rounded-xl">
-                                            Show All ({filteredProjects.length})
-                                        </Button>
+                                        {filteredProjects.length > displayLimit && (
+                                            <Button onClick={() => setDisplayLimit(prev => prev + PAGE_SIZE)} className="bg-primary hover:bg-primary/90 text-white font-bold text-xs h-9 px-5 rounded-xl">
+                                                Show More ({filteredProjects.length - displayLimit} loaded)
+                                            </Button>
+                                        )}
+                                        {(projects?.length || 0) >= projectFetchLimit && (
+                                            <Button variant="outline" onClick={() => { setProjectFetchLimit(prev => prev + 100); setDisplayLimit(prev => prev + 100); }} className="border-slate-300 text-slate-700 font-semibold text-xs h-9 px-4 rounded-xl">
+                                                Load Older Projects (+100)
+                                            </Button>
+                                        )}
                                     </div>
                                 </div>
                             )}
@@ -1102,6 +1112,17 @@ export default function AdminDashboardPage() {
                     </Table>
                 </div>
             </Card>
+            {(invoices?.length || 0) >= quoteFetchLimit && (
+                <div className="flex justify-center pt-2">
+                    <Button
+                        variant="outline"
+                        onClick={() => setQuoteFetchLimit((prev) => prev + 100)}
+                        className="border-slate-300 text-slate-700 font-semibold text-xs h-9 px-5 rounded-xl"
+                    >
+                        Load Older Quotes (+100)
+                    </Button>
+                </div>
+            )}
         </div>
     );
 

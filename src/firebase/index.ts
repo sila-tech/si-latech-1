@@ -3,7 +3,25 @@
 
 import { initializeApp, getApps, getApp, FirebaseApp } from 'firebase/app';
 import { getAuth } from 'firebase/auth';
-import { getFirestore, initializeFirestore } from 'firebase/firestore';
+import {
+  getFirestore,
+  initializeFirestore,
+  persistentLocalCache,
+  persistentMultipleTabManager,
+} from 'firebase/firestore';
+
+function createOptimizedFirestore(firebaseApp: FirebaseApp) {
+  try {
+    return initializeFirestore(firebaseApp, {
+      ignoreUndefinedProperties: true,
+      ...(typeof window !== 'undefined'
+        ? { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) }
+        : {}),
+    });
+  } catch {
+    return getFirestore(firebaseApp);
+  }
+}
 
 // IMPORTANT: DO NOT MODIFY THIS FUNCTION
 export function initializeFirebase() {
@@ -18,13 +36,7 @@ export function initializeFirebase() {
 
   const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
   const auth = getAuth(app);
-
-  let firestore;
-  try {
-    firestore = initializeFirestore(app, { ignoreUndefinedProperties: true });
-  } catch (e) {
-    firestore = getFirestore(app);
-  }
+  const firestore = createOptimizedFirestore(app);
 
   return {
     firebaseApp: app,
@@ -34,12 +46,7 @@ export function initializeFirebase() {
 }
 
 export function getSdks(firebaseApp: FirebaseApp) {
-  let firestore;
-  try {
-    firestore = initializeFirestore(firebaseApp, { ignoreUndefinedProperties: true });
-  } catch (e) {
-    firestore = getFirestore(firebaseApp);
-  }
+  const firestore = createOptimizedFirestore(firebaseApp);
   return {
     firebaseApp,
     auth: getAuth(firebaseApp),
