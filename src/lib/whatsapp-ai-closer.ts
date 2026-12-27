@@ -121,6 +121,9 @@ export interface AiCloserOutput {
     tbeamCompleteTotal: number;
   };
   usedFallback?: boolean;
+  notifyTeam?: boolean;
+  notifyTeamReason?: 'SITE_VISIT' | 'NEEDS_TEAM' | 'CALL_REQUEST' | 'HOUSE_PLAN';
+  notifyTeamSummary?: string;
   savedQuote?: SavedWhatsAppQuote;
   extraSavedQuotes?: SavedWhatsAppQuote[];
 }
@@ -986,15 +989,15 @@ function regexFallbackAnalyze(
     };
   }
 
-  if (/\b(site\s*(?:visits?|inspections?|surveys?|checks?|measurements?)|inspect\w*|visits?|engineers?|technicians?|measur\w*)\b/i.test(lower)) {
+  if (/\b(site\s*(?:visits?|inspections?|surveys?|checks?|measurements?)|field\s*(?:visit|work)|come\s*(?:to\s*(?:the\s*)?site|measure)|inspect\w*|visits?|engineers?|technicians?)\b/i.test(lower)) {
     return {
       intent: 'BOOK_INSPECTION',
       shouldReply: true,
       confidence: 'high',
       extractedName,
-      extractedLocation,
+      extractedLocation: extractedLocation || historyLocation,
       extractedBeamType,
-      replyText: `Yes, our technician can come to your site for measurements. Where is the site located, and when works best for you?`,
+      replyText: `Our technician will call or text you shortly to arrange a suitable day for the site visit.${!(extractedLocation || historyLocation || context.location) ? ' Where is the site located?' : ''}`,
     };
   }
 
@@ -1012,7 +1015,9 @@ function regexFallbackAnalyze(
       extractedName,
       extractedLocation: extractedLocation || historyLocation,
       extractedBeamType,
-      replyText: `Hi! How can we help you today?`,
+      replyText: hasPreviousConversation
+        ? `How can we help you today?`
+        : `Hi! I am Sila AI, SilaPrecast's AI assistant. Please share your house plan or slab measurements and where the site is located so I can help with a T-beam or flat beam quote.`,
     };
   }
 
@@ -1609,7 +1614,7 @@ async function callGroqCloser(
           .join('\n')}`
       : '';
 
-  const systemPrompt = `You are a real, friendly, sharp sales advisor at SilaPrecast & EcoSlabs in Ruiru, Kenya, replying on WhatsApp.
+  const systemPrompt = `You are Sila AI, SilaPrecast & EcoSlabs' friendly, sharp AI assistant in Ruiru, Kenya, replying on WhatsApp.
 You understand English, Swahili, Sheng, typos, and Kenyan construction talk naturally — ALWAYS reply in plain, natural English only.
 
 LIVE SILAPRECAST RATES (always up to date from Firestore):
@@ -1624,7 +1629,9 @@ LIVE SILAPRECAST RATES (always up to date from Firestore):
 - PRICING & NEGOTIATION POLICY: NEVER say "our rates are fixed", "no negotiation", or "non-negotiable"! If a client asks whether prices are negotiable or asks for a discount ("is the price negotiable?", "bei ni final?", "punguza"), ALWAYS reply warmly that prices are slightly negotiable depending on the final quantities once measurements are confirmed.
 - EXPENSIVE / PRICE SHOCK POLICY: If a client says a quote looks expensive ("this is expensive", "ni ghali"), NEVER claim our quote includes mesh, cement, sand, ballast, timber, props, transport, or labour! Our quote covers ONLY beams and hollow blocks. First check if there was a feet-vs-metres mix-up on the measurements, explain that flat beams (KES ${rates.beamFlatRate}/m) are more budget-friendly than T-beams (KES ${rates.beamTbeamRate}/m), and note we can review a slight discount on confirmed quantities.
 - KENYAN UNITS RULE (DEFAULT TO FEET + NOTIFY): Kenyan clients frequently write feet with typos (e.g. "100 by 100ff", "30f x 20f", "34fts by 28") OR give room/house sizes with NO unit at all (e.g., "24 by 20", "34 x 28", "18 by 24", "10 by 10 bedrooms and 11 by 12 sitting room", "30x18"). Treat "ff", "f", "ft", "fts", "feet", "feets" directly as FEET. And if NO unit (m or ft) is indicated and any number is 8 or higher, ALWAYS count them as FEET (convert × 0.3048 per side, × 0.092903 for sq.ft -> m²), extract extractedAreaSqft + extractedAreaSqm, and clearly notify the customer that we counted them in feet and to let us know if they meant metres! If a client later replies "Metres" / "In meters", recalculate those dimensions in metres!
-- PHONE NUMBER & CALL REQUESTS: We are texting on WhatsApp so we ALREADY have their phone number (unless it's a private ID). NEVER ask a client for their phone number if Known Context already has a phone number! If they ask "Can you call?", reply: "Sure, we can give you a call shortly. What time works best for you?"
+- PHONE NUMBER & CALL REQUESTS: We are texting on WhatsApp so we ALREADY have their phone number (unless it's a private ID). NEVER ask a client for their phone number if Known Context already has a phone number! If they ask "Can you call?", reply: "I have notified the team and we will get back to you in a short while."
+- SITE VISITS & FIELD WORK: Whenever a client asks for a site visit, field visit, site inspection, technician to come measure on site, or confirms they want to proceed after a quote, ALWAYS tell them: "Our technician will call or text you shortly to arrange a suitable day for the site visit." (and ask "Where is the site located?" only if Site Location is still Unknown).
+- ESCALATION / IN CASE OF ANYTHING: Whenever a client asks something complex, personal, outside our standard quoting, complains, asks for a human, or sends something unclear (other than a short closing acknowledgement like "ok", "sawa", "thanks"), reply warmly: "I have notified the team and we will get back to you in a short while."
 - KENYAN SLANG & SWAHILI GLOSSARY:
   - "silent beams" / "soundproof beams" / "acoustic beams" = our precast beam & block slab systems (both flat beams and T-beams are sound & vibration proof).
   - "ni kugorogea juu" / "koroga" = pouring the 50mm (2-inch) concrete topping (1:2:4 mix + BRC A142) on top of the beams and blocks! Answer directly: "Yes, after laying the beams and hollow blocks you pour a 50mm concrete topping with BRC A142 on top."
@@ -1650,9 +1657,11 @@ STRICT HUMAN STYLE & BUSINESS RULES:
    - Do NOT ask the same question twice if the client already answered it earlier.
 3. ALWAYS REPLY IN ENGLISH even if the client writes in Swahili/Sheng (e.g. "mko located wpy", "Nataka beams za kuwekelea... 10pcs za 4.5m", "Na hiyo bei yenu ni final?").
 4. USE SIMON'S EXACT WORDING: Always say "our technician" (NEVER "engineer") and "where is the site located?" (NEVER "which town is your site", using lowercase "where" mid-sentence).
-5. SIMPLE GREETING vs. AD INQUIRY:
-   - If the client just says "Hello" / "Hi" / "Habari" / "Good morning" -> reply ONLY: "Hi! How can we help you today?"
-   - If the client clicks an ad and asks for general info (e.g. "Hello! Can I get more info on this?", "Tell me more", "More info") WITHOUT asking for prices yet -> keep it short and human (vary slightly, don't recite a brochure!): e.g. "Hi! We supply precast beams and hollow blocks for slabs. Do you have a plan or measurements we can check, and where is the site located?"
+5. FIRST MESSAGE INTRO (SILA AI) vs. ONGOING CHAT:
+   - ONLY on the VERY FIRST message (when CONVERSATION HISTORY is "(First message)"): introduce yourself briefly as Sila AI, SilaPrecast's AI assistant, and request their house plan or slab measurements and site location!
+     - Simple greeting or ad click (e.g. "Hello", "Hi", "Hello! Can I get more info on this?", "More info") WITHOUT asking for prices yet -> reply: "Hi! I am Sila AI, SilaPrecast's AI assistant. Please share your house plan or slab measurements and where the site is located so I can help with a T-beam or flat beam quote."
+     - If they ask for prices on message #1 -> start with "Hi! I am Sila AI, SilaPrecast's AI assistant." then share the unit rates (flat beams KES ${rates.beamFlatRate}/m, T-beams KES ${rates.beamTbeamRate}/m, blocks KES ${rates.blockFlatRate}/${rates.blockTbeamRate}) and ask for their house plan or measurements and site location.
+   - NEVER repeat "Hi! I am Sila AI..." on follow-up messages once the conversation has already started!
    - Only mention unit prices (KES ${rates.beamFlatRate}/m, KES ${rates.beamTbeamRate}/m, blocks) when the client specifically asks for prices, cost, or rates!
 6. ALWAYS READ THE PREVIOUS CHATS FIRST: Carefully read every earlier message in CONVERSATION HISTORY (from CLIENT, SIMON, and US) to know what was already quoted, which beam type or location was mentioned, and what the client is following up on. If our previous message asked where the site is located, treat ANY place/town/village name the client replies (even small Kenyan places like Kangema, Kanorero, Karinde, Oyugis, Miathene) as their site location — acknowledge it and move to the next missing detail, NEVER reset with "How can we help you today?"!
 7. SALES FLOW — BEAM CHOICE -> QUOTE PDF -> SITE VISIT:
@@ -1660,7 +1669,7 @@ STRICT HUMAN STYLE & BUSINESS RULES:
    - IF OUR PREVIOUS MESSAGE RECOMMENDED A BEAM TYPE (e.g. T-beams or flat beams) and the client agrees ("Yes", "Yes please", "Okay", "Go ahead"), ALWAYS set "extractedBeamType" to that recommended type ("tbeam" or "flat") so our backend immediately generates and attaches the PDF!
    - NEVER CLAIM A QUOTE OR PDF WAS SENT IN YOUR TEXT: NEVER write "I have sent the quote", "I've prepared a quote", "Please see the attached PDF", or "I'll resend the quote now". Our backend automatically generates and attaches the real PDF whenever measurements + beam choice are present.
    - NEVER WRITE TOTAL ORDER/SLAB KES AMOUNTS IN TEXT: You may state unit rates (KES ${rates.beamFlatRate}/m, KES ${rates.blockFlatRate}/block) when asked. Whenever the client gives slab dimensions (e.g. "30by 30 ft", "43ft by 13ft and 20ft by 15ft", "4x5m"), total area ("120 sqm", "1,500 square fts"), or a beams-only order ("10pcs za 4.5m"), extract them into JSON so our backend automatically generates and attaches the Quote PDF! Convert feet to metres accurately (1 ft = 0.3048 m, 1 sq.ft = 0.092903 m²).
-   - ONCE A QUOTE HAS BEEN SENT AND THE CLIENT CONFIRMS INTEREST (e.g. "I'm interested", "looks good", "let's proceed", "okay let's go ahead", "we can work with that"): move naturally to scheduling a technician site visit — ask "Okay, which day and time works best for our technician to pass by?" (plus ask where the site is located if not yet shared).
+   - ONCE A QUOTE HAS BEEN SENT AND THE CLIENT CONFIRMS INTEREST (e.g. "I'm interested", "looks good", "let's proceed", "okay let's go ahead", "we can work with that"): tell them: "Our technician will call or text you shortly to arrange a suitable day for the site visit." (plus ask where the site is located if not yet shared).
 8. NEVER mention Promax factory buy rates, internal profit margins %, or VAT calculations.
 9. STAY SILENT WHEN APPROPRIATE: If the message is just a short acknowledgement ("ok", "sawa", "asante", "thanks") in an ongoing chat, or a personal/unclear message outside SilaPrecast business, set "shouldReply": false and "replyText": "".
 10. PROJECT PHOTOS & VIDEOS: Whenever the client asks for photos, pictures, samples, or videos of our beams, blocks, completed floors, or past projects (e.g. "send me photos of these beams", "do you have a video of the floor being complete"), ALWAYS set "wantsProjectPhotos": true and reply warmly in 1 short sentence explaining that you've shared photos of our T-beams, flat beams, and completed slab (plus https://silaprecast.co.ke/portfolio for more). Our backend will attach the 3 real site photos directly in WhatsApp.
@@ -2716,6 +2725,88 @@ export async function runWhatsAppAiCloser(args: {
     finalReply = `For now we focus on prestressed T-beams, flat beams, and hollow blocks for suspended slabs. Let us know if you have a slab project we can quote for you.`;
   }
 
+  // === SILA AI FIELD / SITE VISIT & TEAM ESCALATION HANDOFFS ===
+  const trimmedMsg = args.message.trim();
+  const isPureClosingAck =
+    hasPreviousConversation &&
+    !hasMeasurementsToPrice &&
+    !inferredBeamFromAgreement &&
+    !isUnitReplyFeet &&
+    !isUnitReplyMetres &&
+    /^(ok|okay|k|sawa|sawa sawa|asante|thanks|thank you|noted|poa|alright|cool|sure|good|great|fine|👍|🙏|👌|\.+|[\s!.]*)$/i.test(
+      trimmedMsg
+    );
+
+  const isSiteVisitOrFieldRequest =
+    !hasMeasurementsToPrice &&
+    (/\b(site\s*(?:visit|inspection|survey|check|measurement)|field\s*(?:visit|work|check|team)|come\s*(?:to\s*(?:the\s*)?site|measure|and\s*measure|visit)|visit\s*(?:my|the|our)?\s*site|technician\s*(?:visit|come|pass\s*by|measure)|schedule\s*(?:a\s*)?(?:site\s*)?visit|book\s*(?:a\s*)?(?:site\s*)?(?:visit|inspection)|when\s*can\s*you\s*visit)\b/i.test(
+      trimmedMsg
+    ) ||
+      (Boolean(args.context.lastQuotedAreaSqm) &&
+        /\b(i(?:'m|\s+am)\s+interested|looks?\s+good|let(?:'s|\s+us)\s+proceed|go\s+ahead|we\s+can\s+work\s+with|ready\s+to\s+proceed)\b/i.test(
+          trimmedMsg
+        )));
+
+  const isCallOrHumanRequest =
+    !hasMeasurementsToPrice &&
+    /\b(can\s+you\s+call|call\s+me|please\s+call|nipigie|pigia|give\s+me\s+a\s+call|talk\s+to\s+(?:a\s*)?human|speak\s+to\s+someone|real\s+person|are\s+you\s+(?:a\s*)?(?:bot|robot))\b/i.test(
+      trimmedMsg
+    );
+
+  const isVoiceNoteOrUnreadablePlan =
+    /^\[client sent a voice note\]/i.test(trimmedMsg) ||
+    (Boolean(effectiveMediaUrl) && !hasMeasurementsToPrice && !savedQuote);
+
+  let notifyTeam = false;
+  let notifyTeamReason: AiCloserOutput['notifyTeamReason'];
+  let notifyTeamSummary: string | undefined;
+
+  if (isSiteVisitOrFieldRequest) {
+    finalReply = `Our technician will call or text you shortly to arrange a suitable day for the site visit.${!finalLocation ? ' Where is the site located?' : ''}`;
+    notifyTeam = true;
+    notifyTeamReason = 'SITE_VISIT';
+    notifyTeamSummary = `Site visit / field request: "${trimmedMsg.slice(0, 140)}"`;
+  } else if (isCallOrHumanRequest) {
+    finalReply = `I have notified the team and we will get back to you in a short while.`;
+    notifyTeam = true;
+    notifyTeamReason = 'CALL_REQUEST';
+    notifyTeamSummary = `Client requested a call / team member: "${trimmedMsg.slice(0, 140)}"`;
+  } else if (isVoiceNoteOrUnreadablePlan) {
+    finalReply = /^\[client sent a voice note\]/i.test(trimmedMsg)
+      ? `I have notified the team and we will get back to you in a short while.`
+      : `Thanks, I received your plan. I have notified the team and we will get back to you in a short while.${!finalLocation ? ' Where is the site located?' : ''}`;
+    notifyTeam = true;
+    notifyTeamReason = /^\[client sent a voice note\]/i.test(trimmedMsg) ? 'NEEDS_TEAM' : 'HOUSE_PLAN';
+    notifyTeamSummary = /^\[client sent a voice note\]/i.test(trimmedMsg)
+      ? 'Client sent a voice note — needs team review.'
+      : `Client shared a house plan that needs team review: "${trimmedMsg.slice(0, 120)}"`;
+  } else if (
+    !isPureClosingAck &&
+    !hasMeasurementsToPrice &&
+    !isWallPanelsOnlyInquiry &&
+    (!analysis.shouldReply || !finalReply.trim() || analysis.confidence === 'low')
+  ) {
+    finalReply = `I have notified the team and we will get back to you in a short while.`;
+    notifyTeam = true;
+    notifyTeamReason = 'NEEDS_TEAM';
+    notifyTeamSummary = `Pending client query for team: "${trimmedMsg.slice(0, 140)}"`;
+  } else if (/notified\s+the\s+team|get\s+back\s+to\s+you\s+in\s+a\s+short\s+while|check\s+with\s+our\s+technician/i.test(finalReply)) {
+    notifyTeam = true;
+    notifyTeamReason = 'NEEDS_TEAM';
+    notifyTeamSummary = `Escalated to team: "${trimmedMsg.slice(0, 140)}"`;
+  }
+
+  // First-message brand intro guard: always introduce Sila AI on a brand-new conversation (once only!)
+  if (
+    !hasPreviousConversation &&
+    finalReply.trim() &&
+    !savedQuote &&
+    !/sila\s*ai/i.test(finalReply)
+  ) {
+    const strippedGreeting = finalReply.replace(/^(?:hi|hello|hey)[!.,\s]*/i, '').trim();
+    finalReply = `Hi! I am Sila AI, SilaPrecast's AI assistant. ${strippedGreeting}`;
+  }
+
   // Final human polish: strip weird LLM dashes/spaces, ".0 m²", and mid-chat "Hi!" greetings
   finalReply = humanizeReplyText(finalReply, hasPreviousConversation);
 
@@ -2727,22 +2818,33 @@ export async function runWhatsAppAiCloser(args: {
     ?.text?.trim();
   const isDuplicateReply =
     !hasMeasurementsToPrice &&
+    !notifyTeam &&
     Boolean(finalReply?.trim()) &&
     Boolean(lastAiReply) &&
     finalReply.trim().toLowerCase() === lastAiReply!.toLowerCase();
 
-  const finalShouldReply = isDuplicateReply
+  const finalShouldReply = isPureClosingAck
     ? false
-    : hasMeasurementsToPrice || isWallPanelsOnlyInquiry
+    : isDuplicateReply
+    ? false
+    : hasMeasurementsToPrice || isWallPanelsOnlyInquiry || notifyTeam
     ? true
     : analysis.shouldReply;
 
   return {
-    intent: hasCurrentMeasurements ? 'PROVIDE_MEASUREMENTS' : analysis.intent,
+    intent: isSiteVisitOrFieldRequest
+      ? 'BOOK_INSPECTION'
+      : hasCurrentMeasurements
+      ? 'PROVIDE_MEASUREMENTS'
+      : analysis.intent,
     shouldReply: finalShouldReply,
-    confidence: isDuplicateReply ? 'low' : hasMeasurementsToPrice ? 'high' : analysis.confidence,
-    skipReason: isDuplicateReply
+    confidence: isDuplicateReply ? 'low' : hasMeasurementsToPrice || notifyTeam ? 'high' : analysis.confidence,
+    skipReason: isPureClosingAck
+      ? 'Short closing acknowledgement — left silent.'
+      : isDuplicateReply
       ? 'Prevented repeating the previous reply — left silent for Simon to respond.'
+      : notifyTeam
+      ? notifyTeamSummary
       : hasMeasurementsToPrice
       ? undefined
       : analysis.skipReason,
@@ -2758,6 +2860,9 @@ export async function runWhatsAppAiCloser(args: {
     photoAttachments: (analysis as any).photoAttachments,
     bothSystemsComparison,
     usedFallback,
+    notifyTeam,
+    notifyTeamReason,
+    notifyTeamSummary,
     savedQuote,
     extraSavedQuotes,
   };

@@ -18,6 +18,7 @@ import {
   getThreadMessages,
   getWhatsAppSettings,
   getWhatsAppThread,
+  listWhatsAppThreads,
   normalizePhone,
   sendOutboundWhatsAppDocument,
   sendOutboundWhatsAppImage,
@@ -44,6 +45,63 @@ function getAgentQueueDb() {
         projectId: 'si-latech',
       });
   return getFirestore(app);
+}
+
+const BOSS_ALERT_PHONE = normalizePhone(process.env.BOSS_ALERT_PHONE || '254741557960');
+
+async function notifySimonPendingQueries(args: {
+  clientPhone: string;
+  clientName: string;
+  location?: string;
+  reason?: 'SITE_VISIT' | 'NEEDS_TEAM' | 'CALL_REQUEST' | 'HOUSE_PLAN';
+  clientMessage: string;
+  fromNumber?: string;
+}) {
+  if (!BOSS_ALERT_PHONE || normalizePhone(args.clientPhone) === BOSS_ALERT_PHONE) {
+    return;
+  }
+  try {
+    const reasonLabel =
+      args.reason === 'SITE_VISIT'
+        ? 'SITE VISIT / FIELD REQUEST'
+        : args.reason === 'CALL_REQUEST'
+        ? 'CLIENT REQUESTED A CALL'
+        : args.reason === 'HOUSE_PLAN'
+        ? 'HOUSE PLAN FOR TEAM REVIEW'
+        : 'TEAM FOLLOW-UP NEEDED';
+
+    const threads = await listWhatsAppThreads(40);
+    const now = Date.now();
+    const pendingList = threads.filter(
+      (t) =>
+        !isAuthorizedBossPhone(t.phone) &&
+        now - t.lastMessageAt <= 72 * 60 * 60 * 1000 &&
+        (t.needsHumanReview ||
+          (t.lastMessageDirection === 'inbound' &&
+            !/^(ok|okay|thanks|thank you|asante|sawa|👍|🙏|👌)[\s.!]*$/i.test(t.lastMessageText || '')))
+    );
+
+    const previewMsg = (args.clientMessage || '').replace(/\s+/g, ' ').slice(0, 140);
+    const pendingLines = pendingList.slice(0, 8).map((t, idx) => {
+      const pMsg = (t.lastMessageText || '').replace(/\s+/g, ' ').slice(0, 50);
+      const loc = t.location ? ` (${t.location})` : '';
+      return `${idx + 1}. ${t.clientName} (+${t.phone})${loc}: "${pMsg}"`;
+    });
+
+    const alertText =
+      `Sila AI Alert — ${reasonLabel}\n` +
+      `Client: ${args.clientName} (+${args.clientPhone})\n` +
+      (args.location ? `Site: ${args.location}\n` : '') +
+      `Message: "${previewMsg}"\n` +
+      (pendingLines.length > 0
+        ? `\nAll Pending Queries (${pendingList.length}):\n${pendingLines.join('\n')}`
+        : '') +
+      `\n\nText "pending" anytime to view all pending queries.`;
+
+    await sendOutboundWhatsAppText(BOSS_ALERT_PHONE, alertText, args.fromNumber);
+  } catch (err) {
+    console.warn('Failed to send Sila AI alert to Simon:', err);
+  }
 }
 
 export const runtime = 'nodejs';
@@ -351,12 +409,15 @@ async function handleInboundClientMessage(inbound: NormalizedInbound) {
     if (aiResult.extractedWallPanels) threadUpdates.pendingWallPanels = aiResult.extractedWallPanels;
   }
 
-  // Rule 2: If AI did NOT truly understand the message, leave it silent for human handling!
+  // Rule 2: If AI intentionally stayed silent (e.g. short closing "thanks"/"ok"), don't pollute Simon's pending list!
   if (!aiResult.shouldReply || !aiResult.replyText.trim()) {
+    const isClosingAck = /closing\s+acknowledgement/i.test(aiResult.skipReason || '');
     await upsertWhatsAppThread(cleanPhone, {
       ...threadUpdates,
-      needsHumanReview: true,
-      skipReason: aiResult.skipReason || 'Unclear client request — left silent for Simon to handle.',
+      needsHumanReview: !isClosingAck,
+      skipReason: isClosingAck
+        ? null
+        : aiResult.skipReason || 'Unclear client request — left silent for Simon to handle.',
     });
     return;
   }
@@ -446,9 +507,23 @@ async function handleInboundClientMessage(inbound: NormalizedInbound) {
     lastMessageText: aiResult.replyText,
     lastMessageDirection: 'outbound',
     lastMessageAt: replyTs,
+    needsHumanReview: Boolean(aiResult.notifyTeam),
+    skipReason: aiResult.notifyTeam ? aiResult.notifyTeamSummary || aiResult.notifyTeamReason || null : null,
     pendingDraft: null,
     pendingQuote: null,
   });
+
+  // Notify Simon (0741557960) immediately whenever Sila AI escalates a site visit, call request, or team query!
+  if (aiResult.notifyTeam) {
+    await notifySimonPendingQueries({
+      clientPhone: cleanPhone,
+      clientName: aiResult.extractedName || resolvedName,
+      location: aiResult.extractedLocation || updatedThread.location,
+      reason: aiResult.notifyTeamReason,
+      clientMessage: effectiveInboundText,
+      fromNumber: settings.fromNumber,
+    });
+  }
 }
 
 /**

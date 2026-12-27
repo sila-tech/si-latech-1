@@ -59,6 +59,10 @@ export function parseBossCommand(text: string): { mode: 'admin' | 'dev'; command
   if (adminMatch) {
     return { mode: 'admin', command: (adminMatch[1] || 'help').trim() };
   }
+  // Allow Simon on his authorized phone (0741557960) to type quick shortcut keywords directly
+  if (/^(?:pending|unanswered|missed|leads|status|today|rates|help)$/i.test(trimmed)) {
+    return { mode: 'admin', command: trimmed.toLowerCase() };
+  }
   const devMatch = trimmed.match(/^#(?:dev|agent)\b\s*(.*)$/i);
   if (devMatch) {
     return { mode: 'dev', command: (devMatch[1] || '').trim() };
@@ -97,22 +101,25 @@ export async function runCloudBossCommand(
     const last24h = threads.filter((t) => now - t.lastMessageAt <= 24 * 60 * 60 * 1000);
     const unanswered = threads.filter(
       (t) =>
-        t.lastMessageDirection === 'inbound' &&
-        !t.aiPaused &&
-        now - t.lastMessageAt <= 48 * 60 * 60 * 1000 &&
-        !/^(ok|okay|thanks|thank you|asante|sawa|👍|🙂)[\s.!]*$/i.test(t.lastMessageText || '')
+        !isAuthorizedBossPhone(t.phone) &&
+        now - t.lastMessageAt <= 72 * 60 * 60 * 1000 &&
+        (t.needsHumanReview ||
+          (t.lastMessageDirection === 'inbound' &&
+            !/^(ok|okay|thanks|thank you|asante|sawa|👍|🙂)[\s.!]*$/i.test(t.lastMessageText || '')))
     );
 
     if (lower === 'unanswered' || lower === 'missed' || lower === 'pending') {
       if (unanswered.length === 0) {
-        return { replyText: `All recent chats (last 48h) are answered. Active leads in last 24h: ${last24h.length}.` };
+        return { replyText: `No pending queries in the last 72h. Active leads in last 24h: ${last24h.length}.` };
       }
-      const lines = unanswered.slice(0, 8).map((t) => {
-        const preview = (t.lastMessageText || '').replace(/\s+/g, ' ').slice(0, 55);
-        return `- ${t.clientName} (${t.phone}): "${preview}"`;
+      const lines = unanswered.slice(0, 12).map((t, i) => {
+        const reason = t.skipReason ? ` [${t.skipReason.slice(0, 45)}]` : '';
+        const preview = (t.lastMessageText || '').replace(/\s+/g, ' ').slice(0, 60);
+        const loc = t.location ? ` (${t.location})` : '';
+        return `${i + 1}. ${t.clientName} (+${t.phone})${loc}: "${preview}"${reason}`;
       });
       return {
-        replyText: `Unanswered chats (${unanswered.length}):\n${lines.join('\n')}`,
+        replyText: `Pending queries (${unanswered.length}):\n${lines.join('\n')}`,
       };
     }
 
