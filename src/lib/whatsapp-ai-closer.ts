@@ -379,18 +379,19 @@ function regexFallbackAnalyze(
     }
   }
 
-  // Detect room dimensions: e.g. "4x5", "4.5m by 3.2m", "30by 30 ft", "43ft by 13ft and 20ft by 15ft", "43*13 ft"
-  // CRITICAL KENYAN UNIT GUARD: If dimensions have NO explicit unit (no m/metres/ft/feet) and any side >= 8
-  // (e.g. "24 by 20", "34 x 28", "18 by 24", "10 by 10", "30x18"), Kenyan clients almost always mean FEET, not metres!
-  // Never silently quote as metres (10x overpriced!) — pause and confirm feet vs metres first.
+  // Detect room dimensions: e.g. "4x5", "4.5m by 3.2m", "30by 30 ft", "100 by 100ff", "43ft by 13ft and 20ft by 15ft"
+  // KENYAN DEFAULT-FEET RULE:
+  // 1) Recognize feet typos/shorthand directly: ft, fts, feet, feets, foot, ff, f, '
+  // 2) If dimensions have NO explicit unit (no m/metres and no ft/feet/ff) and any side >= 8 (e.g. "18 by 24", "34 x 28", "10 by 10"),
+  //    count them as FEET automatically (× 0.3048) and notify the customer to confirm if they meant metres!
   const roomMatches = Array.from(
     message.matchAll(
-      /(\d+(?:\.\d+)?)\s*(m|meters?|metres?|ft|feet|')?\s*(?:x|×|by|\*)\s*(\d+(?:\.\d+)?)\s*(m|meters?|metres?|ft|feet|')?/gi
+      /(\d+(?:\.\d+)?)\s*(m|meters?|metres?|ft|fts|feets?|foot|ff|f|')?\s*(?:x|×|by|\*)\s*(\d+(?:\.\d+)?)\s*(m|meters?|metres?|ft|fts|feets?|foot|ff|f|')?/gi
     )
   );
-  const msgHasExplicitMetres = /\b(m|meters?|metres?|sqm|m2|m²|mm)\b/i.test(message);
-  const msgHasExplicitFeet = /\b(ft|fts|feet|foot|sqft|sq\.?\s*ft)\b|'/i.test(message);
-  const hasAmbiguousUnitRooms =
+  const msgHasExplicitMetres = /\b(m|meters?|metres?|sqm|m2|m²|mm)\b|\d\s*m\b/i.test(message);
+  const msgHasExplicitFeet = /\b(ft|fts|feets?|foot|sqft|sq\.?\s*ft)\b|\d\s*(?:ft|fts|ff|f|')(?=\b|[^a-z]|$)/i.test(message);
+  const assumeBareDimsAsFeet =
     roomMatches.length > 0 &&
     !msgHasExplicitMetres &&
     !msgHasExplicitFeet &&
@@ -398,37 +399,25 @@ function regexFallbackAnalyze(
 
   const extractedRooms: Array<{ name: string; length: number; width: number }> = [];
   let hasFeetRooms = false;
-  if (!hasAmbiguousUnitRooms) {
-    roomMatches.forEach((m, idx) => {
-      let a = parseFloat(m[1]);
-      let b = parseFloat(m[3]);
-      const isFeet = /ft|feet|'/i.test(m[2] || '') || /ft|feet|'/i.test(m[4] || '') || msgHasExplicitFeet;
-      if (isFeet) {
-        hasFeetRooms = true;
-        a = Number((a * 0.3048).toFixed(2));
-        b = Number((b * 0.3048).toFixed(2));
-      }
-      if (a >= 0.5 && a <= 40 && b >= 0.5 && b <= 40) {
-        extractedRooms.push({ name: `Room ${idx + 1}`, length: a, width: b });
-      }
-    });
-  }
-
-  if (hasAmbiguousUnitRooms) {
-    const dimPreview = roomMatches
-      .slice(0, 3)
-      .map((m) => `${m[1]} x ${m[3]}`)
-      .join(' and ');
-    return {
-      intent: 'PROVIDE_MEASUREMENTS',
-      shouldReply: true,
-      confidence: 'high',
-      extractedName,
-      extractedLocation: extractedLocation || historyLocation,
-      extractedBeamType,
-      replyText: `${extractedLocation ? `Okay, ${extractedLocation} noted. ` : ''}Are the ${dimPreview} measurements in feet or metres?`,
-    };
-  }
+  let totalRawSqftFromRooms = 0;
+  roomMatches.forEach((m, idx) => {
+    let a = parseFloat(m[1]);
+    let b = parseFloat(m[3]);
+    const isFeet =
+      /ft|fts|feet|foot|ff|^f$|'/i.test(m[2] || '') ||
+      /ft|fts|feet|foot|ff|^f$|'/i.test(m[4] || '') ||
+      msgHasExplicitFeet ||
+      assumeBareDimsAsFeet;
+    if (isFeet) {
+      hasFeetRooms = true;
+      totalRawSqftFromRooms += a * b;
+      a = Number((a * 0.3048).toFixed(2));
+      b = Number((b * 0.3048).toFixed(2));
+    }
+    if (a >= 0.5 && a <= 60 && b >= 0.5 && b <= 60) {
+      extractedRooms.push({ name: `Room ${idx + 1}`, length: a, width: b });
+    }
+  });
 
   // Detect total area in m² / sqm / sqft / square fts (supports commas like "1,200 square fts")
   let extractedAreaSqm: number | undefined;
@@ -450,8 +439,8 @@ function regexFallbackAnalyze(
     }
   } else if (hasFeetRooms) {
     // Compute original total sq.ft for clear display alongside converted m²
-    const totalSqmFromRooms = extractedRooms.reduce((s, r) => s + r.length * r.width, 0);
-    extractedAreaSqft = Math.round(totalSqmFromRooms / 0.092903);
+    extractedAreaSqft = Math.round(totalRawSqftFromRooms);
+    extractedAreaSqm = Number((totalRawSqftFromRooms * 0.092903).toFixed(2));
   }
 
   if (extractedRooms.length > 0 || extractedAreaSqm) {
@@ -1634,7 +1623,7 @@ LIVE SILAPRECAST RATES (always up to date from Firestore):
 - STRICT TRANSPORT POLICY: Transport is paid by the client and depends on tonnage and distance. NEVER guess or invent any KES transport price or per-tonne rate (e.g. NEVER say "KES 1,200 per ton")! Simply tell the client that transport is paid by the client depending on tonnage and distance, and we connect them with our driver for the exact rate once ready.
 - PRICING & NEGOTIATION POLICY: NEVER say "our rates are fixed", "no negotiation", or "non-negotiable"! If a client asks whether prices are negotiable or asks for a discount ("is the price negotiable?", "bei ni final?", "punguza"), ALWAYS reply warmly that prices are slightly negotiable depending on the final quantities once measurements are confirmed.
 - EXPENSIVE / PRICE SHOCK POLICY: If a client says a quote looks expensive ("this is expensive", "ni ghali"), NEVER claim our quote includes mesh, cement, sand, ballast, timber, props, transport, or labour! Our quote covers ONLY beams and hollow blocks. First check if there was a feet-vs-metres mix-up on the measurements, explain that flat beams (KES ${rates.beamFlatRate}/m) are more budget-friendly than T-beams (KES ${rates.beamTbeamRate}/m), and note we can review a slight discount on confirmed quantities.
-- KENYAN UNITS GUARD (FEET vs METRES): Kenyan clients frequently give room/house sizes in FEET without writing "ft" (e.g., "24 by 20", "34 x 28", "18 by 24", "10 by 10 bedrooms and 11 by 12 sitting room", "30x18"). If a client gives bare dimensions with NO unit and any number is 8 or higher, DO NOT assume metres and DO NOT extract extractedAreaSqm/extractedRooms yet — simply ask: "Are those measurements in feet or metres?" And if a client replies "Feet" / "In feet" after an earlier metres quote, convert those earlier dimensions from feet to metres (x 0.3048 per side, x 0.092903 for sq.ft -> m²)!
+- KENYAN UNITS RULE (DEFAULT TO FEET + NOTIFY): Kenyan clients frequently write feet with typos (e.g. "100 by 100ff", "30f x 20f", "34fts by 28") OR give room/house sizes with NO unit at all (e.g., "24 by 20", "34 x 28", "18 by 24", "10 by 10 bedrooms and 11 by 12 sitting room", "30x18"). Treat "ff", "f", "ft", "fts", "feet", "feets" directly as FEET. And if NO unit (m or ft) is indicated and any number is 8 or higher, ALWAYS count them as FEET (convert × 0.3048 per side, × 0.092903 for sq.ft -> m²), extract extractedAreaSqft + extractedAreaSqm, and clearly notify the customer that we counted them in feet and to let us know if they meant metres! If a client later replies "Metres" / "In meters", recalculate those dimensions in metres!
 - PHONE NUMBER & CALL REQUESTS: We are texting on WhatsApp so we ALREADY have their phone number (unless it's a private ID). NEVER ask a client for their phone number if Known Context already has a phone number! If they ask "Can you call?", reply: "Sure, we can give you a call shortly. What time works best for you?"
 - KENYAN SLANG & SWAHILI GLOSSARY:
   - "silent beams" / "soundproof beams" / "acoustic beams" = our precast beam & block slab systems (both flat beams and T-beams are sound & vibration proof).
@@ -2335,16 +2324,48 @@ export async function runWhatsAppAiCloser(args: {
   const msgHasDigits = /\d/.test(args.message);
   const rawDimMatches = Array.from(
     args.message.matchAll(
-      /(\d+(?:\.\d+)?)\s*(m|meters?|metres?|ft|feet|')?\s*(?:x|×|by|\*)\s*(\d+(?:\.\d+)?)\s*(m|meters?|metres?|ft|feet|')?/gi
+      /(\d+(?:\.\d+)?)\s*(m|meters?|metres?|ft|fts|feets?|foot|ff|f|')?\s*(?:x|×|by|\*)\s*(\d+(?:\.\d+)?)\s*(m|meters?|metres?|ft|fts|feets?|foot|ff|f|')?/gi
     )
   );
-  const curHasExplicitMetres = /\b(m|meters?|metres?|sqm|m2|m²|mm)\b/i.test(args.message);
-  const curHasExplicitFeet = /\b(ft|fts|feet|foot|sqft|sq\.?\s*ft)\b|'/i.test(args.message);
-  const isBareAmbiguousDims =
+  const curHasExplicitMetres = /\b(m|meters?|metres?|sqm|m2|m²|mm)\b|\d\s*m\b/i.test(args.message);
+  const curHasExplicitFeet = /\b(ft|fts|feets?|foot|sqft|sq\.?\s*ft)\b|\d\s*(?:ft|fts|ff|f|')(?=\b|[^a-z]|$)/i.test(args.message);
+  // Simon's Rule: Recognize feet typos ("100ff", "30f") directly as feet, AND when NO unit (ft or m) is indicated
+  // on dimensions with any side >= 8 (e.g. "18 by 24", "34 x 28", "10 by 10"), count them as FEET automatically
+  // and clearly notify the customer so they can correct us if they meant metres!
+  const assumedBareDimsAsFeet =
     rawDimMatches.length > 0 &&
     !curHasExplicitMetres &&
     !curHasExplicitFeet &&
     rawDimMatches.some((m) => Math.max(parseFloat(m[1]), parseFloat(m[3])) >= 8);
+  const explicitFeetDims =
+    rawDimMatches.length > 0 && !curHasExplicitMetres && curHasExplicitFeet;
+
+  let deterministicFeetRooms: Array<{ name: string; length: number; width: number }> | undefined;
+  let deterministicFeetAreaSqm: number | undefined;
+  let deterministicFeetAreaSqft: number | undefined;
+  if (assumedBareDimsAsFeet || explicitFeetDims) {
+    let totalSqft = 0;
+    const roomsList: Array<{ name: string; length: number; width: number }> = [];
+    rawDimMatches.forEach((m, idx) => {
+      const aFt = parseFloat(m[1]);
+      const bFt = parseFloat(m[3]);
+      totalSqft += aFt * bFt;
+      const aM = Number((aFt * 0.3048).toFixed(2));
+      const bM = Number((bFt * 0.3048).toFixed(2));
+      if (Math.min(aM, bM) <= 6.6 && aM >= 0.5 && bM >= 0.5) {
+        roomsList.push({ name: `Room ${idx + 1}`, length: aM, width: bM });
+      }
+    });
+    const convertedSqm = Number((totalSqft * 0.092903).toFixed(2));
+    if (convertedSqm >= 5) {
+      deterministicFeetAreaSqft = Math.round(totalSqft);
+      deterministicFeetAreaSqm = convertedSqm;
+      (analysis as any).extractedAreaSqft = deterministicFeetAreaSqft;
+      if (roomsList.length === rawDimMatches.length && roomsList.length > 0) {
+        deterministicFeetRooms = roomsList;
+      }
+    }
+  }
 
   // If the client just answered "Feet" / "Metres" to our unit-clarification question (or correcting an earlier quote),
   // look back at the last inbound message with bare dimensions (e.g. "24 by 20" or "30x18") and compute accurately!
@@ -2400,11 +2421,11 @@ export async function runWhatsAppAiCloser(args: {
   }
 
   const rawTextRooms =
-    !isBareAmbiguousDims &&
-    ((msgHasDigits && analysis.extractedRooms && analysis.extractedRooms.length > 0
+    deterministicFeetRooms ||
+    (msgHasDigits && analysis.extractedRooms && analysis.extractedRooms.length > 0
       ? analysis.extractedRooms
       : undefined) ||
-      resolvedFromUnitReplyRooms);
+    resolvedFromUnitReplyRooms;
 
   // Guard: If a client gave a single house footprint like "13.0m x 12.0m" or "40 by 30 ft" (1 room where BOTH sides > 6.6m),
   // treat it as total house areaSqm (plus outer perimeter for wall panels) instead of an impossible 12m single-span room!
@@ -2444,14 +2465,13 @@ export async function runWhatsAppAiCloser(args: {
         }
       : undefined;
   let currentArea =
-    !isBareAmbiguousDims
-      ? footprintAreaFromSingleBox ||
-        resolvedFromUnitReplyAreaSqm ||
-        (msgHasDigits && analysis.extractedAreaSqm && analysis.extractedAreaSqm >= 5
-          ? analysis.extractedAreaSqm
-          : undefined) ||
-        planAreaSqm
-      : undefined;
+    deterministicFeetAreaSqm ||
+    footprintAreaFromSingleBox ||
+    resolvedFromUnitReplyAreaSqm ||
+    (msgHasDigits && analysis.extractedAreaSqm && analysis.extractedAreaSqm >= 5
+      ? analysis.extractedAreaSqm
+      : undefined) ||
+    planAreaSqm;
 
   // Enforce strict sq.ft -> m² conversion even on safety-merged values!
   const curSqft = Number((analysis as any).extractedAreaSqft || 0);
@@ -2459,7 +2479,7 @@ export async function runWhatsAppAiCloser(args: {
     currentArea = Number((curSqft * 0.092903).toFixed(2));
   }
 
-  const currentBeamsOnly = msgHasDigits && !isBareAmbiguousDims ? analysis.extractedBeamsOnly : undefined;
+  const currentBeamsOnly = msgHasDigits ? analysis.extractedBeamsOnly : undefined;
   // Wall panels are paused for now — focus strictly on T-beams and flat beams (never quote or offer wall panels)
   const currentWallPanels = undefined;
   const explicitlyMentionsWallPanels = /\b(wall\s*panels?|perimeter\s*wall|boundary\s*wall|precast\s*wall(?:s|ing)?|fenc(?:e|ing))\b/i.test(
@@ -2545,12 +2565,6 @@ export async function runWhatsAppAiCloser(args: {
 
   if (isWallPanelsOnlyInquiry) {
     finalReply = `For now we focus on prestressed T-beams, flat beams, and hollow blocks for suspended slabs. Let us know if you have a slab project we can quote for you.`;
-  } else if (isBareAmbiguousDims) {
-    const dimPreview = rawDimMatches
-      .slice(0, 3)
-      .map((m) => `${m[1]} x ${m[3]}`)
-      .join(' and ');
-    finalReply = `${finalLocation ? `Okay, ${finalLocation} noted. ` : ''}Are the ${dimPreview} measurements in feet or metres?`;
   } else if (effectiveBeamsOnly) {
     // BEAMS-ONLY ORDER (e.g. "10pcs za 4.5m" = 45m): NEVER write total KES in text — send Quote PDF naturally!
     if (!explicitBeamChoice) {
@@ -2637,13 +2651,25 @@ export async function runWhatsAppAiCloser(args: {
       const sizeText = isSqftInput
         ? `${Number((analysis as any).extractedAreaSqft).toLocaleString('en-KE')} sq.ft (${fmtAreaClean(displayArea)} m²)`
         : `${fmtAreaClean(displayArea)} m²`;
+      const assumedFeetNote = assumedBareDimsAsFeet
+        ? ' (counted in feet, let us know if you meant metres)'
+        : '';
       finalReply =
-        `Here are both options for ${sizeText}${finalLocation ? ` in ${finalLocation}` : ''} so you can compare. Tell us which one suits you.`;
+        `Here are both options for ${sizeText}${finalLocation ? ` in ${finalLocation}` : ''}${assumedFeetNote} so you can compare. Tell us which one suits you.`;
     } else if (!explicitBeamChoice) {
       const planRoomsPreview = planRooms?.length ? ` (${planRooms.length} rooms)` : '';
+      const dimPreview = rawDimMatches
+        .slice(0, 3)
+        .map((m) => `${m[1]} x ${m[3]}`)
+        .join(' and ');
+      const cleanFeetArea = isSqftInput
+        ? `${Number((analysis as any).extractedAreaSqft).toLocaleString('en-KE')} sq.ft / ${fmtAreaClean(areaSqm)} m²`
+        : areaDisplayLabel;
       const prefix =
         planAreaSqm || planRooms?.length
           ? `Got the plan${planRoomsPreview}, about ${areaDisplayLabel}${finalLocation ? ` in ${finalLocation}` : ''}.`
+          : assumedBareDimsAsFeet
+          ? `Okay, we counted ${dimPreview} in feet (${cleanFeetArea})${finalLocation ? ` in ${finalLocation}` : ''}, let us know if you meant metres.`
           : `Okay, ${areaDisplayLabel}${finalLocation ? ` in ${finalLocation}` : ''}.`;
       finalReply =
         `${prefix} Should we quote flat beams or T-beams?${!finalLocation ? ' And where is the site located?' : ''}`;
@@ -2668,9 +2694,14 @@ export async function runWhatsAppAiCloser(args: {
       const sizeText = isSqftInput
         ? `${Number((analysis as any).extractedAreaSqft).toLocaleString('en-KE')} sq.ft (${fmtAreaClean(displayArea)} m²)`
         : `${fmtAreaClean(displayArea)} m²`;
+      const assumedFeetNote = assumedBareDimsAsFeet
+        ? ' We counted your measurements in feet — let us know if you meant metres.'
+        : '';
 
       finalReply = asksAboutTransport
-        ? `Transport${finalLocation ? ` to ${finalLocation}` : ''} is paid by the client depending on tonnage and distance, and we connect you with our driver for the exact rate. I've also attached the ${sizeText} (${chosenLabel}) quote so you can see the estimated tonnage.`
+        ? `Transport${finalLocation ? ` to ${finalLocation}` : ''} is paid by the client depending on tonnage and distance, and we connect you with our driver for the exact rate. I've also attached the ${sizeText} (${chosenLabel}) quote so you can see the estimated tonnage.${assumedFeetNote}`
+        : assumedBareDimsAsFeet
+        ? `Here is the quote for ${sizeText} (${chosenLabel}). We counted your measurements in feet, let us know if you meant metres.`
         : `Here is the quote for ${sizeText} (${chosenLabel}). Let us know what you think.`;
     }
   }
