@@ -516,7 +516,7 @@ function regexFallbackAnalyze(
       extractedName,
       extractedLocation: extractedLocation || historyLocation,
       extractedBeamType,
-      replyText: `We supply flat precast beams, prestressed T-beams, hollow blocks, cabros, and precast wall panels. What are you working on?`,
+      replyText: `We supply flat precast beams, prestressed T-beams, hollow blocks, and cabros. What are you working on?`,
     };
   }
 
@@ -842,7 +842,7 @@ function regexFallbackAnalyze(
     };
   }
 
-  if (/\b(wall\s*panels?|perimeter|fenc\w*)\b/i.test(lower)) {
+  if (/\b(wall\s*panels?|perimeter\s*wall|boundary\s*wall|fenc\w*)\b/i.test(lower) && !/\b(beam|t-?beam|flat\s*beam|slab|block)\b/i.test(lower)) {
     return {
       intent: 'PRODUCT_INFO',
       shouldReply: true,
@@ -850,7 +850,7 @@ function regexFallbackAnalyze(
       extractedName,
       extractedLocation: extractedLocation || historyLocation,
       extractedBeamType,
-      replyText: `Yes, we supply 4-inch x 2ft precast wall panels (2.7m and 3.0m heights) at KES ${rates.wallPanelRate || 900}/m. Share your house plan or wall length and where the site is located so we can quote for you.`,
+      replyText: `For now we focus on prestressed T-beams, flat beams, and hollow blocks for suspended slabs. Let us know if you have a slab project we can quote for you.`,
     };
   }
 
@@ -932,22 +932,6 @@ function regexFallbackAnalyze(
   }
 
   if (/\bprice|cost|how much|bei|ngapi|quote|quotation|rate|sqm|square|gharama|budget/i.test(lower)) {
-    // Check if the recent conversation was specifically about precast wall panels!
-    const recentWallPanelTopic = history
-      .slice(-3)
-      .some((h) => /\bwall\s*panels?|precast\s*panels?\b/i.test(String(h.text || '')));
-    if (recentWallPanelTopic && !/\b(beam|t-?beam|flat\s*beam|slab|block)\b/i.test(lower)) {
-      const wpRates = resolveWallPanelRates(rates);
-      return {
-        intent: 'PRICE_INQUIRY',
-        shouldReply: true,
-        confidence: 'high',
-        extractedName,
-        extractedLocation: extractedLocation || historyLocation,
-        extractedBeamType,
-        replyText: `Our 4-inch x 2ft precast wall panels are KES ${wpRates.ratePerMetre}/m — a 2.7m panel is KES ${wpRates.price27m.toLocaleString()} and a 3.0m panel is KES ${wpRates.price30m.toLocaleString()}. What wall length do you need?`,
-      };
-    }
     return {
       intent: 'PRICE_INQUIRY',
       shouldReply: true,
@@ -1106,7 +1090,7 @@ LIVE SYSTEM PRICING (ALWAYS PULLED FROM FIRESTORE settings/pricing — SINGLE BE
    - Complete Installed Slab Estimate (incl. 50mm koroga topping, BRC A142, light props & labour): ~KES ${flatComplete.toLocaleString()}/m²
    - Specs: No trappers, light propping only; spans up to 4.0m; smooth level soffit.
 3. Other Products & Terms:
-   - 50mm koroga topping (1:2:4) + BRC Mesh A142, Concrete Cabros (60mm/80mm), Precast Wall Panels.
+   - 50mm koroga topping (1:2:4) + BRC Mesh A142, Concrete Cabros (60mm/80mm).
    - Factory Yard: Ruiru, behind Rubis Petrol Station (nationwide delivery; transport based on tonnage & town).
    - Terms: 50% deposit to start casting, 50% balance before dispatch.
 
@@ -1642,17 +1626,16 @@ You understand English, Swahili, Sheng, typos, and Kenyan construction talk natu
 LIVE SILAPRECAST RATES (always up to date from Firestore):
 - Flat Precast Beams (150mm): KES ${rates.beamFlatRate}/metre | 120mm Hollow Blocks: KES ${rates.blockFlatRate} each | Supply estimate: ~KES ${flatSupply.toLocaleString()}/m² | Spans up to 4m, no trappers, light props, smooth level ceiling.
 - Prestressed T-Beams (150mm, C50/60, BS 8110): KES ${rates.beamTbeamRate}/metre | 150mm Hollow Blocks: KES ${rates.blockTbeamRate} each | Supply estimate: ~KES ${tbeamSupply.toLocaleString()}/m² | Zero formwork, zero props, spans up to 6.5m+.
-- Precast Wall Panels (4 inches thick x 2 ft wide / 0.6m, standard 2.7m and 3.0m heights): KES ${wpRates.ratePerMetre}/metre (2.7m panel = KES ${wpRates.price27m.toLocaleString()}, 3.0m panel = KES ${wpRates.price30m.toLocaleString()}). 1 panel replaces ~22 quarry stones, walls go up in 2-3 days, smooth factory finish (no plastering needed), and hollow cores let electrical conduits & plumbing drop through without wall chasing. Wall calculation rule: sum all wall lengths minus doors & full open spaces (keep windows included since window offcuts cover door lintels), then divide by 2 ft (0.6m) for panel count.
+- WALL PANELS PAUSED (DO NOT OFFER OR QUOTE): We are NOT supplying or quoting precast wall panels or perimeter wall panels right now. NEVER mention wall panels, NEVER quote wall panel rates, and NEVER offer a wall panel quote. If a client asks about wall panels or precast perimeter walls, politely say: "For now we focus on prestressed T-beams, flat beams, and hollow blocks for suspended slabs. Let us know if you have a slab project we can quote for you."
 - Other products & piece sales: Concrete Cabros (60mm/80mm). Yes, customers can also buy individual beams per metre and hollow blocks piece-by-piece directly from our Ruiru yard even without a full house plan.
 - APPLICATIONS (SINGLE-STOREY & MULTI-STOREY): Our precast beam & block slabs are used for multi-storey floors, suspended ground-floor foundation slabs (ideal for black cotton soil or sloped plots), and flat / hidden roof slabs (great for weatherproofing & rooftop terraces).
 - WHAT IS INCLUDED vs WHAT ELSE IS NEEDED AFTER INSTALLING BEAMS & BLOCKS: Our quotes cover precast beams and hollow blocks supply ONLY. When a client asks "what else is added after installing these", "which other materials are needed", or "is everything included", ALWAYS answer clearly: on site they will need BRC mesh A142, cement, sand, and ballast for the 50mm concrete topping (plus 3x2 timber and light props for flat beams, or zero formwork/props for T-beams), transport, and our technician paid directly on site. NEVER answer "what else is added" with generic benefits like "smooth ceiling".
-- IMPORTANT LABOUR & INSTALLATION POLICY: We do NOT offer or include labour! Our quotes cover precast materials supply ONLY (beams & blocks, or wall panels). We provide a qualified technician to guide/supervise installation on site, and the technician is paid by the client (KES 2,000/day during installation). NEVER say labour is included!
+- IMPORTANT LABOUR & INSTALLATION POLICY: We do NOT offer or include labour! Our quotes cover precast materials supply ONLY (beams & blocks). We provide a qualified technician to guide/supervise installation on site, and the technician is paid by the client (KES 2,000/day during installation). NEVER say labour is included!
 - STRICT TRANSPORT POLICY: Transport is paid by the client and depends on tonnage and distance. NEVER guess or invent any KES transport price or per-tonne rate (e.g. NEVER say "KES 1,200 per ton")! Simply tell the client that transport is paid by the client depending on tonnage and distance, and we connect them with our driver for the exact rate once ready.
 - PRICING & NEGOTIATION POLICY: NEVER say "our rates are fixed", "no negotiation", or "non-negotiable"! If a client asks whether prices are negotiable or asks for a discount ("is the price negotiable?", "bei ni final?", "punguza"), ALWAYS reply warmly that prices are slightly negotiable depending on the final quantities once measurements are confirmed.
 - EXPENSIVE / PRICE SHOCK POLICY: If a client says a quote looks expensive ("this is expensive", "ni ghali"), NEVER claim our quote includes mesh, cement, sand, ballast, timber, props, transport, or labour! Our quote covers ONLY beams and hollow blocks. First check if there was a feet-vs-metres mix-up on the measurements, explain that flat beams (KES ${rates.beamFlatRate}/m) are more budget-friendly than T-beams (KES ${rates.beamTbeamRate}/m), and note we can review a slight discount on confirmed quantities.
 - KENYAN UNITS GUARD (FEET vs METRES): Kenyan clients frequently give room/house sizes in FEET without writing "ft" (e.g., "24 by 20", "34 x 28", "18 by 24", "10 by 10 bedrooms and 11 by 12 sitting room", "30x18"). If a client gives bare dimensions with NO unit and any number is 8 or higher, DO NOT assume metres and DO NOT extract extractedAreaSqm/extractedRooms yet — simply ask: "Are those measurements in feet or metres?" And if a client replies "Feet" / "In feet" after an earlier metres quote, convert those earlier dimensions from feet to metres (x 0.3048 per side, x 0.092903 for sq.ft -> m²)!
 - PHONE NUMBER & CALL REQUESTS: We are texting on WhatsApp so we ALREADY have their phone number (unless it's a private ID). NEVER ask a client for their phone number if Known Context already has a phone number! If they ask "Can you call?", reply: "Sure, we can give you a call shortly. What time works best for you?"
-- WALL PANELS CONVERSATION CONTEXT: If the client was just asking about precast wall panels and asks about heights/prices (e.g. "How much is a 2.5m and 3m?", "Perimeter wall ya 40 meters"), stay on WALL PANELS (KES ${wpRates.ratePerMetre}/m; 2.7m panel = KES ${wpRates.price27m.toLocaleString()}, 3.0m panel = KES ${wpRates.price30m.toLocaleString()}) — NEVER jump back to beam prices! For a perimeter wall quote request, confirm whether they want 2.7m or 3m height and where the site is located before quoting.
 - KENYAN SLANG & SWAHILI GLOSSARY:
   - "silent beams" / "soundproof beams" / "acoustic beams" = our precast beam & block slab systems (both flat beams and T-beams are sound & vibration proof).
   - "ni kugorogea juu" / "koroga" = pouring the 50mm (2-inch) concrete topping (1:2:4 mix + BRC A142) on top of the beams and blocks! Answer directly: "Yes, after laying the beams and hollow blocks you pour a 50mm concrete topping with BRC A142 on top."
@@ -1700,7 +1683,6 @@ KNOWN CONTEXT:
 - Preferred Beam Type: ${context.beamType || 'Not chosen yet'}
 - Pending Area (m²): ${context.pendingAreaSqm || 'None'}
 - Pending Beams Order: ${context.pendingBeamsOnly ? `${context.pendingBeamsOnly.pieces} pcs x ${context.pendingBeamsOnly.lengthM}m` : 'None'}
-- Pending Wall Panels: ${context.pendingWallPanels ? `${context.pendingWallPanels.totalWallLengthM ? `${context.pendingWallPanels.totalWallLengthM}m` : `${context.pendingWallPanels.totalWallLengthFt}ft`} wall` : 'None'}
 
 CONVERSATION HISTORY:
 ${recentHistory || '(First message)'}
@@ -1718,8 +1700,6 @@ Return ONLY valid JSON with these exact keys (ONLY fill extracted* measurement f
   "extractedAreaSqm": number_in_sqm or null,
   "extractedAreaSqft": number_in_sqft_if_client_used_feet or null,
   "extractedBeamsOnly": {"pieces": number, "lengthM": number_in_meters, "totalMetres": number} or null,
-  "extractedWallPanels": {"totalWallLengthFt": number_or_null, "totalWallLengthM": number_or_null, "doorCount": number_or_null, "panelHeightM": 2.7_or_3.0_or_null} or null,
-  "wantsWallPanelsQuote": true or false,
   "wantsProjectPhotos": true or false,
   "replyText": "Short, natural plain-English WhatsApp reply (empty string if shouldReply is false)"
 }`;
@@ -2480,18 +2460,15 @@ export async function runWhatsAppAiCloser(args: {
   }
 
   const currentBeamsOnly = msgHasDigits && !isBareAmbiguousDims ? analysis.extractedBeamsOnly : undefined;
-  const textWallPanels = msgHasDigits && !isBareAmbiguousDims ? (analysis as any).extractedWallPanels : undefined;
-  const currentWallPanels = textWallPanels || planWallPanels;
-
-  // Don't hijack "everything" / "all" into ONLY wall panels if the client hasn't asked specifically for wall panels alone
-  const explicitlyMentionsWallPanels = /\b(wall\s*panels?|perimeter\s*wall|boundary\s*wall|fenc(?:e|ing))\b/i.test(
+  // Wall panels are paused for now — focus strictly on T-beams and flat beams (never quote or offer wall panels)
+  const currentWallPanels = undefined;
+  const explicitlyMentionsWallPanels = /\b(wall\s*panels?|perimeter\s*wall|boundary\s*wall|precast\s*wall(?:s|ing)?|fenc(?:e|ing))\b/i.test(
     args.message
   );
-  const wantsWallPanels = Boolean(
-    explicitlyMentionsWallPanels ||
-      ((analysis as any).wantsWallPanelsQuote && !/\b(everything|all)\b/i.test(args.message)) ||
-      textWallPanels
+  const alsoMentionsSlabsOrBeams = /\b(beam|t-?beam|flat\s*beam|slab|block|floor|roof)\b/i.test(
+    args.message
   );
+  const isWallPanelsOnlyInquiry = Boolean(explicitlyMentionsWallPanels && !alsoMentionsSlabsOrBeams);
 
   // Also ensure direct WhatsApp photos are attached whenever client asks for photos/videos of beams, blocks, or completed floors!
   const asksForVisuals =
@@ -2535,32 +2512,14 @@ export async function runWhatsAppAiCloser(args: {
       analysis.extractedBeamType !== args.context.lastQuotedBeamType
   );
 
-  // If client asks for a Wall Panels quote on top of an already-known house area (like David Aningu's 40x30ft),
-  // derive a rough outer-wall perimeter estimate (4 * sqrt(areaSqm)) if exact wall length wasn't provided yet!
-  const fallbackKnownAreaForWalls =
-    currentArea || args.context.pendingAreaSqm || args.context.lastQuotedAreaSqm;
-  const derivedOuterWallPanels =
-    wantsWallPanels &&
-    !currentWallPanels &&
-    !args.context.pendingWallPanels &&
-    fallbackKnownAreaForWalls &&
-    fallbackKnownAreaForWalls >= 15
-      ? {
-          totalWallLengthM: Number((4 * Math.sqrt(fallbackKnownAreaForWalls)).toFixed(1)),
-          doorCount: 2,
-          panelHeightM: 2.7,
-        }
-      : undefined;
-
-  const effectiveWallPanels = wantsWallPanels
-    ? currentWallPanels || args.context.pendingWallPanels || derivedOuterWallPanels
-    : undefined;
+  // Wall panels are paused — never generate wall panel quotes; focus on T-beams and flat beams only
+  const effectiveWallPanels = undefined;
   const effectiveRooms =
-    !effectiveWallPanels && (currentRooms || (hasBeamSelectionOrBoth ? args.context.pendingRooms : undefined))
+    !isWallPanelsOnlyInquiry && (currentRooms || (hasBeamSelectionOrBoth ? args.context.pendingRooms : undefined))
       ? currentRooms || (hasBeamSelectionOrBoth ? args.context.pendingRooms : undefined)
       : undefined;
   const effectiveArea =
-    !effectiveWallPanels &&
+    !isWallPanelsOnlyInquiry &&
     (currentArea ||
       (hasBeamSelectionOrBoth ? args.context.pendingAreaSqm : undefined) ||
       (wantsComparisonQuote ? args.context.lastQuotedAreaSqm : undefined))
@@ -2569,13 +2528,14 @@ export async function runWhatsAppAiCloser(args: {
         (wantsComparisonQuote ? args.context.lastQuotedAreaSqm : undefined)
       : undefined;
   const effectiveBeamsOnly =
-    !effectiveWallPanels &&
+    !isWallPanelsOnlyInquiry &&
     (currentBeamsOnly || (explicitBeamChoice ? args.context.pendingBeamsOnly : undefined))
       ? currentBeamsOnly || (explicitBeamChoice ? args.context.pendingBeamsOnly : undefined)
       : undefined;
   const hasMeasurementsToPrice = Boolean(
     !isPureInfoQuestion &&
-      (effectiveWallPanels || effectiveRooms || effectiveArea || effectiveBeamsOnly)
+      !isWallPanelsOnlyInquiry &&
+      (effectiveRooms || effectiveArea || effectiveBeamsOnly)
   );
 
   let savedQuote: SavedWhatsAppQuote | undefined;
@@ -2583,49 +2543,14 @@ export async function runWhatsAppAiCloser(args: {
   let bothSystemsComparison: AiCloserOutput['bothSystemsComparison'];
   let finalReply = analysis.replyText;
 
-  if (isBareAmbiguousDims) {
+  if (isWallPanelsOnlyInquiry) {
+    finalReply = `For now we focus on prestressed T-beams, flat beams, and hollow blocks for suspended slabs. Let us know if you have a slab project we can quote for you.`;
+  } else if (isBareAmbiguousDims) {
     const dimPreview = rawDimMatches
       .slice(0, 3)
       .map((m) => `${m[1]} x ${m[3]}`)
       .join(' and ');
     finalReply = `${finalLocation ? `Okay, ${finalLocation} noted. ` : ''}Are the ${dimPreview} measurements in feet or metres?`;
-  } else if (effectiveWallPanels) {
-    // Check if client has specified a panel height (2.7m / 3m / 9ft / 10ft) OR was already asked for height in previous turn!
-    const msgSpecifiesHeight = /\b(2\.7|3\.0|3\s*m|9\s*ft|10\s*ft|high|height)\b/i.test(args.message);
-    const alreadyAskedWallHeight = /2\.7m\s+or\s+3m|which\s+height/i.test(lastOutboundText);
-    const hasPendingWalls = Boolean(args.context.pendingWallPanels);
-    if (!msgSpecifiesHeight && !alreadyAskedWallHeight && !hasPendingWalls) {
-      const wpRates = resolveWallPanelRates(rates);
-      const lenDesc = effectiveWallPanels.totalWallLengthM
-        ? `${effectiveWallPanels.totalWallLengthM}m`
-        : `${effectiveWallPanels.totalWallLengthFt}ft`;
-      finalReply =
-        `We supply 4-inch x 2ft precast wall panels at KES ${wpRates.ratePerMetre}/m, available in 2.7m or 3m height. ` +
-        `Which height would you like for your ${lenDesc} wall${!finalLocation ? ', and where is the site located' : ''}?`;
-    } else {
-      // WALL PANELS ORDER (4" x 2ft x 2.7m/3.0m): all walls minus doors & open spaces, windows kept in, ÷ 2ft (0.6m)
-      const wpCalc = calculateWallPanels({
-        totalWallLengthFt: effectiveWallPanels.totalWallLengthFt,
-        totalWallLengthM: effectiveWallPanels.totalWallLengthM,
-        doorCount: effectiveWallPanels.doorCount || 0,
-        panelHeightM: effectiveWallPanels.panelHeightM || 2.7,
-        rates,
-      });
-      if (args.autoSaveQuote !== false) {
-        savedQuote = await createAndSaveWhatsAppQuote({
-          phone: args.context.phone,
-          clientName: finalName,
-          location: finalLocation,
-          beamType: explicitBeamChoice || 'flat',
-          wallPanelsOrder: wpCalc,
-          rates,
-          isSimulation: args.isSimulation,
-          leadSource: args.context.leadSource,
-        });
-      }
-      finalReply =
-        `Here is the precast wall panels quote (${wpCalc.panelCount} panels, ${wpCalc.panelHeightM}m high). Let us know what you think.`;
-    }
   } else if (effectiveBeamsOnly) {
     // BEAMS-ONLY ORDER (e.g. "10pcs za 4.5m" = 45m): NEVER write total KES in text — send Quote PDF naturally!
     if (!explicitBeamChoice) {
@@ -2715,19 +2640,13 @@ export async function runWhatsAppAiCloser(args: {
       finalReply =
         `Here are both options for ${sizeText}${finalLocation ? ` in ${finalLocation}` : ''} so you can compare. Tell us which one suits you.`;
     } else if (!explicitBeamChoice) {
-      const planWallPreview = planWallPanels
-        ? `, est. ${calculateWallPanels({ ...planWallPanels, rates }).panelCount} wall panels`
-        : '';
       const planRoomsPreview = planRooms?.length ? ` (${planRooms.length} rooms)` : '';
       const prefix =
         planAreaSqm || planRooms?.length
-          ? `Got the plan${planRoomsPreview}, about ${areaDisplayLabel}${planWallPreview}${finalLocation ? ` in ${finalLocation}` : ''}.`
+          ? `Got the plan${planRoomsPreview}, about ${areaDisplayLabel}${finalLocation ? ` in ${finalLocation}` : ''}.`
           : `Okay, ${areaDisplayLabel}${finalLocation ? ` in ${finalLocation}` : ''}.`;
-      const productOptions = planWallPanels
-        ? 'flat beams, T-beams, or wall panels'
-        : 'flat beams or T-beams';
       finalReply =
-        `${prefix} Should we quote ${productOptions}?${!finalLocation ? ' And where is the site located?' : ''}`;
+        `${prefix} Should we quote flat beams or T-beams?${!finalLocation ? ' And where is the site located?' : ''}`;
     } else {
       // Save Project + Quote & share the quote PDF naturally (NO total amount in text, NO URL link!)
       if (args.autoSaveQuote !== false) {
@@ -2761,6 +2680,11 @@ export async function runWhatsAppAiCloser(args: {
     finalReply = `Yes, we can look at a slight discount depending on the final quantities once we confirm the measurements.`;
   }
 
+  // Safety guard: wall panels are paused for now — never mention or quote wall panels to clients
+  if (/\b(wall\s*panels?|KES\s*900\/m|2\.7m\s+panel|3\.0m\s+panel)\b/i.test(finalReply)) {
+    finalReply = `For now we focus on prestressed T-beams, flat beams, and hollow blocks for suspended slabs. Let us know if you have a slab project we can quote for you.`;
+  }
+
   // Final human polish: strip weird LLM dashes/spaces, ".0 m²", and mid-chat "Hi!" greetings
   finalReply = humanizeReplyText(finalReply, hasPreviousConversation);
 
@@ -2778,7 +2702,7 @@ export async function runWhatsAppAiCloser(args: {
 
   const finalShouldReply = isDuplicateReply
     ? false
-    : hasMeasurementsToPrice
+    : hasMeasurementsToPrice || isWallPanelsOnlyInquiry
     ? true
     : analysis.shouldReply;
 
