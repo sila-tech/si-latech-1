@@ -145,12 +145,12 @@ export async function runCloudBossCommand(
         `Live SilaPrecast Rates:\n` +
         `- Flat Beams: KES ${r.beamFlatRate}/m | Blocks: KES ${r.blockFlatRate} | Margin: ${r.flatProfitMarginPercentage ?? r.profitMarginPercentage}%\n` +
         `- T-Beams: KES ${r.beamTbeamRate}/m | Blocks: KES ${r.blockTbeamRate} | Margin: ${r.tbeamProfitMarginPercentage ?? r.profitMarginPercentage}%\n` +
-        `- Wall Panels: KES ${wp.ratePerMetre}/m (2.7m = KES ${wp.price27m}, 3.0m = KES ${wp.price30m}) | Margin: ${wp.marginPct}%`,
+        `- Wall Panels: KES ${wp.ratePerMetre}/m (2.7m = KES ${wp.price27m}, 3.0m = KES ${wp.price30m}) | H-Columns: KES ${wp.hColumnRate.toLocaleString()} | C-Channels (2m): KES ${wp.cChannelRate.toLocaleString()}`,
     };
   }
 
   // 4. UPDATE LIVE RATE / MARGIN
-  const setMatch = cmd.match(/^set\s+(flat|tbeam|flatblock|tbeamblock|wall|flatmargin|tbeammargin|wallmargin)\s+(\d+(?:\.\d+)?)$/i);
+  const setMatch = cmd.match(/^set\s+(flat|tbeam|flatblock|tbeamblock|wall|hcolumn|cchannel|flatmargin|tbeammargin|wallmargin)\s+(\d+(?:\.\d+)?)$/i);
   if (setMatch) {
     const fieldKeyMap: Record<string, { field: string; label: string; unit: string }> = {
       flat: { field: 'beamFlatRate', label: 'Flat Beam Rate', unit: 'KES/m' },
@@ -158,6 +158,8 @@ export async function runCloudBossCommand(
       flatblock: { field: 'blockFlatRate', label: 'Flat Block Rate', unit: 'KES/pc' },
       tbeamblock: { field: 'blockTbeamRate', label: 'T-Beam Block Rate', unit: 'KES/pc' },
       wall: { field: 'wallPanelRate', label: 'Wall Panel Rate', unit: 'KES/m' },
+      hcolumn: { field: 'hColumnRate', label: 'H-Column Rate (Perimeter)', unit: 'KES/pc' },
+      cchannel: { field: 'cChannelRate', label: 'C-Channel Rate (House 2m)', unit: 'KES/pc' },
       flatmargin: { field: 'flatProfitMarginPercentage', label: 'Flat Beam Margin', unit: '%' },
       tbeammargin: { field: 'tbeamProfitMarginPercentage', label: 'T-Beam Margin', unit: '%' },
       wallmargin: { field: 'wallPanelProfitMarginPercentage', label: 'Wall Panel Margin', unit: '%' },

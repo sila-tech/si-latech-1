@@ -105,8 +105,15 @@ export interface WhatsAppThread {
   pendingRooms?: Array<{ name: string; length: number; width: number }> | null;
   pendingBeamsOnly?: { pieces: number; lengthM: number; totalMetres: number } | null;
   pendingWallPanels?: {
+    wallMode?: 'house' | 'perimeter';
     totalWallLengthFt?: number;
     totalWallLengthM?: number;
+    plotLengthFt?: number;
+    plotWidthFt?: number;
+    plotLengthM?: number;
+    plotWidthM?: number;
+    sidesCount?: number;
+    gateWidthM?: number;
     doorCount?: number;
     panelHeightM?: number;
   } | null;

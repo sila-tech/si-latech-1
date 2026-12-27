@@ -46,11 +46,11 @@ const PRODUCT_CARDS = [
     cta: 'Calculate Now',
   },
   {
-    title: 'Concrete Cabros',
-    badge: '60mm & 80mm · Paving Blocks',
+    title: 'Wall Panels (House & Fence)',
+    badge: 'C-Channels & H-Columns · KES 900/m',
     image: '/visuals/meta-1x1/tbeam-cross-section.jpg',
-    href: '#inspection',
-    cta: 'Request Quote',
+    href: '#marketplace',
+    cta: 'View Wall Panels',
   },
 ];
 
@@ -98,7 +98,7 @@ export function TradeHeroBanner() {
             Kenya&apos;s Trusted Precast Slab &amp; Beam Specialists
           </h1>
           <p className="text-sm sm:text-base text-slate-200 leading-relaxed">
-            Prestressed T-Beams, Flat Beams &amp; Hollow Blocks — delivered nationwide from Ruiru.
+            Prestressed T-Beams, Flat Beams, Hollow Blocks &amp; Precast Wall Panels — delivered nationwide from Ruiru.
           </p>
           <div className="flex flex-wrap items-center gap-3 pt-2">
             <a

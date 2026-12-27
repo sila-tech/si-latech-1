@@ -170,22 +170,42 @@ export const DEFAULT_PRODUCTS: ProductItem[] = [
   },
   {
     id: 'precast-wall-panels',
-    name: 'Precast Concrete Wall Panels',
+    name: 'Precast House Wall Panels + C-Channels',
     category: 'wall-panels',
-    badge: 'Rapid Construction',
+    badge: 'House Walling · Vertical',
     badgeColor: 'bg-cyan-600 text-white font-bold',
     price: 'KES 900',
-    unit: 'per linear metre (2.7m = KES 2,430 · 3.0m = KES 2,700)',
+    unit: 'per m (2.7m = KES 2,430 · 3.0m = KES 2,700 · C-Channel 2m = KES 1,100)',
     image: '/visuals/banner-architecture.jpg',
-    description: '4-inch thick x 2ft wide (0.6m) hollow-core precast wall panels in standard 2.7m and 3.0m lengths. Replaces ~22 quarry stones per panel, installs in 2-3 days with smooth finish (no plastering) and hollow cores for electrical/plumbing.',
-    highlight: '4" x 2ft (2.7m / 3.0m) · No plastering · 3x faster than quarry stone',
+    description: '4-inch thick x 2ft wide (0.6m) vertical hollow-core precast panels for rapid house walling (2.7m & 3.0m heights), tied across the top with 2.0m C-Channels (KES 1,100 each). Smooth factory finish with hollow cores for electrical & plumbing.',
+    highlight: 'Vertical 4" x 2ft panels + 2m C-Channels · No plastering · 3x faster than stone',
     order: 8,
     specs: [
-      { label: 'Dimensions', value: '4" (100mm) thick x 2ft (0.6m) wide · 2.7m & 3.0m heights' },
-      { label: 'Unit Rate', value: 'KES 900/m (2.7m panel = KES 2,430 · 3.0m = KES 2,700)' },
-      { label: 'Finish', value: 'Smooth factory finish ready for skim/paint (no plastering)' },
-      { label: 'Services', value: 'Hollow cores for electrical conduits & plumbing without chasing' },
-      { label: 'Speed & Weight', value: '1 panel replaces ~22 quarry stones · 2-3 days walling' },
+      { label: 'Panel Size', value: '4" (100mm) thick x 2ft (0.6m) wide · 2.7m & 3.0m heights' },
+      { label: 'Panel Rate', value: 'KES 900/m (2.7m = KES 2,430 · 3.0m = KES 2,700)' },
+      { label: 'Top Tie C-Channels', value: '2.0m length @ KES 1,100 / pc (ties panel tops across the house)' },
+      { label: 'Finish & Services', value: 'Smooth finish (no plastering) · Hollow cores for conduits/plumbing' },
+      { label: 'Speed', value: '1 panel replaces ~22 quarry stones · 2-3 days walling' },
+    ],
+  },
+  {
+    id: 'precast-perimeter-wall',
+    name: 'Precast Perimeter Wall + H-Columns',
+    category: 'wall-panels',
+    badge: 'Fencing · Horizontal',
+    badgeColor: 'bg-emerald-700 text-white font-bold',
+    price: 'KES 900',
+    unit: 'per m panel + H-Columns KES 3,500 / pc',
+    image: '/visuals/tbeam-site-2.jpg',
+    description: 'Fast, secure precast perimeter fencing laid horizontally between vertical precast H-Columns spaced every 3.0m. Each 3.0m section carries 4 horizontal panels (~2.4m / 8ft high), with 2 H-Columns placed at every 90-degree corner up to the gate.',
+    highlight: '3.0m sections × 4 panels (~8ft high) + Precast H-Columns @ KES 3,500',
+    order: 9,
+    specs: [
+      { label: 'Section Spacing', value: '3.0m between H-Columns (4 horizontal panels per section)' },
+      { label: 'Wall Height', value: '~2.4m (8ft) standard (4 panels x 2ft)' },
+      { label: 'Panel Rate', value: 'KES 900/m (3.0m horizontal panel = KES 2,700)' },
+      { label: 'Precast H-Columns', value: 'KES 3,500 / pc (2 at every 90° corner, counted up to gate)' },
+      { label: 'Installation', value: 'No stone dressing · Clean modern boundary wall in days' },
     ],
   },
 ];
@@ -201,6 +221,8 @@ export function applyLivePricingToProducts(
     blockFlatRate?: number;
     blockTbeamRate?: number;
     wallPanelRate?: number;
+    hColumnRate?: number;
+    cChannelRate?: number;
   } | null
 ): ProductItem[] {
   const flatBeam = rates?.beamFlatRate || 520;
@@ -208,6 +230,8 @@ export function applyLivePricingToProducts(
   const flatBlock = rates?.blockFlatRate || 85;
   const tBlock = rates?.blockTbeamRate || 100;
   const wallPanel = rates?.wallPanelRate || 900;
+  const hColumn = rates?.hColumnRate || 3500;
+  const cChannel = rates?.cChannelRate || 1100;
   const panel27 = Math.round(wallPanel * 2.7);
   const panel30 = Math.round(wallPanel * 3.0);
 
@@ -281,7 +305,24 @@ export function applyLivePricingToProducts(
         }),
       };
     }
-    // 5. Precast Wall Panels
+    // 5A. Precast Perimeter Wall + H-Columns
+    if (p.id === 'precast-perimeter-wall') {
+      return {
+        ...p,
+        price: `KES ${wallPanel.toLocaleString()}`,
+        unit: `per m panel + H-Columns KES ${hColumn.toLocaleString()} / pc`,
+        specs: (p.specs || []).map((s) => {
+          if (s.label === 'Panel Rate') {
+            return { ...s, value: `KES ${wallPanel.toLocaleString()}/m (3.0m horizontal panel = KES ${panel30.toLocaleString()})` };
+          }
+          if (s.label === 'Precast H-Columns') {
+            return { ...s, value: `KES ${hColumn.toLocaleString()} / pc (2 at every 90° corner, counted up to gate)` };
+          }
+          return s;
+        }),
+      };
+    }
+    // 5B. Precast House Wall Panels + C-Channels
     if (
       p.id === 'precast-wall-panels' ||
       p.category === 'wall-panels' ||
@@ -290,12 +331,18 @@ export function applyLivePricingToProducts(
       return {
         ...p,
         price: `KES ${wallPanel.toLocaleString()}`,
-        unit: `per linear metre (2.7m = KES ${panel27.toLocaleString()} · 3.0m = KES ${panel30.toLocaleString()})`,
+        unit: `per m (2.7m = KES ${panel27.toLocaleString()} · 3.0m = KES ${panel30.toLocaleString()} · C-Channel 2m = KES ${cChannel.toLocaleString()})`,
         specs: (p.specs || []).map((s) => {
-          if (s.label === 'Unit Rate') {
+          if (s.label === 'Unit Rate' || s.label === 'Panel Rate') {
             return {
               ...s,
-              value: `KES ${wallPanel.toLocaleString()}/m (2.7m panel = KES ${panel27.toLocaleString()} · 3.0m = KES ${panel30.toLocaleString()})`,
+              value: `KES ${wallPanel.toLocaleString()}/m (2.7m = KES ${panel27.toLocaleString()} · 3.0m = KES ${panel30.toLocaleString()})`,
+            };
+          }
+          if (s.label === 'Top Tie C-Channels') {
+            return {
+              ...s,
+              value: `2.0m length @ KES ${cChannel.toLocaleString()} / pc (ties panel tops across the house)`,
             };
           }
           return s;

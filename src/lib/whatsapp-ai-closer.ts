@@ -58,8 +58,15 @@ export interface ThreadLeadContext {
   pendingRooms?: Array<{ name: string; length: number; width: number }>;
   pendingBeamsOnly?: { pieces: number; lengthM: number; totalMetres: number };
   pendingWallPanels?: {
+    wallMode?: 'house' | 'perimeter';
     totalWallLengthFt?: number;
     totalWallLengthM?: number;
+    plotLengthFt?: number;
+    plotWidthFt?: number;
+    plotLengthM?: number;
+    plotWidthM?: number;
+    sidesCount?: number;
+    gateWidthM?: number;
     doorCount?: number;
     panelHeightM?: number;
   };
@@ -103,8 +110,15 @@ export interface AiCloserOutput {
   extractedAreaSqm?: number;
   extractedBeamsOnly?: { pieces: number; lengthM: number; totalMetres: number };
   extractedWallPanels?: {
+    wallMode?: 'house' | 'perimeter';
     totalWallLengthFt?: number;
     totalWallLengthM?: number;
+    plotLengthFt?: number;
+    plotWidthFt?: number;
+    plotLengthM?: number;
+    plotWidthM?: number;
+    sidesCount?: number;
+    gateWidthM?: number;
     doorCount?: number;
     panelHeightM?: number;
   };
@@ -140,6 +154,8 @@ export async function loadLivePricingRates(): Promise<Record<string, number>> {
     wallPanelBuyRate: 650,
     wallPanelProfitMarginPercentage: 0,
     wallPanelWeightKgPerM: 50,
+    hColumnRate: 3500,
+    cChannelRate: 1100,
     cementRate: 800,
     sandRate: 3000,
     ballastRate: 3200,
@@ -523,7 +539,7 @@ function regexFallbackAnalyze(
       extractedName,
       extractedLocation: extractedLocation || historyLocation,
       extractedBeamType,
-      replyText: `We supply flat precast beams, prestressed T-beams, hollow blocks, and cabros. What are you working on?`,
+      replyText: `We supply flat precast beams, prestressed T-beams, hollow blocks, precast wall panels (house walling and perimeter fences), and cabros. What are you working on?`,
     };
   }
 
@@ -849,7 +865,30 @@ function regexFallbackAnalyze(
     };
   }
 
-  if (/\b(wall\s*panels?|perimeter\s*wall|boundary\s*wall|fenc\w*)\b/i.test(lower) && !/\b(beam|t-?beam|flat\s*beam|slab|block)\b/i.test(lower)) {
+  if (/\b(wall\s*panels?|perimeter\s*wall|boundary\s*wall|fenc\w*|h[-\s]?columns?|c[-\s]?channels?)\b/i.test(lower) && !/\b(beam|t-?beam|flat\s*beam|slab|block)\b/i.test(lower)) {
+    const wp = resolveWallPanelRates(rates);
+    if (/\b(perimeter|boundary|fenc\w*|compound|plot|gate|h[-\s]?columns?)\b/i.test(lower)) {
+      return {
+        intent: 'PRODUCT_INFO',
+        shouldReply: true,
+        confidence: 'high',
+        extractedName,
+        extractedLocation: extractedLocation || historyLocation,
+        extractedBeamType,
+        replyText: `Yes, we supply precast perimeter walls: 3m sections with 4 horizontal panels at KES ${wp.ratePerMetre}/m plus H-columns at KES ${wp.hColumnRate.toLocaleString()} each (2 at every corner, counted up to the gate). Share your plot size or wall length and where the site is located so we can quote.`,
+      };
+    }
+    if (/\b(house|room|bedsitter|bungalow|c[-\s]?channels?|partition)\b/i.test(lower)) {
+      return {
+        intent: 'PRODUCT_INFO',
+        shouldReply: true,
+        confidence: 'high',
+        extractedName,
+        extractedLocation: extractedLocation || historyLocation,
+        extractedBeamType,
+        replyText: `Yes, we supply precast house wall panels (4" x 2ft in 2.7m or 3m height) at KES ${wp.ratePerMetre}/m plus 2m C-channels at KES ${wp.cChannelRate.toLocaleString()} each to tie the tops together. Share your house plan or wall length and where the site is located.`,
+      };
+    }
     return {
       intent: 'PRODUCT_INFO',
       shouldReply: true,
@@ -857,7 +896,7 @@ function regexFallbackAnalyze(
       extractedName,
       extractedLocation: extractedLocation || historyLocation,
       extractedBeamType,
-      replyText: `For now we focus on prestressed T-beams, flat beams, and hollow blocks for suspended slabs. Let us know if you have a slab project we can quote for you.`,
+      replyText: `Yes, our precast wall panels are KES ${wp.ratePerMetre}/m. Are they for house walling (vertical panels + C-channels at KES ${wp.cChannelRate.toLocaleString()}) or a perimeter wall / fence (horizontal panels + H-columns at KES ${wp.hColumnRate.toLocaleString()})?`,
     };
   }
 
@@ -1364,7 +1403,9 @@ export async function createAndSaveWhatsAppQuote(args: {
     projectName: args.location
       ? `${args.clientName || 'WhatsApp Client'} — ${args.location}`
       : args.wallPanelsOrder
-      ? `Wall Panels (${args.wallPanelsOrder.panelCount} pcs x ${args.wallPanelsOrder.panelHeightM}m) — ${args.clientName || args.phone}`
+      ? args.wallPanelsOrder.wallMode === 'perimeter'
+        ? `Perimeter Wall (${args.wallPanelsOrder.sectionCount || Math.ceil(args.wallPanelsOrder.panelCount / 4)} sections, ${args.wallPanelsOrder.panelCount} panels + ${args.wallPanelsOrder.accessoryCount} H-Columns) — ${args.clientName || args.phone}`
+        : `House Walling (${args.wallPanelsOrder.panelCount} pcs x ${args.wallPanelsOrder.panelHeightM}m + ${args.wallPanelsOrder.accessoryCount} C-Channels) — ${args.clientName || args.phone}`
       : args.beamsOnlyOrder
       ? `Beams Order (${args.beamsOnlyOrder.pieces}×${args.beamsOnlyOrder.lengthM}m) — ${args.clientName || args.phone}`
       : `WhatsApp Quote — ${args.clientName || args.phone}`,
@@ -1572,8 +1613,15 @@ async function callGroqCloser(
   extractedAreaSqft?: number;
   extractedBeamsOnly?: { pieces: number; lengthM: number; totalMetres: number };
   extractedWallPanels?: {
+    wallMode?: 'house' | 'perimeter';
     totalWallLengthFt?: number;
     totalWallLengthM?: number;
+    plotLengthFt?: number;
+    plotWidthFt?: number;
+    plotLengthM?: number;
+    plotWidthM?: number;
+    sidesCount?: number;
+    gateWidthM?: number;
     doorCount?: number;
     panelHeightM?: number;
   };
@@ -1636,11 +1684,17 @@ LIVE SILAPRECAST RATES (always up to date from Firestore):
 - Flat Precast Beams (150mm): KES ${rates.beamFlatRate}/metre | 120mm Hollow Blocks: KES ${rates.blockFlatRate} each | Supply estimate: ~KES ${flatSupply.toLocaleString()}/m² | Spans up to 6.0m, no trappers, light props, smooth level ceiling.
 - Prestressed T-Beams (150mm, C50/60, BS 8110): KES ${rates.beamTbeamRate}/metre | 150mm Hollow Blocks: KES ${rates.blockTbeamRate} each | Supply estimate: ~KES ${tbeamSupply.toLocaleString()}/m² | Zero formwork, zero props; single T-beams span up to 4.2m, and for spans above 4.2m we double the T-beams.
 - HOW BEAMS & HOLLOW BLOCKS SIT: Prestressed beams span across the supporting walls/ring beams, and the hollow infill blocks sit BETWEEN the beams (resting on the beam ledges/edges) to form the suspended slab deck — NEVER say hollow blocks sit under the beams or on the ground!
-- WALL PANELS PAUSED (DO NOT OFFER OR QUOTE): We are NOT supplying or quoting precast wall panels or perimeter wall panels right now. NEVER mention wall panels, NEVER quote wall panel rates, and NEVER offer a wall panel quote. If a client asks about wall panels or precast perimeter walls, politely say: "For now we focus on prestressed T-beams, flat beams, and hollow blocks for suspended slabs. Let us know if you have a slab project we can quote for you."
+- PRECAST WALL PANELS — TWO DISTINCT SYSTEMS (NEVER CONFUSE THEM WITH EACH OTHER OR WITH SLABS!):
+  1) HOUSE WALLING (Vertical Panels + C-Channels): 4" x 2ft (0.6m wide) panels standing vertically in 2.7m or 3.0m height at KES ${wpRates.ratePerMetre}/m (2.7m panel = KES ${wpRates.price27m.toLocaleString()}, 3.0m panel = KES ${wpRates.price30m.toLocaleString()}), PLUS 2.0m C-Channels at KES ${wpRates.cChannelRate.toLocaleString()} each that cover the tops of the panels across the house to hold them together. Calculation: sum all wall lengths minus doors & full open spaces (keep windows included), divide by 2ft (0.6m) for panel count; C-channels = ceil(total wall length in m ÷ 2m).
+  2) PERIMETER WALL / FENCE (Horizontal Panels + H-Columns): H-Columns spaced every 3.0m at KES ${wpRates.hColumnRate.toLocaleString()} each (2 H-columns are placed at every 90-degree corner, counted right up to the gate opening). Each 3.0m section carries 4 horizontal 3.0m panels (~2.4m / 8ft high = 12 linear m per section) at KES ${wpRates.ratePerMetre}/m (KES ${wpRates.price30m.toLocaleString()}/panel).
+  - ZERO-CONFUSION WALL PANELS RULE:
+    - If a client asks generically about "wall panels" without saying whether it's for a house or a fence/perimeter wall, ALWAYS ask first: "Are the wall panels for house walling or a perimeter wall / fence?"
+    - For a plot size like "50x100" or "100x100ft including gate" for a PERIMETER WALL, NEVER treat it as slab area — treat it as perimeter wall sides (plotLengthFt, plotWidthFt, wallMode: "perimeter")!
+    - For house walling, confirm 2.7m or 3.0m height and site location if not yet stated.
 - Other products & piece sales: Concrete Cabros (60mm/80mm). Yes, customers can also buy individual beams per metre and hollow blocks piece-by-piece directly from our Ruiru yard even without a full house plan.
 - APPLICATIONS (SINGLE-STOREY & MULTI-STOREY): Our precast beam & block slabs are used for multi-storey floors, suspended ground-floor foundation slabs (ideal for black cotton soil or sloped plots), and flat / hidden roof slabs (great for weatherproofing & rooftop terraces).
 - WHAT IS INCLUDED vs WHAT ELSE IS NEEDED AFTER INSTALLING BEAMS & BLOCKS: Our quotes cover precast beams and hollow blocks supply ONLY. When a client asks "what else is added after installing these", "which other materials are needed", or "is everything included", ALWAYS answer clearly: on site they will need BRC mesh A142, cement, sand, and ballast for the 50mm concrete topping (plus 3x2 timber and light props for flat beams, or zero formwork/props for T-beams), transport, and our technician paid directly on site. NEVER answer "what else is added" with generic benefits like "smooth ceiling".
-- IMPORTANT LABOUR & INSTALLATION POLICY: We do NOT offer or include labour! Our quotes cover precast materials supply ONLY (beams & blocks). We provide a qualified technician to guide/supervise installation on site, and the technician is paid by the client (KES 2,000/day during installation). NEVER say labour is included!
+- IMPORTANT LABOUR & INSTALLATION POLICY: We do NOT offer or include labour! Our quotes cover precast materials supply ONLY (beams & blocks, or wall panels with H-columns/C-channels). We provide a qualified technician to guide/supervise installation on site, and the technician is paid by the client (KES 2,000/day during installation). NEVER say labour is included!
 - STRICT TRANSPORT POLICY: Transport is paid by the client and depends on tonnage and distance. NEVER guess or invent any KES transport price or per-tonne rate (e.g. NEVER say "KES 1,200 per ton")! Simply tell the client that transport is paid by the client depending on tonnage and distance, and we connect them with our driver for the exact rate once ready.
 - PRICING & NEGOTIATION POLICY: NEVER say "our rates are fixed", "no negotiation", or "non-negotiable"! If a client asks whether prices are negotiable or asks for a discount ("is the price negotiable?", "bei ni final?", "punguza"), ALWAYS reply warmly that prices are slightly negotiable depending on the final quantities once measurements are confirmed.
 - EXPENSIVE / PRICE SHOCK POLICY: If a client says a quote looks expensive ("this is expensive", "ni ghali"), NEVER claim our quote includes mesh, cement, sand, ballast, timber, props, transport, or labour! Our quote covers ONLY beams and hollow blocks. First check if there was a feet-vs-metres mix-up on the measurements, explain that flat beams (KES ${rates.beamFlatRate}/m) are more budget-friendly than T-beams (KES ${rates.beamTbeamRate}/m), and note we can review a slight discount on confirmed quantities.
@@ -1699,6 +1753,7 @@ KNOWN CONTEXT:
 - Preferred Beam Type: ${context.beamType || 'Not chosen yet'}
 - Pending Area (m²): ${context.pendingAreaSqm || 'None'}
 - Pending Beams Order: ${context.pendingBeamsOnly ? `${context.pendingBeamsOnly.pieces} pcs x ${context.pendingBeamsOnly.lengthM}m` : 'None'}
+- Pending Wall Panels: ${context.pendingWallPanels ? `${context.pendingWallPanels.wallMode || 'house'} wall (${context.pendingWallPanels.plotLengthFt ? `${context.pendingWallPanels.plotLengthFt}x${context.pendingWallPanels.plotWidthFt}ft plot` : context.pendingWallPanels.totalWallLengthM ? `${context.pendingWallPanels.totalWallLengthM}m` : `${context.pendingWallPanels.totalWallLengthFt}ft`})` : 'None'}
 
 CONVERSATION HISTORY:
 ${recentHistory || '(First message)'}
@@ -1716,6 +1771,8 @@ Return ONLY valid JSON with these exact keys (ONLY fill extracted* measurement f
   "extractedAreaSqm": number_in_sqm or null,
   "extractedAreaSqft": number_in_sqft_if_client_used_feet or null,
   "extractedBeamsOnly": {"pieces": number, "lengthM": number_in_meters, "totalMetres": number} or null,
+  "extractedWallPanels": {"wallMode": "house" | "perimeter", "totalWallLengthFt": number_or_null, "totalWallLengthM": number_or_null, "plotLengthFt": number_or_null, "plotWidthFt": number_or_null, "plotLengthM": number_or_null, "plotWidthM": number_or_null, "sidesCount": number_or_null, "gateWidthM": number_or_null, "doorCount": number_or_null, "panelHeightM": 2.7_or_3.0_or_null} or null,
+  "wantsWallPanelsQuote": true or false,
   "wantsProjectPhotos": true or false,
   "replyText": "Short, natural plain-English WhatsApp reply (empty string if shouldReply is false)"
 }`;
@@ -1785,8 +1842,12 @@ Return ONLY valid JSON with these exact keys (ONLY fill extracted* measurement f
         const wallPanelsRaw = parsed.extractedWallPanels;
         const extractedWallPanels =
           wallPanelsRaw &&
-          (Number(wallPanelsRaw.totalWallLengthFt) > 0 || Number(wallPanelsRaw.totalWallLengthM) > 0)
+          (Number(wallPanelsRaw.totalWallLengthFt) > 0 ||
+            Number(wallPanelsRaw.totalWallLengthM) > 0 ||
+            (Number(wallPanelsRaw.plotLengthFt) > 0 && Number(wallPanelsRaw.plotWidthFt) > 0) ||
+            (Number(wallPanelsRaw.plotLengthM) > 0 && Number(wallPanelsRaw.plotWidthM) > 0))
             ? {
+                wallMode: (wallPanelsRaw.wallMode === 'perimeter' ? 'perimeter' : 'house') as 'house' | 'perimeter',
                 totalWallLengthFt:
                   Number(wallPanelsRaw.totalWallLengthFt) > 0
                     ? Number(wallPanelsRaw.totalWallLengthFt)
@@ -1794,6 +1855,30 @@ Return ONLY valid JSON with these exact keys (ONLY fill extracted* measurement f
                 totalWallLengthM:
                   Number(wallPanelsRaw.totalWallLengthM) > 0
                     ? Number(wallPanelsRaw.totalWallLengthM)
+                    : undefined,
+                plotLengthFt:
+                  Number(wallPanelsRaw.plotLengthFt) > 0
+                    ? Number(wallPanelsRaw.plotLengthFt)
+                    : undefined,
+                plotWidthFt:
+                  Number(wallPanelsRaw.plotWidthFt) > 0
+                    ? Number(wallPanelsRaw.plotWidthFt)
+                    : undefined,
+                plotLengthM:
+                  Number(wallPanelsRaw.plotLengthM) > 0
+                    ? Number(wallPanelsRaw.plotLengthM)
+                    : undefined,
+                plotWidthM:
+                  Number(wallPanelsRaw.plotWidthM) > 0
+                    ? Number(wallPanelsRaw.plotWidthM)
+                    : undefined,
+                sidesCount:
+                  Number(wallPanelsRaw.sidesCount) >= 1 && Number(wallPanelsRaw.sidesCount) <= 4
+                    ? Math.round(Number(wallPanelsRaw.sidesCount))
+                    : undefined,
+                gateWidthM:
+                  Number(wallPanelsRaw.gateWidthM) >= 0 && wallPanelsRaw.gateWidthM !== null && wallPanelsRaw.gateWidthM !== undefined
+                    ? Number(wallPanelsRaw.gateWidthM)
                     : undefined,
                 doorCount:
                   Number(wallPanelsRaw.doorCount) > 0 ? Math.round(Number(wallPanelsRaw.doorCount)) : 0,
@@ -2539,15 +2624,169 @@ export async function runWhatsAppAiCloser(args: {
   }
 
   const currentBeamsOnly = msgHasDigits ? analysis.extractedBeamsOnly : undefined;
-  // Wall panels are paused for now — focus strictly on T-beams and flat beams (never quote or offer wall panels)
-  const currentWallPanels = undefined;
-  const explicitlyMentionsWallPanels = /\b(wall\s*panels?|perimeter\s*wall|boundary\s*wall|precast\s*wall(?:s|ing)?|fenc(?:e|ing))\b/i.test(
+
+  // === 3-TRACK WALL PANELS DETECTOR (ZERO CONFUSION: SLABS vs HOUSE WALLING vs PERIMETER FENCE) ===
+  const recentWallContextText = args.history
+    .slice(-4)
+    .map((h) => String(h.text || ''))
+    .join(' ');
+  const historyAskedWallType = /house\s+walling\s+or\s+(?:a\s+)?perimeter\s+wall|for\s+a\s+house\s+or\s+(?:a\s+)?(?:fence|perimeter)/i.test(
+    lastOutboundText
+  );
+  const mentionsPerimeter =
+    /\b(perimeter|fenc\w*|boundary|compound|plot|land\s+in|including\s+(?:the\s+)?gate|gate\b|h[-\s]?columns?|h[-\s]?beams?)\b/i.test(
+      args.message
+    ) ||
+    (historyAskedWallType && /\b(perimeter|fence|fencing|plot|boundary)\b/i.test(args.message));
+  const mentionsHouseWalling =
+    /\b(house\s*wall\w*|walling\s*(?:a|my|the)?\s*house|room\s*wall\w*|single\s*room.*wall|wall\s*panels?\s*for\s*(?:a|my|the)?\s*(?:house|room|bungalow|bedsitter)|c[-\s]?channels?|partition)\b/i.test(
+      args.message
+    ) ||
+    (historyAskedWallType && /\b(house|room|bungalow|bedsitter|home)\b/i.test(args.message)) ||
+    (/\b(wall\s*panels?|precast\s*wall(?:s|ing)?|walling\s*panels?)\b/i.test(args.message) &&
+      /\b(house|room|bedroom|bedsitter|bungalow|maisonette)\b/i.test(args.message) &&
+      !mentionsPerimeter);
+  const explicitlyMentionsWallPanels = /\b(wall\s*panels?|precast\s*wall(?:s|ing)?|walling\s*panels?|perimeter\s*wall|boundary\s*wall|fenc(?:e|ing)|h[-\s]?columns?|c[-\s]?channels?)\b/i.test(
     args.message
   );
-  const alsoMentionsSlabsOrBeams = /\b(beam|t-?beam|flat\s*beam|slab|block|floor|roof)\b/i.test(
+  const alsoMentionsSlabsOrBeams = /\b(t[-\s]?beam|flat\s*beam|slab|hollow\s*block)\b/i.test(
     args.message
   );
-  const isWallPanelsOnlyInquiry = Boolean(explicitlyMentionsWallPanels && !alsoMentionsSlabsOrBeams);
+  const recentWallTopic =
+    Boolean(args.context.pendingWallPanels) ||
+    /\b(wall\s*panels?|perimeter\s*wall|house\s*walling|h[-\s]?columns?|c[-\s]?channels?)\b/i.test(recentWallContextText);
+  const msgSpecifiesWallHeight = /\b(2\.7\s*m?|3\.0\s*m?|3\s*m(?:etres?|eters?)?|9\s*ft|10\s*ft)\b/i.test(args.message);
+  const isWallHeightFollowUp =
+    recentWallTopic && !alsoMentionsSlabsOrBeams && msgSpecifiesWallHeight;
+
+  // Deterministic Wall Panel dimension parser so plots ("50x100ft", "100 by 100ff including gate")
+  // and linear runs ("40m perimeter wall", "10x10 single room wall panels") NEVER get misquoted as slabs!
+  let deterministicWallPanels: ThreadLeadContext['pendingWallPanels'] | undefined;
+  if ((mentionsPerimeter || (args.context.pendingWallPanels?.wallMode === 'perimeter' && msgHasDigits)) && !alsoMentionsSlabsOrBeams) {
+    const sidesMatch = args.message.match(/(\d)\s*sides?/i);
+    const sidesCount = sidesMatch ? Math.min(4, Math.max(1, parseInt(sidesMatch[1], 10))) : 4;
+    const gateMatch = args.message.match(/(\d+(?:\.\d+)?)\s*(m|meters?|metres?|ft|feet|')?\s*gate/i);
+    let gateWidthM: number | undefined;
+    if (/\bno\s+gate|without\s+(?:a\s+)?gate\b/i.test(args.message)) {
+      gateWidthM = 0;
+    } else if (gateMatch) {
+      const gVal = parseFloat(gateMatch[1]);
+      gateWidthM = /ft|feet|'/i.test(gateMatch[2] || '') ? Number((gVal * 0.3048).toFixed(2)) : gVal;
+    }
+    if (rawDimMatches.length >= 1) {
+      const a = parseFloat(rawDimMatches[0][1]);
+      const b = parseFloat(rawDimMatches[0][3]);
+      if (detectedMmDims) {
+        deterministicWallPanels = {
+          wallMode: 'perimeter',
+          plotLengthM: Number((a / 1000).toFixed(2)),
+          plotWidthM: Number((b / 1000).toFixed(2)),
+          sidesCount,
+          gateWidthM,
+        };
+      } else if (curHasExplicitMetres && !curHasExplicitFeet) {
+        deterministicWallPanels = {
+          wallMode: 'perimeter',
+          plotLengthM: a,
+          plotWidthM: b,
+          sidesCount,
+          gateWidthM,
+        };
+      } else {
+        // Plot dimensions like "50x100", "100 by 100ff" -> FEET
+        deterministicWallPanels = {
+          wallMode: 'perimeter',
+          plotLengthFt: a,
+          plotWidthFt: b,
+          sidesCount,
+          gateWidthM,
+        };
+      }
+    } else {
+      const lenMatch = args.message.match(/(\d+(?:\.\d+)?)\s*(m|meters?|metres?|ft|fts|feet|feets|ff)\b/i);
+      if (lenMatch) {
+        const val = parseFloat(lenMatch[1]);
+        const isFt = /ft|fts|feet|ff/i.test(lenMatch[2]);
+        if (val >= 3 && val <= 5000) {
+          deterministicWallPanels = {
+            wallMode: 'perimeter',
+            ...(isFt ? { totalWallLengthFt: val } : { totalWallLengthM: val }),
+            gateWidthM,
+          };
+        }
+      }
+    }
+  } else if ((mentionsHouseWalling || (args.context.pendingWallPanels?.wallMode === 'house' && msgHasDigits)) && !alsoMentionsSlabsOrBeams) {
+    const heightMatch = args.message.match(/\b(2\.7|3\.0|3)\s*(?:m|meters?|metres?)\b/i);
+    const panelHeightM = heightMatch ? (parseFloat(heightMatch[1]) >= 2.9 ? 3.0 : 2.7) : undefined;
+    const doorMatch = args.message.match(/(\d+)\s*doors?/i);
+    const doorCount = doorMatch ? parseInt(doorMatch[1], 10) : 1;
+    if (rawDimMatches.length >= 1) {
+      // Room or house box dimensions for walling -> total perimeter = sum of 2*(L+W)
+      let totalFt = 0;
+      let totalM = 0;
+      // Ignore height mentions like "2.7m high" / "3m high" when deciding if room dimensions are metres or feet!
+      const msgWithoutHeight = args.message.replace(/\b(?:2\.7|3\.0|3)\s*(?:m|meters?|metres?)\b/gi, '');
+      const dimsHaveExplicitM = /\b(m|meters?|metres?)\b|\d\s*m\b/i.test(msgWithoutHeight);
+      for (const rm of rawDimMatches) {
+        const a = parseFloat(rm[1]);
+        const b = parseFloat(rm[3]);
+        const rmHasM = /^m(?:eters?|etres?)?$/i.test(rm[2] || '') || /^m(?:eters?|etres?)?$/i.test(rm[4] || '');
+        const rmHasFt = /ft|fts|feet|foot|ff|^f$|'/i.test(rm[2] || '') || /ft|fts|feet|foot|ff|^f$|'/i.test(rm[4] || '');
+        const isMetresRoom = !rmHasFt && (rmHasM || (dimsHaveExplicitM && !curHasExplicitFeet && Math.max(a, b) < 8));
+        if (detectedMmDims) {
+          totalM += 2 * (a / 1000 + b / 1000);
+        } else if (isMetresRoom) {
+          totalM += 2 * (a + b);
+        } else {
+          totalFt += 2 * (a + b);
+        }
+      }
+      deterministicWallPanels = {
+        wallMode: 'house',
+        ...(totalFt > 0 ? { totalWallLengthFt: Number(totalFt.toFixed(1)) } : { totalWallLengthM: Number(totalM.toFixed(1)) }),
+        doorCount,
+        ...(panelHeightM ? { panelHeightM } : {}),
+      };
+    } else {
+      const lenMatch = args.message.match(/(\d+(?:\.\d+)?)\s*(m|meters?|metres?|ft|fts|feet|feets|ff)\b/i);
+      if (lenMatch) {
+        const val = parseFloat(lenMatch[1]);
+        const isFt = /ft|fts|feet|ff/i.test(lenMatch[2]);
+        // Avoid confusing height "2.7m" / "3m" as total wall length!
+        if (val > 3.5 && val <= 5000) {
+          deterministicWallPanels = {
+            wallMode: 'house',
+            ...(isFt ? { totalWallLengthFt: val } : { totalWallLengthM: val }),
+            doorCount,
+            ...(panelHeightM ? { panelHeightM } : {}),
+          };
+        }
+      }
+    }
+  }
+
+  const llmWallPanels =
+    msgHasDigits && !alsoMentionsSlabsOrBeams ? (analysis as any).extractedWallPanels : undefined;
+  const currentWallPanels: ThreadLeadContext['pendingWallPanels'] | undefined =
+    deterministicWallPanels ||
+    (llmWallPanels
+      ? {
+          ...llmWallPanels,
+          wallMode: mentionsPerimeter ? 'perimeter' : mentionsHouseWalling ? 'house' : llmWallPanels.wallMode,
+        }
+      : undefined);
+
+  const wantsWallPanels = Boolean(
+    !alsoMentionsSlabsOrBeams &&
+      (explicitlyMentionsWallPanels ||
+        mentionsPerimeter ||
+        mentionsHouseWalling ||
+        isWallHeightFollowUp ||
+        Boolean(currentWallPanels) ||
+        ((analysis as any).wantsWallPanelsQuote && !/\b(everything|all)\b/i.test(args.message)))
+  );
+  const isWallPanelsOnlyInquiry = Boolean(wantsWallPanels && !alsoMentionsSlabsOrBeams);
 
   // Also ensure direct WhatsApp photos are attached whenever client asks for photos/videos of beams, blocks, or completed floors!
   const asksForVisuals =
@@ -2591,13 +2830,28 @@ export async function runWhatsAppAiCloser(args: {
       analysis.extractedBeamType !== args.context.lastQuotedBeamType
   );
 
-  // Wall panels are paused — never generate wall panel quotes; focus on T-beams and flat beams only
-  const effectiveWallPanels = undefined;
+  // Effective Wall Panels order (either Perimeter Wall with H-Columns OR House Walling with C-Channels)
+  let effectiveWallPanels: ThreadLeadContext['pendingWallPanels'] | undefined;
+  if (wantsWallPanels) {
+    if (currentWallPanels) {
+      effectiveWallPanels = currentWallPanels;
+    } else if (args.context.pendingWallPanels) {
+      const hMatch = args.message.match(/\b(2\.7|3\.0|3)\s*(?:m|meters?|metres?)\b/i);
+      const updatedHeight = hMatch ? (parseFloat(hMatch[1]) >= 2.9 ? 3.0 : 2.7) : undefined;
+      effectiveWallPanels = {
+        ...args.context.pendingWallPanels,
+        ...(mentionsPerimeter ? { wallMode: 'perimeter' } : mentionsHouseWalling ? { wallMode: 'house' } : {}),
+        ...(updatedHeight ? { panelHeightM: updatedHeight } : {}),
+      };
+    }
+  }
+
   const effectiveRooms =
-    !isWallPanelsOnlyInquiry && (currentRooms || (hasBeamSelectionOrBoth ? args.context.pendingRooms : undefined))
+    !effectiveWallPanels && !isWallPanelsOnlyInquiry && (currentRooms || (hasBeamSelectionOrBoth ? args.context.pendingRooms : undefined))
       ? currentRooms || (hasBeamSelectionOrBoth ? args.context.pendingRooms : undefined)
       : undefined;
   const effectiveArea =
+    !effectiveWallPanels &&
     !isWallPanelsOnlyInquiry &&
     (currentArea ||
       (hasBeamSelectionOrBoth ? args.context.pendingAreaSqm : undefined) ||
@@ -2607,14 +2861,14 @@ export async function runWhatsAppAiCloser(args: {
         (wantsComparisonQuote ? args.context.lastQuotedAreaSqm : undefined)
       : undefined;
   const effectiveBeamsOnly =
+    !effectiveWallPanels &&
     !isWallPanelsOnlyInquiry &&
     (currentBeamsOnly || (explicitBeamChoice ? args.context.pendingBeamsOnly : undefined))
       ? currentBeamsOnly || (explicitBeamChoice ? args.context.pendingBeamsOnly : undefined)
       : undefined;
   const hasMeasurementsToPrice = Boolean(
     !isPureInfoQuestion &&
-      !isWallPanelsOnlyInquiry &&
-      (effectiveRooms || effectiveArea || effectiveBeamsOnly)
+      (effectiveWallPanels || effectiveRooms || effectiveArea || effectiveBeamsOnly)
   );
 
   let savedQuote: SavedWhatsAppQuote | undefined;
@@ -2622,8 +2876,84 @@ export async function runWhatsAppAiCloser(args: {
   let bothSystemsComparison: AiCloserOutput['bothSystemsComparison'];
   let finalReply = analysis.replyText;
 
-  if (isWallPanelsOnlyInquiry) {
-    finalReply = `For now we focus on prestressed T-beams, flat beams, and hollow blocks for suspended slabs. Let us know if you have a slab project we can quote for you.`;
+  if (effectiveWallPanels) {
+    const wpRates = resolveWallPanelRates(rates);
+    const isPerimeter = effectiveWallPanels.wallMode === 'perimeter';
+
+    if (isPerimeter) {
+      // PERIMETER WALL / FENCE: 3.0m sections x 4 horizontal panels (KES 900/m) + H-Columns (KES 3,500, 2 at every 90-deg corner, up to gate)
+      const wpCalc = calculateWallPanels({
+        wallMode: 'perimeter',
+        totalWallLengthFt: effectiveWallPanels.totalWallLengthFt,
+        totalWallLengthM: effectiveWallPanels.totalWallLengthM,
+        plotLengthFt: effectiveWallPanels.plotLengthFt,
+        plotWidthFt: effectiveWallPanels.plotWidthFt,
+        plotLengthM: effectiveWallPanels.plotLengthM,
+        plotWidthM: effectiveWallPanels.plotWidthM,
+        sidesCount: effectiveWallPanels.sidesCount,
+        gateWidthM: effectiveWallPanels.gateWidthM,
+        rates,
+      });
+      if (args.autoSaveQuote !== false) {
+        savedQuote = await createAndSaveWhatsAppQuote({
+          phone: args.context.phone,
+          clientName: finalName,
+          location: finalLocation,
+          beamType: explicitBeamChoice || 'flat',
+          wallPanelsOrder: wpCalc,
+          rates,
+          isSimulation: args.isSimulation,
+          leadSource: args.context.leadSource,
+        });
+      }
+      finalReply =
+        `Here is your precast perimeter wall quote (${wpCalc.sectionCount} sections, ${wpCalc.panelCount} panels + ${wpCalc.accessoryCount} H-columns${wpCalc.plotSummary ? ` for ${wpCalc.plotSummary}` : ''}). Let us know what you think${!finalLocation ? ', and where the site is located' : ''}.`;
+    } else {
+      // HOUSE WALLING: Vertical 4" x 2ft panels (2.7m or 3.0m @ KES 900/m) + 2.0m C-Channels (KES 1,100)
+      const hasHeight = Boolean(effectiveWallPanels.panelHeightM) || msgSpecifiesWallHeight;
+      const alreadyAskedWallHeight = /2\.7m\s+or\s+3(?:\.0)?m|which\s+height/i.test(lastOutboundText);
+      const hasPendingWalls = Boolean(args.context.pendingWallPanels);
+      if (!hasHeight && !alreadyAskedWallHeight && !hasPendingWalls) {
+        const lenDesc = effectiveWallPanels.totalWallLengthM
+          ? `${effectiveWallPanels.totalWallLengthM}m`
+          : `${effectiveWallPanels.totalWallLengthFt}ft`;
+        finalReply =
+          `For house walling we use 4" x 2ft vertical panels at KES ${wpRates.ratePerMetre}/m (available in 2.7m or 3m height) plus 2m C-channels at KES ${wpRates.cChannelRate.toLocaleString()} each. ` +
+          `Would you like 2.7m or 3m height for your ${lenDesc} wall${!finalLocation ? ', and where is the site located' : ''}?`;
+      } else {
+        const wpCalc = calculateWallPanels({
+          wallMode: 'house',
+          totalWallLengthFt: effectiveWallPanels.totalWallLengthFt,
+          totalWallLengthM: effectiveWallPanels.totalWallLengthM,
+          doorCount: effectiveWallPanels.doorCount || 1,
+          panelHeightM: effectiveWallPanels.panelHeightM || 2.7,
+          rates,
+        });
+        if (args.autoSaveQuote !== false) {
+          savedQuote = await createAndSaveWhatsAppQuote({
+            phone: args.context.phone,
+            clientName: finalName,
+            location: finalLocation,
+            beamType: explicitBeamChoice || 'flat',
+            wallPanelsOrder: wpCalc,
+            rates,
+            isSimulation: args.isSimulation,
+            leadSource: args.context.leadSource,
+          });
+        }
+        finalReply =
+          `Here is your precast house walling quote (${wpCalc.panelCount} panels x ${wpCalc.panelHeightM}m + ${wpCalc.accessoryCount} C-channels). Let us know what you think${!finalLocation ? ', and where the site is located' : ''}.`;
+      }
+    }
+  } else if (isWallPanelsOnlyInquiry) {
+    const wpRates = resolveWallPanelRates(rates);
+    if (mentionsPerimeter) {
+      finalReply = `For perimeter walls we use 3m sections with 4 horizontal panels at KES ${wpRates.ratePerMetre}/m plus H-columns at KES ${wpRates.hColumnRate.toLocaleString()} each (2 at every corner, counted up to the gate). Please share your plot size or wall length and where the site is located so we can quote.`;
+    } else if (mentionsHouseWalling) {
+      finalReply = `For house walling we use 4" x 2ft vertical panels (2.7m or 3m high) at KES ${wpRates.ratePerMetre}/m plus 2m C-channels at KES ${wpRates.cChannelRate.toLocaleString()} each to tie the tops together. Please share your house plan or wall length and where the site is located.`;
+    } else {
+      finalReply = `Our precast wall panels are KES ${wpRates.ratePerMetre}/m. Are they for house walling (vertical panels + C-channels at KES ${wpRates.cChannelRate.toLocaleString()}) or a perimeter wall / fence (horizontal panels + H-columns at KES ${wpRates.hColumnRate.toLocaleString()})?`;
+    }
   } else if (effectiveBeamsOnly) {
     // BEAMS-ONLY ORDER (e.g. "10pcs za 4.5m" = 45m): NEVER write total KES in text — send Quote PDF naturally!
     if (!explicitBeamChoice) {
@@ -2768,11 +3098,6 @@ export async function runWhatsAppAiCloser(args: {
   // Safety guard: never allow LLM to falsely refuse negotiation ("fixed", "no negotiation")
   if (/\b(rates?\s+are\s+fixed|fixed\s+and\s+competitive|no\s+negotiation|non[-\s]?negotiable)\b/i.test(finalReply)) {
     finalReply = `Yes, we can look at a slight discount depending on the final quantities once we confirm the measurements.`;
-  }
-
-  // Safety guard: wall panels are paused for now — never mention or quote wall panels to clients
-  if (/\b(wall\s*panels?|KES\s*900\/m|2\.7m\s+panel|3\.0m\s+panel)\b/i.test(finalReply)) {
-    finalReply = `For now we focus on prestressed T-beams, flat beams, and hollow blocks for suspended slabs. Let us know if you have a slab project we can quote for you.`;
   }
 
   // === SILA AI FIELD / SITE VISIT & TEAM ESCALATION HANDOFFS ===

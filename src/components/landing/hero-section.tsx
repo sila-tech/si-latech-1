@@ -111,7 +111,7 @@ export function HeroSection() {
 
           {/* Concise Subtitle */}
           <p className="text-base sm:text-lg md:text-xl text-slate-300 max-w-2xl mx-auto font-normal leading-relaxed">
-            Order prestressed concrete beams, EcoSlabs, hollow infill blocks &amp; Cabros directly from our Ruiru factory yard, or calculate exact materials in seconds.
+            Order prestressed concrete beams, EcoSlabs, hollow infill blocks, Cabros &amp; Precast Wall Panels directly from our Ruiru factory yard, or calculate exact materials in seconds.
           </p>
 
           {/* The Two Primary Action Pillars */}

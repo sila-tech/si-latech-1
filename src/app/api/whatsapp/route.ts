@@ -385,7 +385,7 @@ async function handleInboundClientMessage(inbound: NormalizedInbound) {
   if (aiResult.extractedBeamType) threadUpdates.beamType = aiResult.extractedBeamType;
   if (quoteSummary) {
     threadUpdates.latestQuote = quoteSummary;
-    const isWallPanelsQuote = /wall\s*panels?\s*quote/i.test(aiResult.replyText || '');
+    const isWallPanelsQuote = /(?:wall\s*panels?|perimeter\s*wall|house\s*walling)\s*quote/i.test(aiResult.replyText || '');
     const isBeamsOnlyQuote = /pcs\s*x\s*[\d.]+m/i.test(aiResult.replyText || '');
     if (isWallPanelsQuote) {
       threadUpdates.pendingWallPanels = null;

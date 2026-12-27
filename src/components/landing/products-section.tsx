@@ -37,10 +37,7 @@ export function ProductsSection() {
     : DEFAULT_PRODUCTS;
 
   const productsList: ProductItem[] = useMemo(() => {
-    const activeProducts = rawProducts.filter(
-      (p) => p.category !== 'wall-panels' && p.id !== 'precast-wall-panels'
-    );
-    return applyLivePricingToProducts(activeProducts, pricingRates);
+    return applyLivePricingToProducts(rawProducts, pricingRates);
   }, [rawProducts, pricingRates]);
 
   const filteredProducts = activeCategory === 'all' 
@@ -105,6 +102,7 @@ export function ProductsSection() {
             { id: 'beams', label: 'Precast Beams' },
             { id: 'blocks', label: 'Infill Blocks' },
             { id: 'cabros', label: 'Cabros' },
+            { id: 'wall-panels', label: 'Wall Panels' },
             { id: 'packages', label: 'Turnkey Packages' },
             { id: 'accessories', label: 'Accessories' },
           ].map((cat) => (

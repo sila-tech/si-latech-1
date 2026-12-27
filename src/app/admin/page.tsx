@@ -118,6 +118,8 @@ export default function AdminDashboardPage() {
         wallPanelBuyRate: 650,
         wallPanelProfitMarginPercentage: 0,
         wallPanelWeightKgPerM: 50,
+        hColumnRate: 3500,
+        cChannelRate: 1100,
         cementRate: 800,
         sandRate: 3000,
         ballastRate: 3200,
@@ -180,6 +182,8 @@ export default function AdminDashboardPage() {
                 wallPanelBuyRate: pricingRates.wallPanelBuyRate ?? 650,
                 wallPanelProfitMarginPercentage: pricingRates.wallPanelProfitMarginPercentage ?? 0,
                 wallPanelWeightKgPerM: pricingRates.wallPanelWeightKgPerM ?? 50,
+                hColumnRate: (pricingRates as any).hColumnRate ?? 3500,
+                cChannelRate: (pricingRates as any).cChannelRate ?? 1100,
                 profitMarginPercentage: fallbackMargin,
                 flatProfitMarginPercentage: pricingRates.flatProfitMarginPercentage ?? fallbackMargin,
                 tbeamProfitMarginPercentage: pricingRates.tbeamProfitMarginPercentage ?? fallbackMargin,
@@ -204,6 +208,8 @@ export default function AdminDashboardPage() {
             wallPanelBuyRate: Number(tempRates.wallPanelBuyRate) || 650,
             wallPanelProfitMarginPercentage: wallPanelMargin,
             wallPanelWeightKgPerM: Number(tempRates.wallPanelWeightKgPerM) || 50,
+            hColumnRate: Number(tempRates.hColumnRate) || 3500,
+            cChannelRate: Number(tempRates.cChannelRate) || 1100,
             cementRate: Number(tempRates.cementRate) || 800,
             sandRate: Number(tempRates.sandRate) || 3000,
             ballastRate: Number(tempRates.ballastRate) || 3200,
@@ -227,6 +233,10 @@ export default function AdminDashboardPage() {
                 changes.push(`T-Beam Block: KES ${nextPayload.blockTbeamRate}`);
             if (Number(pricingRates.wallPanelRate ?? 900) !== nextPayload.wallPanelRate)
                 changes.push(`Wall Panels: KES ${nextPayload.wallPanelRate}/m`);
+            if (Number((pricingRates as any).hColumnRate ?? 3500) !== nextPayload.hColumnRate)
+                changes.push(`H-Columns: KES ${nextPayload.hColumnRate}/pc`);
+            if (Number((pricingRates as any).cChannelRate ?? 1100) !== nextPayload.cChannelRate)
+                changes.push(`C-Channels: KES ${nextPayload.cChannelRate}/pc`);
             if (Number(pricingRates.flatProfitMarginPercentage ?? pricingRates.profitMarginPercentage ?? 15) !== flatMargin)
                 changes.push(`Flat Margin: ${flatMargin}%`);
             if (Number(pricingRates.tbeamProfitMarginPercentage ?? pricingRates.profitMarginPercentage ?? 15) !== tbeamMargin)
@@ -1381,11 +1391,13 @@ export default function AdminDashboardPage() {
                                     2.7m = KES {Math.round((Number(tempRates.wallPanelRate) || 900) * 2.7).toLocaleString()} &middot; 3.0m = KES {Math.round((Number(tempRates.wallPanelRate) || 900) * 3.0).toLocaleString()}
                                 </span>
                             </div>
-                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                            <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-5 gap-3">
                                 {[
-                                    { key: 'wallPanelRate', label: 'Wall Panel Sell Rate (KSh / m)', placeholder: '900' },
-                                    { key: 'wallPanelBuyRate', label: 'Wall Panel Buy Rate (KSh / m)', placeholder: '650' },
-                                    { key: 'wallPanelWeightKgPerM', label: 'Panel Weight (kg / m · editable)', placeholder: '50' },
+                                    { key: 'wallPanelRate', label: 'Wall Panel Sell (KSh / m)', placeholder: '900' },
+                                    { key: 'hColumnRate', label: 'H-Column Rate (Perimeter, KSh / pc)', placeholder: '3500' },
+                                    { key: 'cChannelRate', label: 'C-Channel 2m Rate (House, KSh / pc)', placeholder: '1100' },
+                                    { key: 'wallPanelBuyRate', label: 'Wall Panel Buy (KSh / m)', placeholder: '650' },
+                                    { key: 'wallPanelWeightKgPerM', label: 'Panel Weight (kg / m)', placeholder: '50' },
                                 ].map(field => (
                                     <div key={field.key} className="space-y-1.5 bg-cyan-50/50 p-3 rounded-lg border border-cyan-200/80">
                                         <label className="font-semibold text-slate-800 text-xs block">{field.label}</label>

@@ -91,7 +91,7 @@ export default function RootLayout({
       {
         '@type': 'LocalBusiness',
         name: 'SilaPrecast & EcoSlabs',
-        description: 'Precast concrete manufacturer specializing in prestressed T-beams, flat beams, EcoSlab hollow blocks, and Cabros across Kenya.',
+        description: 'Precast concrete manufacturer specializing in prestressed T-beams, flat beams, EcoSlab hollow blocks, Cabros, and precast wall panels (house walling & perimeter fences) across Kenya.',
         url: 'https://silaprecast.co.ke',
         telephone: '+254185218251',
         address: {

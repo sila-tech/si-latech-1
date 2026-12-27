@@ -42,10 +42,7 @@ export default function ProductsPage() {
     dbProducts && dbProducts.length > 0 ? dbProducts : DEFAULT_PRODUCTS;
 
   const productsList: ProductItem[] = useMemo(() => {
-    const activeProducts = rawProducts.filter(
-      (p) => p.category !== 'wall-panels' && p.id !== 'precast-wall-panels'
-    );
-    return applyLivePricingToProducts(activeProducts, pricingRates);
+    return applyLivePricingToProducts(rawProducts, pricingRates);
   }, [rawProducts, pricingRates]);
 
   const filteredProducts =

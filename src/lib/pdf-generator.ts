@@ -113,41 +113,71 @@ export async function generateQuotePdfDetails(clientInfo: any, rooms: any[]): Pr
   };
   const wallPanelsOrder:
     | {
+        wallMode?: 'house' | 'perimeter';
         panelCount: number;
         panelHeightM: number;
+        sectionCount?: number;
+        panelsPerSection?: number;
         invoicedLinearMetres: number;
         ratePerMetre: number;
+        panelsSupplyCost: number;
+        accessoryType?: 'h_columns' | 'c_channels';
+        accessoryLabel?: string;
+        accessoryCount: number;
+        accessoryRate: number;
+        accessoryTotalCost: number;
         totalSupplyCost: number;
         estimatedTonnes: number;
         netWallLengthFt?: number;
         netWallLengthM?: number;
         doorCount?: number;
+        gateWidthM?: number;
+        plotSummary?: string;
       }
     | undefined =
     clientInfo?.wallPanelsOrder && Number(clientInfo.wallPanelsOrder.panelCount) > 0
-      ? {
-          panelCount: Number(clientInfo.wallPanelsOrder.panelCount),
-          panelHeightM: Number(clientInfo.wallPanelsOrder.panelHeightM) || 2.7,
-          invoicedLinearMetres:
-            Number(clientInfo.wallPanelsOrder.invoicedLinearMetres) ||
-            Number(clientInfo.wallPanelsOrder.panelCount) * (Number(clientInfo.wallPanelsOrder.panelHeightM) || 2.7),
-          ratePerMetre: Number(clientInfo.wallPanelsOrder.ratePerMetre) || 900,
-          totalSupplyCost:
-            Number(clientInfo.wallPanelsOrder.totalSupplyCost) ||
-            Math.round(
-              (Number(clientInfo.wallPanelsOrder.invoicedLinearMetres) ||
-                Number(clientInfo.wallPanelsOrder.panelCount) * (Number(clientInfo.wallPanelsOrder.panelHeightM) || 2.7)) *
-                (Number(clientInfo.wallPanelsOrder.ratePerMetre) || 900)
-            ),
-          estimatedTonnes: Number(clientInfo.wallPanelsOrder.estimatedTonnes) || 0,
-          netWallLengthFt: clientInfo.wallPanelsOrder.netWallLengthFt
-            ? Number(clientInfo.wallPanelsOrder.netWallLengthFt)
-            : undefined,
-          netWallLengthM: clientInfo.wallPanelsOrder.netWallLengthM
-            ? Number(clientInfo.wallPanelsOrder.netWallLengthM)
-            : undefined,
-          doorCount: clientInfo.wallPanelsOrder.doorCount ? Number(clientInfo.wallPanelsOrder.doorCount) : 0,
-        }
+      ? (() => {
+          const wp = clientInfo.wallPanelsOrder;
+          const panelCount = Number(wp.panelCount);
+          const panelHeightM = Number(wp.panelHeightM) || 2.7;
+          const invoicedLinearMetres = Number(wp.invoicedLinearMetres) || panelCount * panelHeightM;
+          const ratePerMetre = Number(wp.ratePerMetre) || 900;
+          const panelsSupplyCost =
+            Number(wp.panelsSupplyCost) || Math.round(invoicedLinearMetres * ratePerMetre);
+          const accessoryCount = Number(wp.accessoryCount) || 0;
+          const accessoryRate =
+            Number(wp.accessoryRate) || (wp.wallMode === 'perimeter' ? 3500 : 1100);
+          const accessoryTotalCost =
+            Number(wp.accessoryTotalCost) || Math.round(accessoryCount * accessoryRate);
+          const totalSupplyCost =
+            Number(wp.totalSupplyCost) || panelsSupplyCost + accessoryTotalCost;
+          return {
+            wallMode: wp.wallMode === 'perimeter' ? 'perimeter' : 'house',
+            panelCount,
+            panelHeightM,
+            sectionCount: wp.sectionCount ? Number(wp.sectionCount) : undefined,
+            panelsPerSection: wp.panelsPerSection ? Number(wp.panelsPerSection) : 4,
+            invoicedLinearMetres,
+            ratePerMetre,
+            panelsSupplyCost,
+            accessoryType: wp.accessoryType || (wp.wallMode === 'perimeter' ? 'h_columns' : 'c_channels'),
+            accessoryLabel:
+              wp.accessoryLabel ||
+              (wp.wallMode === 'perimeter'
+                ? 'Precast H-Columns (3.0m spacing, 2 per corner)'
+                : 'C-Channels 2.0m (Top Tie Channels)'),
+            accessoryCount,
+            accessoryRate,
+            accessoryTotalCost,
+            totalSupplyCost,
+            estimatedTonnes: Number(wp.estimatedTonnes) || 0,
+            netWallLengthFt: wp.netWallLengthFt ? Number(wp.netWallLengthFt) : undefined,
+            netWallLengthM: wp.netWallLengthM ? Number(wp.netWallLengthM) : undefined,
+            doorCount: wp.doorCount ? Number(wp.doorCount) : 0,
+            gateWidthM: wp.gateWidthM ? Number(wp.gateWidthM) : 0,
+            plotSummary: wp.plotSummary ? String(wp.plotSummary) : undefined,
+          };
+        })()
       : undefined;
 
   const beamsOnlyOrder:
@@ -296,11 +326,15 @@ export async function generateQuotePdfDetails(clientInfo: any, rooms: any[]): Pr
       `Site Location: ${location}`,
       `System: ${
         wallPanelsOrder
-          ? 'Precast Wall Panels (4" x 2ft)'
+          ? wallPanelsOrder.wallMode === 'perimeter'
+            ? 'Precast Perimeter Wall (Panels + H-Columns)'
+            : 'Precast House Wall Panels (4" x 2ft + C-Channels)'
           : `${systemLabel}${beamsOnlyOrder ? ' (Beams Only)' : ''}`
       }`,
       wallPanelsOrder
-        ? `Wall Order: ${wallPanelsOrder.panelCount} panels x ${wallPanelsOrder.panelHeightM}m (${wallPanelsOrder.invoicedLinearMetres.toFixed(1)} m)`
+        ? wallPanelsOrder.wallMode === 'perimeter'
+          ? `Perimeter Wall: ${wallPanelsOrder.sectionCount || Math.ceil(wallPanelsOrder.panelCount / 4)} sections x 4 panels (${wallPanelsOrder.panelCount} pcs, ${wallPanelsOrder.accessoryCount} H-Columns)`
+          : `House Walling: ${wallPanelsOrder.panelCount} panels x ${wallPanelsOrder.panelHeightM}m${wallPanelsOrder.accessoryCount > 0 ? ` + ${wallPanelsOrder.accessoryCount} C-Channels` : ''}`
         : beamsOnlyOrder
         ? `Beam Order: ${beamsOnlyOrder.pieces} pcs x ${beamsOnlyOrder.lengthM}m (${beamsOnlyOrder.totalMetres.toFixed(1)} m)`
         : `Total Slab Area: ${totalArea.toFixed(2)} sq.m`,
@@ -315,11 +349,25 @@ export async function generateQuotePdfDetails(clientInfo: any, rooms: any[]): Pr
   const tableRows: string[][] = wallPanelsOrder
     ? [
         [
-          `Precast Concrete Wall Panels 4" x 2ft (${wallPanelsOrder.panelCount} pcs x ${wallPanelsOrder.panelHeightM}m)`,
+          wallPanelsOrder.wallMode === 'perimeter'
+            ? `Precast Perimeter Wall Panels 3.0m (${wallPanelsOrder.sectionCount || Math.ceil(wallPanelsOrder.panelCount / 4)} sections x 4 panels = ${wallPanelsOrder.panelCount} pcs)`
+            : `Precast House Wall Panels 4" x 2ft (${wallPanelsOrder.panelCount} pcs x ${wallPanelsOrder.panelHeightM}m)`,
           `${wallPanelsOrder.invoicedLinearMetres.toFixed(2)} m`,
           fmtMoney(wallPanelsOrder.ratePerMetre),
-          fmtMoney(wallPanelsOrder.totalSupplyCost),
+          fmtMoney(wallPanelsOrder.panelsSupplyCost),
         ],
+        ...(wallPanelsOrder.accessoryCount > 0
+          ? [
+              [
+                wallPanelsOrder.wallMode === 'perimeter'
+                  ? 'Precast H-Columns (3.0m spacing, 2 per corner, up to gate)'
+                  : 'C-Channels 2.0m (Top Tie Channels)',
+                `${wallPanelsOrder.accessoryCount} pcs`,
+                fmtMoney(wallPanelsOrder.accessoryRate),
+                fmtMoney(wallPanelsOrder.accessoryTotalCost),
+              ],
+            ]
+          : []),
       ]
     : [
         [
@@ -379,7 +427,9 @@ export async function generateQuotePdfDetails(clientInfo: any, rooms: any[]): Pr
   doc.setTextColor(90, 96, 108);
   doc.text(
     wallPanelsOrder
-      ? `Panels: ${wallPanelsOrder.panelCount} pcs (~${(wallPanelsOrder.panelCount * 22).toLocaleString()} stones eq.)`
+      ? wallPanelsOrder.wallMode === 'perimeter'
+        ? `Panels: ${wallPanelsOrder.panelCount} pcs   |   H-Columns: ${wallPanelsOrder.accessoryCount} pcs`
+        : `Panels: ${wallPanelsOrder.panelCount} pcs   |   C-Channels: ${wallPanelsOrder.accessoryCount} pcs`
       : `Beams: ${beamsTonnage.toFixed(2)} t   |   Blocks: ${blocksTonnage.toFixed(2)} t`,
     18,
     finalY + 16.8
@@ -392,7 +442,11 @@ export async function generateQuotePdfDetails(clientInfo: any, rooms: any[]): Pr
   doc.setFontSize(7.5);
   doc.setTextColor(210, 230, 245);
   doc.text(
-    wallPanelsOrder ? 'BALANCE DUE (WALL PANELS)' : 'BALANCE DUE (BEAMS & BLOCKS)',
+    wallPanelsOrder
+      ? wallPanelsOrder.wallMode === 'perimeter'
+        ? 'BALANCE DUE (PERIMETER WALL)'
+        : 'BALANCE DUE (HOUSE WALLING)'
+      : 'BALANCE DUE (BEAMS & BLOCKS)',
     192,
     finalY + 6,
     { align: 'right' }
@@ -427,7 +481,9 @@ export async function generateQuotePdfDetails(clientInfo: any, rooms: any[]): Pr
 
   printNote(
     wallPanelsOrder
-      ? '1. Scope: This quotation covers Precast Concrete Wall Panels (4" x 2ft) supply only. Foundation works, cement, sand, ballast, and installation labour are excluded.'
+      ? wallPanelsOrder.wallMode === 'perimeter'
+        ? '1. Scope: This quotation covers Precast Perimeter Wall Panels (3.0m) and Precast H-Columns supply only. Excavation, mass concrete for column bases, gate works, and installation labour are excluded.'
+        : '1. Scope: This quotation covers Precast House Wall Panels (4" x 2ft) and 2.0m C-Channels supply only. Foundation works, RC columns/ring beam, cement, sand, ballast, and installation labour are excluded.'
       : `1. Scope: This quotation covers Precast Beams and Hollow Infill Blocks only. Cement, sand, ballast, timber props, and BRC mesh (est. ${brcRollsNeeded} roll(s) of 48m x 2.4m) are excluded.`
   );
   printNote(
