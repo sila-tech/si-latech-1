@@ -111,6 +111,7 @@ export interface WhatsAppThread {
     panelHeightM?: number;
   } | null;
   source?: string;
+  lastPlanUrl?: string;
   channel: 'whatsapp';
   freeWindow?: FreeWindowInfo;
 }
@@ -126,6 +127,8 @@ export interface WhatsAppMessageRecord {
   quote?: WhatsAppQuoteSummary | null;
   deliveryProvider?: string;
   deliveryError?: string;
+  mediaUrl?: string;
+  mediaMimeType?: string;
 }
 
 export interface FreeWindowInfo {
@@ -436,24 +439,28 @@ export async function getThreadMessages(
   if (!clean) return [];
   const db = getServerDb();
   const colRef = collection(db, 'sales_activities', getThreadDocId(clean), 'messages');
-  const q = query(colRef, orderBy('timestampMs', 'asc'), limit(maxMessages));
+  const q = query(colRef, orderBy('timestampMs', 'desc'), limit(maxMessages));
   const snap = await getDocs(q);
 
-  return snap.docs.map((d) => {
-    const raw = d.data() as Omit<WhatsAppMessageRecord, 'id'>;
-    return {
-      id: d.id,
-      externalId: raw.externalId,
-      direction: raw.direction || 'inbound',
-      sender: raw.sender || 'client',
-      text: raw.text || '',
-      timestampMs: Number(raw.timestampMs) || 0,
-      timestampIso: raw.timestampIso || new Date(Number(raw.timestampMs) || Date.now()).toISOString(),
-      quote: raw.quote ?? null,
-      deliveryProvider: raw.deliveryProvider,
-      deliveryError: raw.deliveryError,
-    };
-  });
+  return snap.docs
+    .map((d) => {
+      const raw = d.data() as Omit<WhatsAppMessageRecord, 'id'>;
+      return {
+        id: d.id,
+        externalId: raw.externalId,
+        direction: raw.direction || 'inbound',
+        sender: raw.sender || 'client',
+        text: raw.text || '',
+        timestampMs: Number(raw.timestampMs) || 0,
+        timestampIso: raw.timestampIso || new Date(Number(raw.timestampMs) || Date.now()).toISOString(),
+        quote: raw.quote ?? null,
+        deliveryProvider: raw.deliveryProvider,
+        deliveryError: raw.deliveryError,
+        mediaUrl: (raw as any).mediaUrl,
+        mediaMimeType: (raw as any).mediaMimeType,
+      };
+    })
+    .reverse();
 }
 
 export async function upsertWhatsAppThread(
@@ -518,6 +525,9 @@ export async function upsertWhatsAppThread(
   if (fields.source !== undefined) merged.source = fields.source;
   else if (existing.source !== undefined) merged.source = existing.source;
 
+  if (fields.lastPlanUrl !== undefined) merged.lastPlanUrl = fields.lastPlanUrl;
+  else if (existing.lastPlanUrl !== undefined) merged.lastPlanUrl = existing.lastPlanUrl;
+
   if (!existingSnap.exists()) {
     merged.createdAt = serverTimestamp();
   }
@@ -574,6 +584,8 @@ export async function appendWhatsAppMessage(
   if (msg.quote) payload.quote = msg.quote;
   if (msg.deliveryProvider) payload.deliveryProvider = msg.deliveryProvider;
   if (msg.deliveryError) payload.deliveryError = msg.deliveryError;
+  if (msg.mediaUrl) payload.mediaUrl = msg.mediaUrl;
+  if (msg.mediaMimeType) payload.mediaMimeType = msg.mediaMimeType;
 
   const colRef = collection(db, 'sales_activities', getThreadDocId(clean), 'messages');
   const ref = await addDoc(colRef, payload);

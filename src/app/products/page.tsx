@@ -123,13 +123,13 @@ export default function ProductsPage() {
               <div className="lg:col-span-6 space-y-6">
                 <div className="space-y-2">
                   <p className="font-code text-[11px] uppercase tracking-[0.14em] text-[#095388]">
-                    Residential Solution &middot; Spans ≤ 4.0m
+                    Residential &amp; Commercial &middot; Spans up to 6.0m
                   </p>
                   <h2 className="text-2xl sm:text-3xl font-semibold tracking-[-0.02em] text-[#141619]">
                     Precast Concrete Flat Beam System
                   </h2>
                   <p className="text-[14.5px] text-[#4B5262] leading-relaxed">
-                    Engineered for residential bungalows, maisonettes, and apartments with clear spans up to 4.0 meters. Uses light propping formwork with zero trappers and far fewer props than traditional solid slabbing.
+                    Engineered for residential bungalows, maisonettes, and apartments with clear spans up to 6.0 meters. Uses light propping formwork with zero trappers and far fewer props than traditional solid slabbing.
                   </p>
                 </div>
 
@@ -160,7 +160,7 @@ export default function ProductsPage() {
                 <dl className="grid grid-cols-2 gap-x-6 gap-y-3 border-y border-[#E4E2DC] py-4 text-xs">
                   <div>
                     <dt className="text-[#6E7480]">Safe Span Range</dt>
-                    <dd className="font-semibold text-[#141619] mt-0.5">Up to 4.0 meters</dd>
+                    <dd className="font-semibold text-[#141619] mt-0.5">Up to 6.0 meters</dd>
                   </div>
                   <div>
                     <dt className="text-[#6E7480]">Concrete Grade</dt>
@@ -233,13 +233,13 @@ export default function ProductsPage() {
               <div className="lg:col-span-6 space-y-6 order-1 lg:order-2">
                 <div className="space-y-2">
                   <p className="font-code text-[11px] uppercase tracking-[0.14em] text-[#095388]">
-                    Heavy-Duty &amp; Long Span &middot; Up to 6.5m
+                    Heavy-Duty &middot; Zero Formwork &middot; Single ≤ 4.2m (Doubled Above)
                   </p>
                   <h2 className="text-2xl sm:text-3xl font-semibold tracking-[-0.02em] text-[#141619]">
                     Prestressed Inverted T-Beam System
                   </h2>
                   <p className="text-[14.5px] text-[#4B5262] leading-relaxed">
-                    Designed for longer clear spans up to 6.5 meters and demanding commercial or residential loads. Manufactured with C50/60 concrete and high-tensile 7-wire prestressing strands.
+                    Self-supporting prestressed inverted T-beams requiring zero formwork and zero deck props. Single beams span up to 4.2 meters, and for spans above 4.2 meters beams are doubled. Manufactured with C50/60 concrete and high-tensile 7-wire prestressing strands.
                   </p>
                 </div>
 
@@ -269,7 +269,7 @@ export default function ProductsPage() {
                 <dl className="grid grid-cols-2 gap-x-6 gap-y-3 border-y border-[#E4E2DC] py-4 text-xs">
                   <div>
                     <dt className="text-[#6E7480]">Safe Span Range</dt>
-                    <dd className="font-semibold text-[#141619] mt-0.5">3.5m to 6.5m+ clear spans</dd>
+                    <dd className="font-semibold text-[#141619] mt-0.5">Up to 4.2m single (doubled above 4.2m)</dd>
                   </div>
                   <div>
                     <dt className="text-[#6E7480]">Concrete Grade</dt>
@@ -566,8 +566,8 @@ export default function ProductsPage() {
                     </tr>
                     <tr>
                       <td className="py-3.5 px-4 font-medium text-[#141619]">Recommended Spans</td>
-                      <td className="py-3.5 px-4">Spans ≤ 4.0m</td>
-                      <td className="py-3.5 px-4 font-medium text-[#095388]">Up to 6.5m+ clear spans</td>
+                      <td className="py-3.5 px-4">Up to 6.0m clear spans</td>
+                      <td className="py-3.5 px-4 font-medium text-[#095388]">Up to 4.2m single (doubled above 4.2m)</td>
                       <td className="py-3.5 px-4 text-[#6E7480]">Requires drop beams</td>
                     </tr>
                     <tr>

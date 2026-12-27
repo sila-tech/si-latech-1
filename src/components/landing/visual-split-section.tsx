@@ -37,7 +37,7 @@ export function VisualSplitSection() {
 
             <div className="space-y-2.5 pt-1">
               <p className="font-code text-[11px] uppercase tracking-[0.12em] text-[#095388]">
-                Flat Precast Beam System &middot; Spans up to 4.0m
+                Flat Precast Beam System &middot; Spans up to 6.0m
               </p>
               <h3 className="text-xl font-semibold tracking-[-0.015em] text-[#141619]">
                 Light Formwork — Zero Trappers &amp; Fewer Props
@@ -76,7 +76,7 @@ export function VisualSplitSection() {
 
             <div className="space-y-2.5 pt-1">
               <p className="font-code text-[11px] uppercase tracking-[0.12em] text-[#095388]">
-                Prestressed T-Beam System &middot; Spans up to 6.5m+
+                Prestressed T-Beam System &middot; Single ≤ 4.2m (Doubled Above)
               </p>
               <h3 className="text-xl font-semibold tracking-[-0.015em] text-[#141619]">
                 Zero Formwork Required — Fully Self-Supporting

@@ -36,7 +36,7 @@ export const DEFAULT_PRODUCTS: ProductItem[] = [
     unit: 'per linear meter (KES 2,800 – 3,500 / m² slab)',
     image: '/visuals/tbeam-site-1.jpg',
     description: 'High-strength inverted T-section precast beams engineered with high-tensile prestressed steel tendons. Completely self-supporting with zero formwork, zero trappers, and zero deck props needed.',
-    highlight: 'Zero formwork needed • Spans up to 6.5m+ • Conforms to BS standard',
+    highlight: 'Zero formwork needed • Single up to 4.2m (doubled above 4.2m) • Conforms to BS standard',
     beamType: 'tbeam',
     order: 1,
     specs: [
@@ -64,7 +64,7 @@ export const DEFAULT_PRODUCTS: ProductItem[] = [
       { label: 'Formwork & Propping', value: 'Light Propping Only — No Trappers' },
       { label: 'Profile', value: 'Prestressed Flat Beam (150mm width)' },
       { label: 'Slab Thickness', value: '170mm Completed Slab (120mm Block + Topping)' },
-      { label: 'Recommended Spans', value: 'Up to 4.0m Clear Span' },
+      { label: 'Recommended Spans', value: 'Up to 6.0m Clear Span' },
       { label: 'Compatible Blocks', value: 'Flat Beam Hollow Blocks (KES 85)' },
     ],
   },

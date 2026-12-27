@@ -7,14 +7,14 @@ import { ArrowRight, ArrowUpRight } from 'lucide-react';
 
 const PRODUCTS = [
   {
-    spec: 'Spans up to 6.5m · Zero Formwork Required',
+    spec: 'Zero Formwork · Single ≤ 4.2m (Doubled Above)',
     title: 'Prestressed Inverted T-Beams',
     caption: 'Heavy-duty self-supporting structural ribs requiring zero formwork, zero trappers, and zero deck propping on residential and commercial spans.',
     image: '/visuals/tbeam-site-2.jpg',
     whatsappMessage: 'Hello SilaPrecast & EcoSlabs, I would like to inquire about Prestressed Inverted T-Beams (Zero Formwork).',
   },
   {
-    spec: 'Spans up to 4.0m · No Trappers · Fewer Props',
+    spec: 'Spans up to 6.0m · No Trappers · Fewer Props',
     title: 'Flat Precast Concrete Beams',
     caption: 'Economical residential beams with a level ceiling finish. Uses light propping formwork with zero trappers and far fewer props than traditional solid slabbing.',
     image: '/visuals/flat-beam-site-1.jpg',

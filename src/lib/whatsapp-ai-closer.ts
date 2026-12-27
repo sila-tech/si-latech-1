@@ -382,20 +382,26 @@ function regexFallbackAnalyze(
     }
   }
 
-  // Detect room dimensions: e.g. "4x5", "4.5m by 3.2m", "30by 30 ft", "100 by 100ff", "43ft by 13ft and 20ft by 15ft"
-  // KENYAN DEFAULT-FEET RULE:
-  // 1) Recognize feet typos/shorthand directly: ft, fts, feet, feets, foot, ff, f, '
-  // 2) If dimensions have NO explicit unit (no m/metres and no ft/feet/ff) and any side >= 8 (e.g. "18 by 24", "34 x 28", "10 by 10"),
+  // Detect room dimensions: e.g. "4x5", "4.5m by 3.2m", "30by 30 ft", "100 by 100ff", "1465*8000" (mm!)
+  // KENYAN SMART-UNITS RULE:
+  // 1) If any side >= 500 OR explicit mm/millimetres -> MILLIMETRES (÷ 1000 per side)!
+  // 2) Recognize feet typos/shorthand directly: ft, fts, feet, feets, foot, ff, f, '
+  // 3) If NO explicit unit and any side is 8..499 (e.g. "18 by 24", "34 x 28", "10 by 10"),
   //    count them as FEET automatically (× 0.3048) and notify the customer to confirm if they meant metres!
   const roomMatches = Array.from(
     message.matchAll(
-      /(\d+(?:\.\d+)?)\s*(m|meters?|metres?|ft|fts|feets?|foot|ff|f|')?\s*(?:x|×|by|\*)\s*(\d+(?:\.\d+)?)\s*(m|meters?|metres?|ft|fts|feets?|foot|ff|f|')?/gi
+      /(\d+(?:\.\d+)?)\s*(mm|millimet(?:er|re)s?|m|meters?|metres?|ft|fts|feets?|foot|ff|f|')?\s*(?:x|×|by|\*)\s*(\d+(?:\.\d+)?)\s*(mm|millimet(?:er|re)s?|m|meters?|metres?|ft|fts|feets?|foot|ff|f|')?/gi
     )
   );
-  const msgHasExplicitMetres = /\b(m|meters?|metres?|sqm|m2|m²|mm)\b|\d\s*m\b/i.test(message);
+  const msgHasExplicitMm = /\b(mm|millimet(?:er|re)s?)\b|\d\s*mm\b/i.test(message);
+  const msgHasExplicitMetres = !msgHasExplicitMm && (/\b(m|meters?|metres?|sqm|m2|m²)\b|\d\s*m\b/i.test(message));
   const msgHasExplicitFeet = /\b(ft|fts|feets?|foot|sqft|sq\.?\s*ft)\b|\d\s*(?:ft|fts|ff|f|')(?=\b|[^a-z]|$)/i.test(message);
+  const assumeBareDimsAsMm =
+    roomMatches.length > 0 &&
+    (msgHasExplicitMm || roomMatches.some((m) => Math.max(parseFloat(m[1]), parseFloat(m[3])) >= 500));
   const assumeBareDimsAsFeet =
     roomMatches.length > 0 &&
+    !assumeBareDimsAsMm &&
     !msgHasExplicitMetres &&
     !msgHasExplicitFeet &&
     roomMatches.some((m) => Math.max(parseFloat(m[1]), parseFloat(m[3])) >= 8);
@@ -406,12 +412,21 @@ function regexFallbackAnalyze(
   roomMatches.forEach((m, idx) => {
     let a = parseFloat(m[1]);
     let b = parseFloat(m[3]);
+    const isMm =
+      assumeBareDimsAsMm ||
+      /mm|millimet/i.test(m[2] || '') ||
+      /mm|millimet/i.test(m[4] || '') ||
+      Math.max(a, b) >= 500;
     const isFeet =
-      /ft|fts|feet|foot|ff|^f$|'/i.test(m[2] || '') ||
-      /ft|fts|feet|foot|ff|^f$|'/i.test(m[4] || '') ||
-      msgHasExplicitFeet ||
-      assumeBareDimsAsFeet;
-    if (isFeet) {
+      !isMm &&
+      (/ft|fts|feet|foot|ff|^f$|'/i.test(m[2] || '') ||
+        /ft|fts|feet|foot|ff|^f$|'/i.test(m[4] || '') ||
+        msgHasExplicitFeet ||
+        assumeBareDimsAsFeet);
+    if (isMm) {
+      a = Number((a / 1000).toFixed(2));
+      b = Number((b / 1000).toFixed(2));
+    } else if (isFeet) {
       hasFeetRooms = true;
       totalRawSqftFromRooms += a * b;
       a = Number((a * 0.3048).toFixed(2));
@@ -775,7 +790,7 @@ function regexFallbackAnalyze(
       extractedName,
       extractedLocation,
       extractedBeamType,
-      replyText: `Flat beams go up to 4m and T-beams go up to 6.5m+ with 100-150mm wall bearing. Share your house plan if you'd like us to check your spans.`,
+      replyText: `Flat beams span up to 6m (with light props) and single T-beams span up to 4.2m with zero formwork (above 4.2m we double the T-beams). Share your house plan if you'd like us to check your spans.`,
     };
   }
 
@@ -903,7 +918,7 @@ function regexFallbackAnalyze(
       extractedLocation,
       extractedBeamType,
       replyText:
-        `Flat beams (~KES ${flatSupply}/m²) are more budget-friendly with light props and spans up to 4m. T-beams (~KES ${tbeamSupply}/m²) need zero formwork or props and span up to 6.5m+. Which one would you like a quote for?`,
+        `Flat beams (~KES ${flatSupply}/m²) are more budget-friendly with light props and span up to 6m. T-beams (~KES ${tbeamSupply}/m²) need zero formwork or props — single T-beams span up to 4.2m, and above 4.2m we double them. Which one would you like a quote for?`,
     };
   }
 
@@ -1077,12 +1092,12 @@ LIVE SYSTEM PRICING (ALWAYS PULLED FROM FIRESTORE settings/pricing — SINGLE BE
    - Unit Rate: KES ${rates.beamTbeamRate}/linear metre | 150mm T-Beam Hollow Block: KES ${rates.blockTbeamRate}/pc (~7.5 blocks/m²)
    - Precast Supply (Beams + Blocks, single beams): ~KES ${tbeamSupply.toLocaleString()}/m²
    - Complete Installed Slab Estimate (incl. 50mm koroga topping, BRC A142 & labour): ~KES ${tbeamComplete.toLocaleString()}/m²
-   - Specs: Zero formwork/trappers/props; spans up to 6.5m+; 100–150mm wall/ring-beam bearing.
+   - Specs: Zero formwork/trappers/props; single T-beams span up to 4.2m, and above 4.2m we double the T-beams; 100–150mm wall/ring-beam bearing.
 2. Prestressed Flat Precast Beams (150mm):
    - Unit Rate: KES ${rates.beamFlatRate}/linear metre | 120mm Flat Hollow Block: KES ${rates.blockFlatRate}/pc (~7.5 blocks/m²)
    - Precast Supply (Beams + Blocks, single beams): ~KES ${flatSupply.toLocaleString()}/m²
    - Complete Installed Slab Estimate (incl. 50mm koroga topping, BRC A142, light props & labour): ~KES ${flatComplete.toLocaleString()}/m²
-   - Specs: No trappers, light propping only; spans up to 4.0m; smooth level soffit.
+   - Specs: No trappers, light propping only; spans up to 6.0m; smooth level soffit.
 3. Other Products & Terms:
    - 50mm koroga topping (1:2:4) + BRC Mesh A142, Concrete Cabros (60mm/80mm).
    - Factory Yard: Ruiru, behind Rubis Petrol Station (nationwide delivery; transport based on tonnage & town).
@@ -1618,8 +1633,9 @@ async function callGroqCloser(
 You understand English, Swahili, Sheng, typos, and Kenyan construction talk naturally — ALWAYS reply in plain, natural English only.
 
 LIVE SILAPRECAST RATES (always up to date from Firestore):
-- Flat Precast Beams (150mm): KES ${rates.beamFlatRate}/metre | 120mm Hollow Blocks: KES ${rates.blockFlatRate} each | Supply estimate: ~KES ${flatSupply.toLocaleString()}/m² | Spans up to 4m, no trappers, light props, smooth level ceiling.
-- Prestressed T-Beams (150mm, C50/60, BS 8110): KES ${rates.beamTbeamRate}/metre | 150mm Hollow Blocks: KES ${rates.blockTbeamRate} each | Supply estimate: ~KES ${tbeamSupply.toLocaleString()}/m² | Zero formwork, zero props, spans up to 6.5m+.
+- Flat Precast Beams (150mm): KES ${rates.beamFlatRate}/metre | 120mm Hollow Blocks: KES ${rates.blockFlatRate} each | Supply estimate: ~KES ${flatSupply.toLocaleString()}/m² | Spans up to 6.0m, no trappers, light props, smooth level ceiling.
+- Prestressed T-Beams (150mm, C50/60, BS 8110): KES ${rates.beamTbeamRate}/metre | 150mm Hollow Blocks: KES ${rates.blockTbeamRate} each | Supply estimate: ~KES ${tbeamSupply.toLocaleString()}/m² | Zero formwork, zero props; single T-beams span up to 4.2m, and for spans above 4.2m we double the T-beams.
+- HOW BEAMS & HOLLOW BLOCKS SIT: Prestressed beams span across the supporting walls/ring beams, and the hollow infill blocks sit BETWEEN the beams (resting on the beam ledges/edges) to form the suspended slab deck — NEVER say hollow blocks sit under the beams or on the ground!
 - WALL PANELS PAUSED (DO NOT OFFER OR QUOTE): We are NOT supplying or quoting precast wall panels or perimeter wall panels right now. NEVER mention wall panels, NEVER quote wall panel rates, and NEVER offer a wall panel quote. If a client asks about wall panels or precast perimeter walls, politely say: "For now we focus on prestressed T-beams, flat beams, and hollow blocks for suspended slabs. Let us know if you have a slab project we can quote for you."
 - Other products & piece sales: Concrete Cabros (60mm/80mm). Yes, customers can also buy individual beams per metre and hollow blocks piece-by-piece directly from our Ruiru yard even without a full house plan.
 - APPLICATIONS (SINGLE-STOREY & MULTI-STOREY): Our precast beam & block slabs are used for multi-storey floors, suspended ground-floor foundation slabs (ideal for black cotton soil or sloped plots), and flat / hidden roof slabs (great for weatherproofing & rooftop terraces).
@@ -1628,7 +1644,9 @@ LIVE SILAPRECAST RATES (always up to date from Firestore):
 - STRICT TRANSPORT POLICY: Transport is paid by the client and depends on tonnage and distance. NEVER guess or invent any KES transport price or per-tonne rate (e.g. NEVER say "KES 1,200 per ton")! Simply tell the client that transport is paid by the client depending on tonnage and distance, and we connect them with our driver for the exact rate once ready.
 - PRICING & NEGOTIATION POLICY: NEVER say "our rates are fixed", "no negotiation", or "non-negotiable"! If a client asks whether prices are negotiable or asks for a discount ("is the price negotiable?", "bei ni final?", "punguza"), ALWAYS reply warmly that prices are slightly negotiable depending on the final quantities once measurements are confirmed.
 - EXPENSIVE / PRICE SHOCK POLICY: If a client says a quote looks expensive ("this is expensive", "ni ghali"), NEVER claim our quote includes mesh, cement, sand, ballast, timber, props, transport, or labour! Our quote covers ONLY beams and hollow blocks. First check if there was a feet-vs-metres mix-up on the measurements, explain that flat beams (KES ${rates.beamFlatRate}/m) are more budget-friendly than T-beams (KES ${rates.beamTbeamRate}/m), and note we can review a slight discount on confirmed quantities.
-- KENYAN UNITS RULE (DEFAULT TO FEET + NOTIFY): Kenyan clients frequently write feet with typos (e.g. "100 by 100ff", "30f x 20f", "34fts by 28") OR give room/house sizes with NO unit at all (e.g., "24 by 20", "34 x 28", "18 by 24", "10 by 10 bedrooms and 11 by 12 sitting room", "30x18"). Treat "ff", "f", "ft", "fts", "feet", "feets" directly as FEET. And if NO unit (m or ft) is indicated and any number is 8 or higher, ALWAYS count them as FEET (convert × 0.3048 per side, × 0.092903 for sq.ft -> m²), extract extractedAreaSqft + extractedAreaSqm, and clearly notify the customer that we counted them in feet and to let us know if they meant metres! If a client later replies "Metres" / "In meters", recalculate those dimensions in metres!
+- KENYAN UNITS RULE (MM + DEFAULT FEET + NOTIFY):
+  - If ANY dimension is 500 or larger (e.g., "1465*8000", "3500x4200", "12000 by 8000") OR has "mm"/"millimetres", ALWAYS convert from MILLIMETRES to metres (÷ 1000 per side)! NEVER treat 1465 or 8000 as feet or metres!
+  - Kenyan clients frequently write feet with typos (e.g. "100 by 100ff", "30f x 20f", "34fts by 28") OR give room/house sizes with NO unit at all (e.g., "24 by 20", "34 x 28", "18 by 24", "10 by 10"). Treat "ff", "f", "ft", "fts", "feet", "feets" directly as FEET. And if NO unit (m, mm, or ft) is indicated and any number is between 8 and 499, ALWAYS count them as FEET (convert × 0.3048 per side, × 0.092903 for sq.ft -> m²), extract extractedAreaSqft + extractedAreaSqm, and clearly notify the customer that we counted them in feet and to let us know if they meant metres! If a client later replies "Metres" or "Millimetres", recalculate accordingly.
 - PHONE NUMBER & CALL REQUESTS: We are texting on WhatsApp so we ALREADY have their phone number (unless it's a private ID). NEVER ask a client for their phone number if Known Context already has a phone number! If they ask "Can you call?", reply: "I have notified the team and we will get back to you in a short while."
 - SITE VISITS & FIELD WORK: Whenever a client asks for a site visit, field visit, site inspection, technician to come measure on site, or confirms they want to proceed after a quote, ALWAYS tell them: "Our technician will call or text you shortly to arrange a suitable day for the site visit." (and ask "Where is the site located?" only if Site Location is still Unknown).
 - ESCALATION / IN CASE OF ANYTHING: Whenever a client asks something complex, personal, outside our standard quoting, complains, asks for a human, or sends something unclear (other than a short closing acknowledgement like "ok", "sawa", "thanks"), reply warmly: "I have notified the team and we will get back to you in a short while."
@@ -1648,7 +1666,7 @@ STRICT HUMAN STYLE & BUSINESS RULES:
    - "Hi, happy to help. Share your plan or measurements and where the site is located."
    - "Flat beams are KES ${rates.beamFlatRate}/m and T-beams KES ${rates.beamTbeamRate}/m. Which one are you considering?"
    - "Okay, Kiambu noted. Should we do flat beams or T-beams?"
-   - "Flat beams go up to 4m spans, T-beams handle up to 6.5m without formwork."
+   - "Flat beams span up to 6m with light props, while single T-beams span up to 4.2m with zero formwork and we double them above 4.2m."
    - "Alright, let me check with our technician and get back to you."
 2. NEVER SOUND REPETITIVE:
    - Do NOT start replies with "Hi!" or "Hello!" once a conversation has already started.
@@ -2333,26 +2351,50 @@ export async function runWhatsAppAiCloser(args: {
   const msgHasDigits = /\d/.test(args.message);
   const rawDimMatches = Array.from(
     args.message.matchAll(
-      /(\d+(?:\.\d+)?)\s*(m|meters?|metres?|ft|fts|feets?|foot|ff|f|')?\s*(?:x|×|by|\*)\s*(\d+(?:\.\d+)?)\s*(m|meters?|metres?|ft|fts|feets?|foot|ff|f|')?/gi
+      /(\d+(?:\.\d+)?)\s*(mm|millimet(?:er|re)s?|m|meters?|metres?|ft|fts|feets?|foot|ff|f|')?\s*(?:x|×|by|\*)\s*(\d+(?:\.\d+)?)\s*(mm|millimet(?:er|re)s?|m|meters?|metres?|ft|fts|feets?|foot|ff|f|')?/gi
     )
   );
-  const curHasExplicitMetres = /\b(m|meters?|metres?|sqm|m2|m²|mm)\b|\d\s*m\b/i.test(args.message);
+  const curHasExplicitMm = /\b(mm|millimet(?:er|re)s?)\b|\d\s*mm\b/i.test(args.message);
+  const curHasExplicitMetres = !curHasExplicitMm && /\b(m|meters?|metres?|sqm|m2|m²)\b|\d\s*m\b/i.test(args.message);
   const curHasExplicitFeet = /\b(ft|fts|feets?|foot|sqft|sq\.?\s*ft)\b|\d\s*(?:ft|fts|ff|f|')(?=\b|[^a-z]|$)/i.test(args.message);
-  // Simon's Rule: Recognize feet typos ("100ff", "30f") directly as feet, AND when NO unit (ft or m) is indicated
-  // on dimensions with any side >= 8 (e.g. "18 by 24", "34 x 28", "10 by 10"), count them as FEET automatically
+  // 1) Auto-MM Rule: Any dimension >= 500 (e.g. "1465*8000", "3500x4200") or explicit "mm" is MILLIMETRES (÷ 1000)!
+  const detectedMmDims =
+    rawDimMatches.length > 0 &&
+    (curHasExplicitMm || rawDimMatches.some((m) => Math.max(parseFloat(m[1]), parseFloat(m[3])) >= 500));
+  // 2) Simon's Default-Feet Rule: Recognize feet typos ("100ff", "30f") directly as feet, AND when NO unit is indicated
+  // on dimensions with any side in 8..499 (e.g. "18 by 24", "34 x 28", "10 by 10"), count them as FEET automatically
   // and clearly notify the customer so they can correct us if they meant metres!
   const assumedBareDimsAsFeet =
     rawDimMatches.length > 0 &&
+    !detectedMmDims &&
     !curHasExplicitMetres &&
     !curHasExplicitFeet &&
     rawDimMatches.some((m) => Math.max(parseFloat(m[1]), parseFloat(m[3])) >= 8);
   const explicitFeetDims =
-    rawDimMatches.length > 0 && !curHasExplicitMetres && curHasExplicitFeet;
+    rawDimMatches.length > 0 && !detectedMmDims && !curHasExplicitMetres && curHasExplicitFeet;
 
   let deterministicFeetRooms: Array<{ name: string; length: number; width: number }> | undefined;
   let deterministicFeetAreaSqm: number | undefined;
   let deterministicFeetAreaSqft: number | undefined;
-  if (assumedBareDimsAsFeet || explicitFeetDims) {
+  if (detectedMmDims) {
+    let totalSqmMm = 0;
+    const roomsList: Array<{ name: string; length: number; width: number }> = [];
+    rawDimMatches.forEach((m, idx) => {
+      const aM = Number((parseFloat(m[1]) / 1000).toFixed(2));
+      const bM = Number((parseFloat(m[3]) / 1000).toFixed(2));
+      totalSqmMm += aM * bM;
+      if (Math.min(aM, bM) <= 6.6 && aM >= 0.5 && bM >= 0.5) {
+        roomsList.push({ name: `Room ${idx + 1}`, length: aM, width: bM });
+      }
+    });
+    if (totalSqmMm >= 5 && totalSqmMm <= 5000) {
+      deterministicFeetAreaSqm = Number(totalSqmMm.toFixed(2));
+      (analysis as any).extractedAreaSqft = undefined;
+      if (roomsList.length === rawDimMatches.length && roomsList.length > 0) {
+        deterministicFeetRooms = roomsList;
+      }
+    }
+  } else if (assumedBareDimsAsFeet || explicitFeetDims) {
     let totalSqft = 0;
     const roomsList: Array<{ name: string; length: number; width: number }> = [];
     rawDimMatches.forEach((m, idx) => {
@@ -2366,7 +2408,7 @@ export async function runWhatsAppAiCloser(args: {
       }
     });
     const convertedSqm = Number((totalSqft * 0.092903).toFixed(2));
-    if (convertedSqm >= 5) {
+    if (convertedSqm >= 5 && convertedSqm <= 5000) {
       deterministicFeetAreaSqft = Math.round(totalSqft);
       deterministicFeetAreaSqm = convertedSqm;
       (analysis as any).extractedAreaSqft = deterministicFeetAreaSqft;
@@ -2376,14 +2418,15 @@ export async function runWhatsAppAiCloser(args: {
     }
   }
 
-  // If the client just answered "Feet" / "Metres" to our unit-clarification question (or correcting an earlier quote),
-  // look back at the last inbound message with bare dimensions (e.g. "24 by 20" or "30x18") and compute accurately!
-  const isUnitReplyFeet = /^(?:in\s+)?(?:feet|ft|fts|foot|square\s*feet|sq\.?\s*ft)[\s.!]*$/i.test(args.message.trim());
+  // If the client just answered "Feet" / "Metres" / "Millimetres" to correct an earlier calculation,
+  // look back at the last inbound message with bare dimensions (e.g. "24 by 20" or "1465*8000") and compute accurately!
+  const isUnitReplyFeet = /^(?:in\s+)?(?:feet|feets|ft|fts|foot|square\s*feet|sq\.?\s*ft)[\s.!]*$/i.test(args.message.trim());
   const isUnitReplyMetres = /^(?:in\s+)?(?:metres?|meters?|m|sqm|square\s*met(?:er|re)s?)[\s.!]*$/i.test(args.message.trim());
+  const isUnitReplyMm = /^(?:in\s+)?(?:mm|millimet(?:er|re)s?)[\s.!]*$/i.test(args.message.trim());
   let resolvedFromUnitReplyRooms: Array<{ name: string; length: number; width: number }> | undefined;
   let resolvedFromUnitReplyAreaSqm: number | undefined;
   let resolvedFromUnitReplyAreaSqft: number | undefined;
-  if ((isUnitReplyFeet || isUnitReplyMetres) && !msgHasDigits) {
+  if ((isUnitReplyFeet || isUnitReplyMetres || isUnitReplyMm) && !msgHasDigits) {
     const prevDimMsg = [...args.history]
       .reverse()
       .find(
@@ -2401,7 +2444,14 @@ export async function runWhatsAppAiCloser(args: {
       prevMatches.forEach((m, idx) => {
         const aRaw = parseFloat(m[1]);
         const bRaw = parseFloat(m[2]);
-        if (isUnitReplyFeet) {
+        if (isUnitReplyMm || Math.max(aRaw, bRaw) >= 500) {
+          const aM = Number((aRaw / 1000).toFixed(2));
+          const bM = Number((bRaw / 1000).toFixed(2));
+          totalSqm += aM * bM;
+          if (Math.min(aM, bM) <= 6.6) {
+            parsedPrevRooms.push({ name: `Room ${idx + 1}`, length: aM, width: bM });
+          }
+        } else if (isUnitReplyFeet) {
           totalSqft += aRaw * bRaw;
           const aM = Number((aRaw * 0.3048).toFixed(2));
           const bM = Number((bRaw * 0.3048).toFixed(2));
@@ -2416,7 +2466,7 @@ export async function runWhatsAppAiCloser(args: {
           }
         }
       });
-      if (totalSqm >= 5) {
+      if (totalSqm >= 5 && totalSqm <= 5000) {
         resolvedFromUnitReplyAreaSqm = Number(totalSqm.toFixed(2));
         if (isUnitReplyFeet && totalSqft >= 20) {
           resolvedFromUnitReplyAreaSqft = Math.round(totalSqft);
@@ -2733,9 +2783,18 @@ export async function runWhatsAppAiCloser(args: {
     !inferredBeamFromAgreement &&
     !isUnitReplyFeet &&
     !isUnitReplyMetres &&
-    /^(ok|okay|k|sawa|sawa sawa|asante|thanks|thank you|noted|poa|alright|cool|sure|good|great|fine|👍|🙏|👌|\.+|[\s!.]*)$/i.test(
+    !isUnitReplyMm &&
+    (/^(ok|okay|k|sawa|sawa sawa|asante|thanks|thank you|noted|poa|alright|cool|sure|good|great|fine|👍|🙏|👌|\.+|[\s!.]*)$/i.test(
       trimmedMsg
-    );
+    ) ||
+      /\b(don'?t\s+call|do\s+not\s+call|we\s+will\s+call\s+you|i(?:'ll|\s+will|\s+shall)\s+(?:call\s+you|get\s+back\s+to\s+you|let\s+you\s+know|reach\s+out|contact\s+you)|let\s+me\s+(?:discuss|consult|think|check|confirm)\b.*(?:let\s+you\s+know|get\s+back)|let'?s\s+keep\s+in\s+touch|no\s+need\.?\s*don'?t|will\s+share\s+(?:once|when)|once\s+.*\s+ready\s+will\s+share|do\s+later|next\s+month)\b/i.test(
+        trimmedMsg
+      ));
+
+  const isPoliteDeferralNeedingShortNote =
+    isPureClosingAck &&
+    trimmedMsg.length > 15 &&
+    !/\b(don'?t\s+call|do\s+not\s+call|no\s+need)\b/i.test(trimmedMsg);
 
   const isSiteVisitOrFieldRequest =
     !hasMeasurementsToPrice &&
@@ -2749,7 +2808,8 @@ export async function runWhatsAppAiCloser(args: {
 
   const isCallOrHumanRequest =
     !hasMeasurementsToPrice &&
-    /\b(can\s+you\s+call|call\s+me|please\s+call|nipigie|pigia|give\s+me\s+a\s+call|talk\s+to\s+(?:a\s*)?human|speak\s+to\s+someone|real\s+person|are\s+you\s+(?:a\s*)?(?:bot|robot))\b/i.test(
+    !isPureClosingAck &&
+    /\b(can\s+you\s+call|call\s+me|please\s+call|nipigie|pigia|give\s+me\s+a\s+call|voice\s+chat|i\s+call\?|talk\s+to\s+(?:a\s*)?human|speak\s+to\s+someone|real\s+person|are\s+you\s+(?:a\s*)?(?:bot|robot))\b/i.test(
       trimmedMsg
     );
 
@@ -2761,7 +2821,11 @@ export async function runWhatsAppAiCloser(args: {
   let notifyTeamReason: AiCloserOutput['notifyTeamReason'];
   let notifyTeamSummary: string | undefined;
 
-  if (isSiteVisitOrFieldRequest) {
+  if (isPoliteDeferralNeedingShortNote) {
+    finalReply = `Noted, feel free to reach out anytime when ready.`;
+  } else if (isPureClosingAck) {
+    finalReply = '';
+  } else if (isSiteVisitOrFieldRequest) {
     finalReply = `Our technician will call or text you shortly to arrange a suitable day for the site visit.${!finalLocation ? ' Where is the site located?' : ''}`;
     notifyTeam = true;
     notifyTeamReason = 'SITE_VISIT';
@@ -2823,7 +2887,9 @@ export async function runWhatsAppAiCloser(args: {
     Boolean(lastAiReply) &&
     finalReply.trim().toLowerCase() === lastAiReply!.toLowerCase();
 
-  const finalShouldReply = isPureClosingAck
+  const finalShouldReply = isPoliteDeferralNeedingShortNote
+    ? !isDuplicateReply
+    : isPureClosingAck
     ? false
     : isDuplicateReply
     ? false

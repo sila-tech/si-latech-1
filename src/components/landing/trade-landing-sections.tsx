@@ -26,14 +26,14 @@ const USP_ITEMS = [
 const PRODUCT_CARDS = [
   {
     title: 'Prestressed T-Beams',
-    badge: 'Zero Formwork · Up to 6.5m+',
+    badge: 'Zero Formwork · ≤ 4.2m Single (Doubled Above)',
     image: '/visuals/meta-1x1/tbeam-site-1.jpg',
     href: '#calculator',
     cta: 'Calculate Now',
   },
   {
     title: 'Flat Precast Beams',
-    badge: 'Budget Friendly · Level Ceiling',
+    badge: 'Up to 6.0m Spans · Level Ceiling',
     image: '/visuals/meta-1x1/flat-beam-site-1.jpg',
     href: '#calculator',
     cta: 'Calculate Now',
@@ -57,7 +57,7 @@ const PRODUCT_CARDS = [
 const PROJECT_TILES = [
   { title: 'T-Beam Deck', sub: 'Zero Formwork', image: '/visuals/tbeam-site-1.jpg' },
   { title: 'Flat Beam Slab', sub: 'Level Soffit', image: '/visuals/flat-beam-site-1.jpg' },
-  { title: 'Full Span View', sub: 'Up to 6.5m+', image: '/visuals/tbeam-site-2.jpg' },
+  { title: 'Full Span View', sub: 'Zero Formwork', image: '/visuals/tbeam-site-2.jpg' },
   { title: 'Hollow Blocks', sub: 'Sound & Heat Proof', image: '/visuals/flat-beam-site-2.jpg' },
 ];
 

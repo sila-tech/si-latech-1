@@ -205,7 +205,7 @@ export function CalculatorShell({ initialProjectData }: { initialProjectData?: P
                         <span className="bg-emerald-600 text-white text-[10px] font-black px-3 py-1 rounded-full tracking-wider shadow-xs">SELECTED</span>
                       )}
                     </div>
-                    <p className="text-xs text-slate-600 leading-relaxed font-normal">Light propping formwork — eliminates trappers completely with far fewer props than traditional slabs. Ideal for spans ≤ 4.0m.</p>
+                    <p className="text-xs text-slate-600 leading-relaxed font-normal">Light propping formwork — eliminates trappers completely with far fewer props than traditional slabs. Spans up to 6.0m.</p>
                   </div>
 
                   {/* T-Beam Option */}
@@ -426,7 +426,7 @@ export function CalculatorShell({ initialProjectData }: { initialProjectData?: P
                     <div className="flex justify-between items-start mb-2">
                       <div>
                         <span className="font-code text-[10px] uppercase tracking-[0.08em] text-[#6E7480] block mb-1">
-                          Spans ≤ 4.0m &middot; No Trappers &middot; Fewer Props
+                          Spans up to 6.0m &middot; No Trappers &middot; Fewer Props
                         </span>
                         <h3 className="font-semibold text-[#141619] text-base">Flat Beam System</h3>
                         <p className="text-xs text-[#095388] font-medium mt-1">KES {(pricingRates?.beamFlatRate || 520).toLocaleString()}/m &middot; KES {(pricingRates?.blockFlatRate || 85).toLocaleString()} Blocks</p>
@@ -450,7 +450,7 @@ export function CalculatorShell({ initialProjectData }: { initialProjectData?: P
                     <div className="flex justify-between items-start mb-2">
                       <div>
                         <span className="font-code text-[10px] uppercase tracking-[0.08em] text-[#6E7480] block mb-1">
-                          Spans up to 6.5m &middot; Zero Formwork
+                          Single ≤ 4.2m (Doubled Above) &middot; Zero Formwork
                         </span>
                         <h3 className="font-semibold text-[#141619] text-base">T-Beam System</h3>
                         <p className="text-xs text-[#095388] font-medium mt-1">KES {(pricingRates?.beamTbeamRate || 1200).toLocaleString()}/m &middot; KES {(pricingRates?.blockTbeamRate || 100).toLocaleString()} Blocks</p>

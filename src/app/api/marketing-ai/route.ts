@@ -158,7 +158,7 @@ async function buildLivePricingFallback(
           `Save up to 40% on your suspended slab! 🏗️\n\n` +
           `Stop burning KES 200,000+ on timber formwork and 28-day delays. Build faster with SilaPrecast & EcoSlabs:\n` +
           `• Flat Precast Beams (~KES ${flatSupply}/m² supply) — No trappers, fewer props & level ceiling\n` +
-          `• Prestressed T-Beams (~KES ${tbeamSupply}/m² supply) — ZERO formwork, spans up to 6.5m+\n` +
+          `• Prestressed T-Beams (~KES ${tbeamSupply}/m² supply) — ZERO formwork, single up to 4.2m (doubled above 4.2m)\n` +
           `• Sound & vibration proof · BS 8110 factory quality\n\n` +
           `Tap "Send WhatsApp Message" with your slab size (m² or room dimensions) to get your official PDF quote in 30 seconds!`,
         headline: 'Save up to 40% on your slab — Instant WhatsApp PDF Quote!',
@@ -190,7 +190,7 @@ async function buildLivePricingFallback(
           variant: 'Variant B — Zero-Formwork Speed',
           hypothesis: 'Highlighting zero timber shuttering and 2-day installation wins diaspora and developer leads.',
           headline: 'Zero Timber Formwork · Slab Ready in 2 Days',
-          body_copy: 'Prestressed T-Beams span up to 6.5m+ with zero deck props and zero marine boards. Save up to 40% vs solid concrete slabs!',
+          body_copy: 'Prestressed T-Beams need zero deck props and zero marine boards (single up to 4.2m, doubled above 4.2m), while Flat Beams span up to 6.0m. Save up to 40% vs solid concrete slabs!',
           cta: 'Get Free Quote on WhatsApp',
         },
         {
@@ -214,7 +214,7 @@ async function buildLivePricingFallback(
       `Still spending KES 200,000+ on timber formwork for a single slab? 🏗️\n\n` +
       `With **SilaPrecast & EcoSlabs**, your factory-prestressed beams and hollow blocks arrive ready to lay straight onto your walls:\n` +
       `• **Flat Precast Beams** (~KES ${flatSupply}/m² supply) — No trappers, far fewer props & smooth level ceiling\n` +
-      `• **Prestressed T-Beams** (~KES ${tbeamSupply}/m² supply) — **ZERO formwork**, spans up to 6.5m+\n` +
+      `• **Prestressed T-Beams** (~KES ${tbeamSupply}/m² supply) — **ZERO formwork**, single up to 4.2m (doubled above 4.2m)\n` +
       `• **Installed in 1–2 days** · Sound & vibration proof · BS 8110 standard\n\n` +
       `📲 **Want your official PDF quote in 30 seconds?**\n` +
       `Message us on WhatsApp at **+254 185 218 251** with your slab area (e.g. *120 sqm*) or room sizes (e.g. *4x5m, 3.5x4m*) + your town, or calculate live at https://silaprecast.co.ke!`,

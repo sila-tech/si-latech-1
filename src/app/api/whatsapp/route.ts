@@ -301,6 +301,8 @@ async function handleInboundClientMessage(inbound: NormalizedInbound) {
     text: effectiveInboundText,
     timestampMs: now,
     deliveryProvider: inbound.source,
+    mediaUrl: inbound.mediaUrl,
+    mediaMimeType: inbound.mediaMimeType,
   });
 
   const resolvedName =
