@@ -380,26 +380,55 @@ function regexFallbackAnalyze(
   }
 
   // Detect room dimensions: e.g. "4x5", "4.5m by 3.2m", "30by 30 ft", "43ft by 13ft and 20ft by 15ft", "43*13 ft"
+  // CRITICAL KENYAN UNIT GUARD: If dimensions have NO explicit unit (no m/metres/ft/feet) and any side >= 8
+  // (e.g. "24 by 20", "34 x 28", "18 by 24", "10 by 10", "30x18"), Kenyan clients almost always mean FEET, not metres!
+  // Never silently quote as metres (10x overpriced!) — pause and confirm feet vs metres first.
   const roomMatches = Array.from(
     message.matchAll(
       /(\d+(?:\.\d+)?)\s*(m|meters?|metres?|ft|feet|')?\s*(?:x|×|by|\*)\s*(\d+(?:\.\d+)?)\s*(m|meters?|metres?|ft|feet|')?/gi
     )
   );
+  const msgHasExplicitMetres = /\b(m|meters?|metres?|sqm|m2|m²|mm)\b/i.test(message);
+  const msgHasExplicitFeet = /\b(ft|fts|feet|foot|sqft|sq\.?\s*ft)\b|'/i.test(message);
+  const hasAmbiguousUnitRooms =
+    roomMatches.length > 0 &&
+    !msgHasExplicitMetres &&
+    !msgHasExplicitFeet &&
+    roomMatches.some((m) => Math.max(parseFloat(m[1]), parseFloat(m[3])) >= 8);
+
   const extractedRooms: Array<{ name: string; length: number; width: number }> = [];
   let hasFeetRooms = false;
-  roomMatches.forEach((m, idx) => {
-    let a = parseFloat(m[1]);
-    let b = parseFloat(m[3]);
-    const isFeet = /ft|feet|'/i.test(m[2] || '') || /ft|feet|'/i.test(m[4] || '');
-    if (isFeet) {
-      hasFeetRooms = true;
-      a = Number((a * 0.3048).toFixed(2));
-      b = Number((b * 0.3048).toFixed(2));
-    }
-    if (a >= 0.5 && a <= 40 && b >= 0.5 && b <= 40) {
-      extractedRooms.push({ name: `Room ${idx + 1}`, length: a, width: b });
-    }
-  });
+  if (!hasAmbiguousUnitRooms) {
+    roomMatches.forEach((m, idx) => {
+      let a = parseFloat(m[1]);
+      let b = parseFloat(m[3]);
+      const isFeet = /ft|feet|'/i.test(m[2] || '') || /ft|feet|'/i.test(m[4] || '') || msgHasExplicitFeet;
+      if (isFeet) {
+        hasFeetRooms = true;
+        a = Number((a * 0.3048).toFixed(2));
+        b = Number((b * 0.3048).toFixed(2));
+      }
+      if (a >= 0.5 && a <= 40 && b >= 0.5 && b <= 40) {
+        extractedRooms.push({ name: `Room ${idx + 1}`, length: a, width: b });
+      }
+    });
+  }
+
+  if (hasAmbiguousUnitRooms) {
+    const dimPreview = roomMatches
+      .slice(0, 3)
+      .map((m) => `${m[1]} x ${m[3]}`)
+      .join(' and ');
+    return {
+      intent: 'PROVIDE_MEASUREMENTS',
+      shouldReply: true,
+      confidence: 'high',
+      extractedName,
+      extractedLocation: extractedLocation || historyLocation,
+      extractedBeamType,
+      replyText: `${extractedLocation ? `Okay, ${extractedLocation} noted. ` : ''}Are the ${dimPreview} measurements in feet or metres?`,
+    };
+  }
 
   // Detect total area in m² / sqm / sqft / square fts (supports commas like "1,200 square fts")
   let extractedAreaSqm: number | undefined;
@@ -722,15 +751,15 @@ function regexFallbackAnalyze(
     };
   }
 
-  if (/\b(koroga|topping|screed|brc|a142|chuma|concrete\s*mix)\b/i.test(lower)) {
+  if (/\b(kugorog\w*|korog\w*|gorog\w*|topping|screed|brc|a142|chuma|concrete\s*mix)\b/i.test(lower)) {
     return {
       intent: 'PRODUCT_INFO',
       shouldReply: true,
       confidence: 'high',
       extractedName,
-      extractedLocation,
+      extractedLocation: extractedLocation || historyLocation,
       extractedBeamType,
-      replyText: `We do a 50mm concrete topping (1:2:4 mix) with BRC A142 over the beams and blocks.`,
+      replyText: `Yes, after laying the beams and hollow blocks you pour a 50mm (2-inch) concrete topping (1:2:4 mix) with BRC A142 mesh on top.`,
     };
   }
 
@@ -886,7 +915,39 @@ function regexFallbackAnalyze(
     };
   }
 
+  // Client asks for a phone call ("Can you call", "Call me", "Nipigie")
+  if (/\b(can\s+you\s+call|call\s+me|please\s+call|nipigie|pigia|give\s+me\s+a\s+call)\b/i.test(lower)) {
+    const hasPhone = /^254\d{9}$|^\d{9,15}$/.test(context.phone || '');
+    return {
+      intent: 'BOOK_INSPECTION',
+      shouldReply: true,
+      confidence: 'high',
+      extractedName,
+      extractedLocation: extractedLocation || historyLocation,
+      extractedBeamType,
+      replyText: hasPhone
+        ? `Sure, we can give you a call shortly. What time works best for you?`
+        : `Sure, please share your phone number and what time works best to call.`,
+    };
+  }
+
   if (/\bprice|cost|how much|bei|ngapi|quote|quotation|rate|sqm|square|gharama|budget/i.test(lower)) {
+    // Check if the recent conversation was specifically about precast wall panels!
+    const recentWallPanelTopic = history
+      .slice(-3)
+      .some((h) => /\bwall\s*panels?|precast\s*panels?\b/i.test(String(h.text || '')));
+    if (recentWallPanelTopic && !/\b(beam|t-?beam|flat\s*beam|slab|block)\b/i.test(lower)) {
+      const wpRates = resolveWallPanelRates(rates);
+      return {
+        intent: 'PRICE_INQUIRY',
+        shouldReply: true,
+        confidence: 'high',
+        extractedName,
+        extractedLocation: extractedLocation || historyLocation,
+        extractedBeamType,
+        replyText: `Our 4-inch x 2ft precast wall panels are KES ${wpRates.ratePerMetre}/m — a 2.7m panel is KES ${wpRates.price27m.toLocaleString()} and a 3.0m panel is KES ${wpRates.price30m.toLocaleString()}. What wall length do you need?`,
+      };
+    }
     return {
       intent: 'PRICE_INQUIRY',
       shouldReply: true,
@@ -911,25 +972,34 @@ function regexFallbackAnalyze(
     };
   }
 
-  // Client answered our "Where is the site located?" question (e.g. "My site is in Ruai", "Ruai", "Timau tomorrow")
+  // Client answered our "Where is the/your site located?" question (even small Kenyan towns/villages like "Kangema, kanorero")
   const lastOutboundText =
     [...history].reverse().find((h) => h.direction === 'outbound')?.text || '';
-  const askedForLocation = /where\s+is\s+the\s+site\s+located|which\s+town/i.test(lastOutboundText);
+  const askedForLocation = /where\s+is\s+(?:the|your)\s+site\s+located|site\s+location|which\s+town/i.test(lastOutboundText);
   const askedForSiteVisit = /technician\s+can\s+come|site\s+visit|measurements/i.test(lastOutboundText);
   const hasDayOrTime = /\b(today|tomorrow|monday|tuesday|wednesday|thursday|friday|saturday|sunday|morning|afternoon|evening|next\s*week|this\s*week|\d{1,2}\s*(?:am|pm))\b/i.test(lower);
+  const msgTrimmed = message.trim();
+  const isShortPlaceReply =
+    askedForLocation &&
+    !extractedLocation &&
+    !/\d/.test(msgTrimmed) &&
+    msgTrimmed.length >= 3 &&
+    msgTrimmed.length <= 45 &&
+    !/\b(yes|no|ok|okay|sawa|thanks|asante|hi|hello|price|cost|how|what|why|when|can|do)\b/i.test(lower);
+  const resolvedLocationReply = extractedLocation || (isShortPlaceReply ? msgTrimmed : undefined);
 
-  if (extractedLocation && askedForLocation && !/\b(price|cost|how much|bei|ngapi|quote|rate|beam|block|panel|cabro|photo|picture)\b/i.test(lower)) {
+  if (resolvedLocationReply && askedForLocation && !/\b(price|cost|how much|bei|ngapi|quote|rate|beam|block|panel|cabro|photo|picture)\b/i.test(lower)) {
     if (askedForSiteVisit) {
       return {
         intent: 'BOOK_INSPECTION',
         shouldReply: true,
         confidence: 'high',
         extractedName,
-        extractedLocation,
+        extractedLocation: resolvedLocationReply,
         extractedBeamType,
         replyText: hasDayOrTime
-          ? `Great, noted ${extractedLocation}. Our technician will reach out to confirm the visit.`
-          : `Noted, ${extractedLocation}. Which day and time works best for our technician to pass by?`,
+          ? `Noted, ${resolvedLocationReply}. Our technician will reach out to confirm the visit.`
+          : `Noted, ${resolvedLocationReply}. Which day and time works best for our technician to pass by?`,
       };
     }
     return {
@@ -937,9 +1007,9 @@ function regexFallbackAnalyze(
       shouldReply: true,
       confidence: 'high',
       extractedName,
-      extractedLocation,
+      extractedLocation: resolvedLocationReply,
       extractedBeamType,
-      replyText: `Noted, ${extractedLocation}. Do you have your house plan or measurements ready?`,
+      replyText: `Noted, ${resolvedLocationReply}. Do you have a house plan or measurements we can quote for you?`,
     };
   }
 
@@ -1578,7 +1648,17 @@ LIVE SILAPRECAST RATES (always up to date from Firestore):
 - WHAT IS INCLUDED vs WHAT ELSE IS NEEDED AFTER INSTALLING BEAMS & BLOCKS: Our quotes cover precast beams and hollow blocks supply ONLY. When a client asks "what else is added after installing these", "which other materials are needed", or "is everything included", ALWAYS answer clearly: on site they will need BRC mesh A142, cement, sand, and ballast for the 50mm concrete topping (plus 3x2 timber and light props for flat beams, or zero formwork/props for T-beams), transport, and our technician paid directly on site. NEVER answer "what else is added" with generic benefits like "smooth ceiling".
 - IMPORTANT LABOUR & INSTALLATION POLICY: We do NOT offer or include labour! Our quotes cover precast materials supply ONLY (beams & blocks, or wall panels). We provide a qualified technician to guide/supervise installation on site, and the technician is paid by the client (KES 2,000/day during installation). NEVER say labour is included!
 - STRICT TRANSPORT POLICY: Transport is paid by the client and depends on tonnage and distance. NEVER guess or invent any KES transport price or per-tonne rate (e.g. NEVER say "KES 1,200 per ton")! Simply tell the client that transport is paid by the client depending on tonnage and distance, and we connect them with our driver for the exact rate once ready.
-- KENYAN SLANG / TERMINOLOGY: If a client says "silent beams", "soundproof beams", or "acoustic beams", they mean our precast beam & block slab systems (both flat beams and prestressed T-beams are sound and vibration proof). Acknowledge warmly and ask whether they prefer flat beams or T-beams, plus their measurements/plan and where the site is located.
+- PRICING & NEGOTIATION POLICY: NEVER say "our rates are fixed", "no negotiation", or "non-negotiable"! If a client asks whether prices are negotiable or asks for a discount ("is the price negotiable?", "bei ni final?", "punguza"), ALWAYS reply warmly that prices are slightly negotiable depending on the final quantities once measurements are confirmed.
+- EXPENSIVE / PRICE SHOCK POLICY: If a client says a quote looks expensive ("this is expensive", "ni ghali"), NEVER claim our quote includes mesh, cement, sand, ballast, timber, props, transport, or labour! Our quote covers ONLY beams and hollow blocks. First check if there was a feet-vs-metres mix-up on the measurements, explain that flat beams (KES ${rates.beamFlatRate}/m) are more budget-friendly than T-beams (KES ${rates.beamTbeamRate}/m), and note we can review a slight discount on confirmed quantities.
+- KENYAN UNITS GUARD (FEET vs METRES): Kenyan clients frequently give room/house sizes in FEET without writing "ft" (e.g., "24 by 20", "34 x 28", "18 by 24", "10 by 10 bedrooms and 11 by 12 sitting room", "30x18"). If a client gives bare dimensions with NO unit and any number is 8 or higher, DO NOT assume metres and DO NOT extract extractedAreaSqm/extractedRooms yet — simply ask: "Are those measurements in feet or metres?" And if a client replies "Feet" / "In feet" after an earlier metres quote, convert those earlier dimensions from feet to metres (x 0.3048 per side, x 0.092903 for sq.ft -> m²)!
+- PHONE NUMBER & CALL REQUESTS: We are texting on WhatsApp so we ALREADY have their phone number (unless it's a private ID). NEVER ask a client for their phone number if Known Context already has a phone number! If they ask "Can you call?", reply: "Sure, we can give you a call shortly. What time works best for you?"
+- WALL PANELS CONVERSATION CONTEXT: If the client was just asking about precast wall panels and asks about heights/prices (e.g. "How much is a 2.5m and 3m?", "Perimeter wall ya 40 meters"), stay on WALL PANELS (KES ${wpRates.ratePerMetre}/m; 2.7m panel = KES ${wpRates.price27m.toLocaleString()}, 3.0m panel = KES ${wpRates.price30m.toLocaleString()}) — NEVER jump back to beam prices! For a perimeter wall quote request, confirm whether they want 2.7m or 3m height and where the site is located before quoting.
+- KENYAN SLANG & SWAHILI GLOSSARY:
+  - "silent beams" / "soundproof beams" / "acoustic beams" = our precast beam & block slab systems (both flat beams and T-beams are sound & vibration proof).
+  - "ni kugorogea juu" / "koroga" = pouring the 50mm (2-inch) concrete topping (1:2:4 mix + BRC A142) on top of the beams and blocks! Answer directly: "Yes, after laying the beams and hollow blocks you pour a 50mm concrete topping with BRC A142 on top."
+  - "iko hapa" = "it is right here" (referring to a photo/plan they already sent above — NEVER reply "Yes, we are here. How can we help?").
+  - "mm moja" / "mita moja" / "mm maja ni ngapi" = asking the price per metre!
+  - "one class" / "darasa moja" = a single classroom slab (ask for the classroom dimensions in feet or metres and site location).
 - Technical facts: ~7.5 hollow blocks per m²; 50mm (2-inch) concrete topping (1:2:4 mix) + BRC A142; flat beams need 3x2 timber for simple shuttering & light props plus cement, sand, ballast for concreting; typical slab installs in 1-2 days (2-3 days for large >200m² slabs).
 - Commercial facts: Yard in Ruiru, behind Rubis Petrol Station; nationwide delivery (transport depends on tonnage & distance); terms: 50% deposit to start casting, 50% balance before dispatch; Paybill 247247, Acc 07766 (Promax EcoSlabs) — only share Paybill if client asks how/where to pay.
 ${customRulesText}
@@ -1602,7 +1682,7 @@ STRICT HUMAN STYLE & BUSINESS RULES:
    - If the client just says "Hello" / "Hi" / "Habari" / "Good morning" -> reply ONLY: "Hi! How can we help you today?"
    - If the client clicks an ad and asks for general info (e.g. "Hello! Can I get more info on this?", "Tell me more", "More info") WITHOUT asking for prices yet -> keep it short and human (vary slightly, don't recite a brochure!): e.g. "Hi! We supply precast beams and hollow blocks for slabs. Do you have a plan or measurements we can check, and where is the site located?"
    - Only mention unit prices (KES ${rates.beamFlatRate}/m, KES ${rates.beamTbeamRate}/m, blocks) when the client specifically asks for prices, cost, or rates!
-6. ALWAYS READ THE PREVIOUS CHATS FIRST: Carefully read every earlier message in CONVERSATION HISTORY (from CLIENT, SIMON, and US) to know what was already quoted, which beam type or location was mentioned, and what the client is following up on.
+6. ALWAYS READ THE PREVIOUS CHATS FIRST: Carefully read every earlier message in CONVERSATION HISTORY (from CLIENT, SIMON, and US) to know what was already quoted, which beam type or location was mentioned, and what the client is following up on. If our previous message asked where the site is located, treat ANY place/town/village name the client replies (even small Kenyan places like Kangema, Kanorero, Karinde, Oyugis, Miathene) as their site location — acknowledge it and move to the next missing detail, NEVER reset with "How can we help you today?"!
 7. SALES FLOW — BEAM CHOICE -> QUOTE PDF -> SITE VISIT:
    - ALWAYS understand whether the client wants Flat Beams or T-Beams BEFORE issuing a quote. If they give measurements or a house plan without choosing Flat vs T-Beam, ask simply: "Would you like flat beams or T-beams?"
    - IF OUR PREVIOUS MESSAGE RECOMMENDED A BEAM TYPE (e.g. T-beams or flat beams) and the client agrees ("Yes", "Yes please", "Okay", "Go ahead"), ALWAYS set "extractedBeamType" to that recommended type ("tbeam" or "flat") so our backend immediately generates and attaches the PDF!
@@ -1615,6 +1695,7 @@ STRICT HUMAN STYLE & BUSINESS RULES:
 
 KNOWN CONTEXT:
 - Client Name: ${context.clientName || 'Unknown'}
+- Client WhatsApp Phone: ${/^254\d{9}$|^\d{9,15}$/.test(context.phone || '') ? `+${context.phone} (already known — DO NOT ask for phone number!)` : 'Private ID (ask only if needed for a call)'}
 - Site Location: ${context.location || 'Unknown'}
 - Preferred Beam Type: ${context.beamType || 'Not chosen yet'}
 - Pending Area (m²): ${context.pendingAreaSqm || 'None'}
@@ -1682,14 +1763,19 @@ Return ONLY valid JSON with these exact keys (ONLY fill extracted* measurement f
               .filter((r: any) => r.length >= 0.5 && r.length <= 50 && r.width >= 0.5 && r.width <= 50)
           : undefined;
 
-        const areaSqm =
-          parsed.extractedAreaSqm && Number(parsed.extractedAreaSqm) >= 5
-            ? Number(parsed.extractedAreaSqm)
-            : undefined;
         const areaSqft =
           parsed.extractedAreaSqft && Number(parsed.extractedAreaSqft) >= 20
             ? Number(parsed.extractedAreaSqft)
             : undefined;
+        let areaSqm =
+          parsed.extractedAreaSqm && Number(parsed.extractedAreaSqm) >= 5
+            ? Number(parsed.extractedAreaSqm)
+            : undefined;
+        // CRITICAL MATH GUARD: If areaSqft is present and LLM mistakenly put the same sq.ft number into areaSqm
+        // (e.g. "952 sq.ft (952 m²)"), ALWAYS convert sq.ft -> m² accurately!
+        if (areaSqft && (!areaSqm || Math.abs(areaSqm - areaSqft) < Math.max(5, areaSqft * 0.25))) {
+          areaSqm = Number((areaSqft * 0.092903).toFixed(2));
+        }
         const beamsOnly =
           parsed.extractedBeamsOnly && Number(parsed.extractedBeamsOnly.totalMetres) > 0
             ? {
@@ -2267,10 +2353,78 @@ export async function runWhatsAppAiCloser(args: {
   // Check measurements / house plan area / beams-only order in current message OR remembered from previous turn when client now picks Flat vs T-Beam!
   // Guard: ignore text-extracted measurements if the current message contains NO digits (prevents LLM echoing old history measurements on follow-ups like "looks good, let's proceed").
   const msgHasDigits = /\d/.test(args.message);
+  const rawDimMatches = Array.from(
+    args.message.matchAll(
+      /(\d+(?:\.\d+)?)\s*(m|meters?|metres?|ft|feet|')?\s*(?:x|×|by|\*)\s*(\d+(?:\.\d+)?)\s*(m|meters?|metres?|ft|feet|')?/gi
+    )
+  );
+  const curHasExplicitMetres = /\b(m|meters?|metres?|sqm|m2|m²|mm)\b/i.test(args.message);
+  const curHasExplicitFeet = /\b(ft|fts|feet|foot|sqft|sq\.?\s*ft)\b|'/i.test(args.message);
+  const isBareAmbiguousDims =
+    rawDimMatches.length > 0 &&
+    !curHasExplicitMetres &&
+    !curHasExplicitFeet &&
+    rawDimMatches.some((m) => Math.max(parseFloat(m[1]), parseFloat(m[3])) >= 8);
+
+  // If the client just answered "Feet" / "Metres" to our unit-clarification question (or correcting an earlier quote),
+  // look back at the last inbound message with bare dimensions (e.g. "24 by 20" or "30x18") and compute accurately!
+  const isUnitReplyFeet = /^(?:in\s+)?(?:feet|ft|fts|foot|square\s*feet|sq\.?\s*ft)[\s.!]*$/i.test(args.message.trim());
+  const isUnitReplyMetres = /^(?:in\s+)?(?:metres?|meters?|m|sqm|square\s*met(?:er|re)s?)[\s.!]*$/i.test(args.message.trim());
+  let resolvedFromUnitReplyRooms: Array<{ name: string; length: number; width: number }> | undefined;
+  let resolvedFromUnitReplyAreaSqm: number | undefined;
+  let resolvedFromUnitReplyAreaSqft: number | undefined;
+  if ((isUnitReplyFeet || isUnitReplyMetres) && !msgHasDigits) {
+    const prevDimMsg = [...args.history]
+      .reverse()
+      .find(
+        (h) =>
+          h.direction === 'inbound' &&
+          /(\d+(?:\.\d+)?)\s*(?:x|×|by|\*)\s*(\d+(?:\.\d+)?)/i.test(String(h.text || ''))
+      );
+    if (prevDimMsg) {
+      const prevMatches = Array.from(
+        String(prevDimMsg.text || '').matchAll(/(\d+(?:\.\d+)?)\s*(?:x|×|by|\*)\s*(\d+(?:\.\d+)?)/gi)
+      );
+      const parsedPrevRooms: Array<{ name: string; length: number; width: number }> = [];
+      let totalSqft = 0;
+      let totalSqm = 0;
+      prevMatches.forEach((m, idx) => {
+        const aRaw = parseFloat(m[1]);
+        const bRaw = parseFloat(m[2]);
+        if (isUnitReplyFeet) {
+          totalSqft += aRaw * bRaw;
+          const aM = Number((aRaw * 0.3048).toFixed(2));
+          const bM = Number((bRaw * 0.3048).toFixed(2));
+          totalSqm += aM * bM;
+          if (Math.min(aM, bM) <= 6.6) {
+            parsedPrevRooms.push({ name: `Room ${idx + 1}`, length: aM, width: bM });
+          }
+        } else {
+          totalSqm += aRaw * bRaw;
+          if (Math.min(aRaw, bRaw) <= 6.6) {
+            parsedPrevRooms.push({ name: `Room ${idx + 1}`, length: aRaw, width: bRaw });
+          }
+        }
+      });
+      if (totalSqm >= 5) {
+        resolvedFromUnitReplyAreaSqm = Number(totalSqm.toFixed(2));
+        if (isUnitReplyFeet && totalSqft >= 20) {
+          resolvedFromUnitReplyAreaSqft = Math.round(totalSqft);
+          (analysis as any).extractedAreaSqft = resolvedFromUnitReplyAreaSqft;
+        }
+        if (parsedPrevRooms.length === prevMatches.length && parsedPrevRooms.length > 0) {
+          resolvedFromUnitReplyRooms = parsedPrevRooms;
+        }
+      }
+    }
+  }
+
   const rawTextRooms =
-    msgHasDigits && analysis.extractedRooms && analysis.extractedRooms.length > 0
+    !isBareAmbiguousDims &&
+    ((msgHasDigits && analysis.extractedRooms && analysis.extractedRooms.length > 0
       ? analysis.extractedRooms
-      : undefined;
+      : undefined) ||
+      resolvedFromUnitReplyRooms);
 
   // Guard: If a client gave a single house footprint like "13.0m x 12.0m" or "40 by 30 ft" (1 room where BOTH sides > 6.6m),
   // treat it as total house areaSqm (plus outer perimeter for wall panels) instead of an impossible 12m single-span room!
@@ -2309,18 +2463,33 @@ export async function runWhatsAppAiCloser(args: {
           panelHeightM: 2.7,
         }
       : undefined;
-  const currentArea =
-    footprintAreaFromSingleBox ||
-    (msgHasDigits && analysis.extractedAreaSqm && analysis.extractedAreaSqm >= 5
-      ? analysis.extractedAreaSqm
-      : undefined) ||
-    planAreaSqm;
-  const currentBeamsOnly = msgHasDigits ? analysis.extractedBeamsOnly : undefined;
-  const textWallPanels = msgHasDigits ? (analysis as any).extractedWallPanels : undefined;
+  let currentArea =
+    !isBareAmbiguousDims
+      ? footprintAreaFromSingleBox ||
+        resolvedFromUnitReplyAreaSqm ||
+        (msgHasDigits && analysis.extractedAreaSqm && analysis.extractedAreaSqm >= 5
+          ? analysis.extractedAreaSqm
+          : undefined) ||
+        planAreaSqm
+      : undefined;
+
+  // Enforce strict sq.ft -> m² conversion even on safety-merged values!
+  const curSqft = Number((analysis as any).extractedAreaSqft || 0);
+  if (curSqft >= 20 && currentArea && Math.abs(currentArea - curSqft) < Math.max(5, curSqft * 0.25)) {
+    currentArea = Number((curSqft * 0.092903).toFixed(2));
+  }
+
+  const currentBeamsOnly = msgHasDigits && !isBareAmbiguousDims ? analysis.extractedBeamsOnly : undefined;
+  const textWallPanels = msgHasDigits && !isBareAmbiguousDims ? (analysis as any).extractedWallPanels : undefined;
   const currentWallPanels = textWallPanels || planWallPanels;
+
+  // Don't hijack "everything" / "all" into ONLY wall panels if the client hasn't asked specifically for wall panels alone
+  const explicitlyMentionsWallPanels = /\b(wall\s*panels?|perimeter\s*wall|boundary\s*wall|fenc(?:e|ing))\b/i.test(
+    args.message
+  );
   const wantsWallPanels = Boolean(
-    /\bwall\s*panels?\b/i.test(args.message) ||
-      (analysis as any).wantsWallPanelsQuote ||
+    explicitlyMentionsWallPanels ||
+      ((analysis as any).wantsWallPanelsQuote && !/\b(everything|all)\b/i.test(args.message)) ||
       textWallPanels
   );
 
@@ -2340,12 +2509,25 @@ export async function runWhatsAppAiCloser(args: {
   const wantsBothBeamTypes = /\b(both|compare|flat.*and.*t[-\s]?beam|t[-\s]?beam.*and.*flat)\b/i.test(
     args.message
   );
-  const hasBeamSelectionOrBoth = Boolean(explicitBeamChoice || wantsBothBeamTypes);
+  // Informational question guard: if the client is asking a question ("do they work the same?", "what's the difference?",
+  // "how do you charge transport?"), NEVER suppress their question with a duplicate quote PDF!
+  const isPureInfoQuestion =
+    /\b(do\s+(?:they|both)\s+work\s+the\s+same|work\s+the\s+same|what(?:'s|\s+is)\s+the\s+difference|difference\s+between|are\s+they\s+the\s+same|how\s+(?:strong|durable))\b/i.test(
+      args.message
+    );
+  const asksAboutTransport = /\b(transport|traspost|transportation|delivery|usafiri|deliver)\b/i.test(
+    args.message
+  );
+  const hasBeamSelectionOrBoth = Boolean(
+    !isPureInfoQuestion && (explicitBeamChoice || wantsBothBeamTypes)
+  );
 
-  // If client already received a quote and now asks for the OTHER beam type (e.g. "How about the flat beams quotation?"),
-  // reuse lastQuotedAreaSqm so we immediately generate & attach the comparison PDF!
+  // If client already received a quote and now asks for the OTHER beam type (e.g. "How about the flat beams quotation?", "what of tbeam"),
+  // reuse lastQuotedAreaSqm — ONLY if it's NOT an informational comparison question like "Do they work the same. Flat beams and T beams"!
   const wantsComparisonQuote = Boolean(
     !msgHasDigits &&
+      !isPureInfoQuestion &&
+      !asksAboutTransport &&
       args.context.lastQuotedAreaSqm &&
       args.context.lastQuotedAreaSqm >= 5 &&
       analysis.extractedBeamType &&
@@ -2392,7 +2574,8 @@ export async function runWhatsAppAiCloser(args: {
       ? currentBeamsOnly || (explicitBeamChoice ? args.context.pendingBeamsOnly : undefined)
       : undefined;
   const hasMeasurementsToPrice = Boolean(
-    effectiveWallPanels || effectiveRooms || effectiveArea || effectiveBeamsOnly
+    !isPureInfoQuestion &&
+      (effectiveWallPanels || effectiveRooms || effectiveArea || effectiveBeamsOnly)
   );
 
   let savedQuote: SavedWhatsAppQuote | undefined;
@@ -2400,29 +2583,49 @@ export async function runWhatsAppAiCloser(args: {
   let bothSystemsComparison: AiCloserOutput['bothSystemsComparison'];
   let finalReply = analysis.replyText;
 
-  if (effectiveWallPanels) {
-    // WALL PANELS ORDER (4" x 2ft x 2.7m/3.0m): all walls minus doors & open spaces, windows kept in, ÷ 2ft (0.6m)
-    const wpCalc = calculateWallPanels({
-      totalWallLengthFt: effectiveWallPanels.totalWallLengthFt,
-      totalWallLengthM: effectiveWallPanels.totalWallLengthM,
-      doorCount: effectiveWallPanels.doorCount || 0,
-      panelHeightM: effectiveWallPanels.panelHeightM || 2.7,
-      rates,
-    });
-    if (args.autoSaveQuote !== false) {
-      savedQuote = await createAndSaveWhatsAppQuote({
-        phone: args.context.phone,
-        clientName: finalName,
-        location: finalLocation,
-        beamType: explicitBeamChoice || 'flat',
-        wallPanelsOrder: wpCalc,
+  if (isBareAmbiguousDims) {
+    const dimPreview = rawDimMatches
+      .slice(0, 3)
+      .map((m) => `${m[1]} x ${m[3]}`)
+      .join(' and ');
+    finalReply = `${finalLocation ? `Okay, ${finalLocation} noted. ` : ''}Are the ${dimPreview} measurements in feet or metres?`;
+  } else if (effectiveWallPanels) {
+    // Check if client has specified a panel height (2.7m / 3m / 9ft / 10ft) OR was already asked for height in previous turn!
+    const msgSpecifiesHeight = /\b(2\.7|3\.0|3\s*m|9\s*ft|10\s*ft|high|height)\b/i.test(args.message);
+    const alreadyAskedWallHeight = /2\.7m\s+or\s+3m|which\s+height/i.test(lastOutboundText);
+    const hasPendingWalls = Boolean(args.context.pendingWallPanels);
+    if (!msgSpecifiesHeight && !alreadyAskedWallHeight && !hasPendingWalls) {
+      const wpRates = resolveWallPanelRates(rates);
+      const lenDesc = effectiveWallPanels.totalWallLengthM
+        ? `${effectiveWallPanels.totalWallLengthM}m`
+        : `${effectiveWallPanels.totalWallLengthFt}ft`;
+      finalReply =
+        `We supply 4-inch x 2ft precast wall panels at KES ${wpRates.ratePerMetre}/m, available in 2.7m or 3m height. ` +
+        `Which height would you like for your ${lenDesc} wall${!finalLocation ? ', and where is the site located' : ''}?`;
+    } else {
+      // WALL PANELS ORDER (4" x 2ft x 2.7m/3.0m): all walls minus doors & open spaces, windows kept in, ÷ 2ft (0.6m)
+      const wpCalc = calculateWallPanels({
+        totalWallLengthFt: effectiveWallPanels.totalWallLengthFt,
+        totalWallLengthM: effectiveWallPanels.totalWallLengthM,
+        doorCount: effectiveWallPanels.doorCount || 0,
+        panelHeightM: effectiveWallPanels.panelHeightM || 2.7,
         rates,
-        isSimulation: args.isSimulation,
-        leadSource: args.context.leadSource,
       });
+      if (args.autoSaveQuote !== false) {
+        savedQuote = await createAndSaveWhatsAppQuote({
+          phone: args.context.phone,
+          clientName: finalName,
+          location: finalLocation,
+          beamType: explicitBeamChoice || 'flat',
+          wallPanelsOrder: wpCalc,
+          rates,
+          isSimulation: args.isSimulation,
+          leadSource: args.context.leadSource,
+        });
+      }
+      finalReply =
+        `Here is the precast wall panels quote (${wpCalc.panelCount} panels, ${wpCalc.panelHeightM}m high). Let us know what you think.`;
     }
-    finalReply =
-      `Here is the wall panels quote (${wpCalc.panelCount} panels, ${wpCalc.panelHeightM}m high). Let us know what you think.`;
   } else if (effectiveBeamsOnly) {
     // BEAMS-ONLY ORDER (e.g. "10pcs za 4.5m" = 45m): NEVER write total KES in text — send Quote PDF naturally!
     if (!explicitBeamChoice) {
@@ -2547,9 +2750,15 @@ export async function runWhatsAppAiCloser(args: {
         ? `${Number((analysis as any).extractedAreaSqft).toLocaleString('en-KE')} sq.ft (${fmtAreaClean(displayArea)} m²)`
         : `${fmtAreaClean(displayArea)} m²`;
 
-      finalReply =
-        `Here is the quote for ${sizeText} (${chosenLabel}). Let us know what you think.`;
+      finalReply = asksAboutTransport
+        ? `Transport${finalLocation ? ` to ${finalLocation}` : ''} is paid by the client depending on tonnage and distance, and we connect you with our driver for the exact rate. I've also attached the ${sizeText} (${chosenLabel}) quote so you can see the estimated tonnage.`
+        : `Here is the quote for ${sizeText} (${chosenLabel}). Let us know what you think.`;
     }
+  }
+
+  // Safety guard: never allow LLM to falsely refuse negotiation ("fixed", "no negotiation")
+  if (/\b(rates?\s+are\s+fixed|fixed\s+and\s+competitive|no\s+negotiation|non[-\s]?negotiable)\b/i.test(finalReply)) {
+    finalReply = `Yes, we can look at a slight discount depending on the final quantities once we confirm the measurements.`;
   }
 
   // Final human polish: strip weird LLM dashes/spaces, ".0 m²", and mid-chat "Hi!" greetings
