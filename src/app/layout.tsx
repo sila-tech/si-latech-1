@@ -18,21 +18,25 @@ export const viewport: Viewport = {
 
 export const metadata: Metadata = {
   metadataBase: new URL('https://silaprecast.co.ke'),
-  title: 'SilaPrecast & EcoSlabs Kenya | Precast Flat Beams, T-Beams & Wall Panels',
+  title: 'SilaPrecast & EcoSlabs Kenya | Precast Flat Beams, T-Beams, Hollow Pots & Wall Panels',
   description:
-    'Kenya\'s trusted Ruiru precast concrete manufacturer for Prestressed Flat Beams (spans up to 6m), Zero-Formwork T-Beams, Hollow Infill Blocks, House Wall Panels (+ C-Channels), and Perimeter Walls (+ H-Columns). Get an instant official PDF quote online or on WhatsApp.',
+    'Kenya\'s trusted Ruiru precast concrete manufacturer for Prestressed Flat Beams (spans up to 6m), Zero-Formwork T-Beams, Hollow Pots & Hollow Infill Blocks, House Wall Panels (+ C-Channels), and Perimeter Walls (+ H-Columns). Get an instant official PDF quote online or on WhatsApp.',
   keywords: [
     'SilaPrecast',
     'EcoSlabs',
     'Precast Beams and Blocks Kenya',
     'Prestressed T-Beams Kenya',
     'Flat Precast Beams Kenya',
+    'Hollow Pots Kenya',
+    'Precast Hollow Pots Ruiru',
+    'Slab Hollow Pots Kenya',
+    'Hollow Infill Blocks Kenya',
+    'Hollow Blocks Kenya',
     'Precast Slab Prices Kenya',
     'Precast Concrete Ruiru',
     'Precast Wall Panels Kenya',
     'Precast Perimeter Wall Kenya',
     'H-Columns Kenya',
-    'Hollow Infill Blocks Kenya',
     'Beam and Block Calculator Kenya',
     'Zero Formwork Slab Kenya',
   ],
@@ -112,7 +116,7 @@ export default function RootLayout({
         image: 'https://silaprecast.co.ke/visuals/tbeam-site-1.jpg',
         priceRange: 'KES',
         description:
-          'Precast concrete manufacturer in Ruiru specializing in Prestressed Flat Beams (up to 6m spans), Zero-Formwork Prestressed T-Beams, Hollow Infill Blocks, Precast House Wall Panels (+ C-Channels), and Precast Perimeter Walls (+ H-Columns) delivered nationwide across Kenya.',
+          'Precast concrete manufacturer in Ruiru specializing in Prestressed Flat Beams (up to 6m spans), Zero-Formwork Prestressed T-Beams, Hollow Pots & Hollow Infill Blocks (120mm & 150mm), Precast House Wall Panels (+ C-Channels), and Precast Perimeter Walls (+ H-Columns) delivered nationwide across Kenya.',
         url: 'https://silaprecast.co.ke',
         telephone: '+254185218251',
         email: 'sales@silaprecast.co.ke',
@@ -141,7 +145,8 @@ export default function RootLayout({
         },
         sameAs: [
           'https://wa.me/254185218251',
-          'https://www.facebook.com/431307976723949',
+          'https://www.facebook.com/silaprecastandecoslabs',
+          'https://www.instagram.com/silaprecast',
         ],
         hasOfferCatalog: {
           '@type': 'OfferCatalog',
@@ -151,16 +156,36 @@ export default function RootLayout({
               '@type': 'Offer',
               itemOffered: {
                 '@type': 'Product',
-                name: 'Prestressed Flat Precast Beams & 120mm Hollow Blocks',
-                description: 'Budget-friendly suspended slab beams spanning up to 6.0m with no plywood trappers and a smooth level ceiling.',
+                name: 'Prestressed Flat Precast Beams & 120mm Hollow Pots / Hollow Blocks',
+                image: 'https://silaprecast.co.ke/visuals/flat-beam-site-1.jpg',
+                description:
+                  'Budget-friendly suspended slab beams spanning up to 6.0m with 120mm hollow pots (hollow infill blocks), no plywood trappers, and a smooth level ceiling.',
+                brand: { '@type': 'Brand', name: 'SilaPrecast & EcoSlabs' },
+                offers: {
+                  '@type': 'Offer',
+                  url: 'https://silaprecast.co.ke/products#flat-beam',
+                  priceCurrency: 'KES',
+                  price: '520',
+                  availability: 'https://schema.org/InStock',
+                },
               },
             },
             {
               '@type': 'Offer',
               itemOffered: {
                 '@type': 'Product',
-                name: 'Prestressed Inverted T-Beams & 150mm Hollow Blocks',
-                description: '100% self-supporting zero-formwork precast beams (BS 8110 C50/60). Single spans up to 4.2m, doubled above 4.2m.',
+                name: 'Prestressed Inverted T-Beams & 150mm Hollow Pots / Hollow Blocks',
+                image: 'https://silaprecast.co.ke/visuals/tbeam-site-1.jpg',
+                description:
+                  '100% self-supporting zero-formwork prestressed T-beams (BS 8110 C50/60) paired with 150mm hollow pots (hollow blocks). Single spans up to 4.2m, doubled above 4.2m.',
+                brand: { '@type': 'Brand', name: 'SilaPrecast & EcoSlabs' },
+                offers: {
+                  '@type': 'Offer',
+                  url: 'https://silaprecast.co.ke/products#t-beam',
+                  priceCurrency: 'KES',
+                  price: '1200',
+                  availability: 'https://schema.org/InStock',
+                },
               },
             },
             {
@@ -168,7 +193,17 @@ export default function RootLayout({
               itemOffered: {
                 '@type': 'Product',
                 name: 'Precast House Wall Panels & C-Channels',
-                description: '4" x 2ft vertical hollow-core precast wall panels (2.7m / 3.0m) with 2.0m C-Channels for rapid residential walling.',
+                image: 'https://silaprecast.co.ke/visuals/meta-1x1/tbeam-cross-section.jpg',
+                description:
+                  '4" x 2ft vertical hollow-core precast wall panels (2.7m / 3.0m) with 2.0m C-Channels for rapid residential walling across Kenya.',
+                brand: { '@type': 'Brand', name: 'SilaPrecast & EcoSlabs' },
+                offers: {
+                  '@type': 'Offer',
+                  url: 'https://silaprecast.co.ke/products',
+                  priceCurrency: 'KES',
+                  price: '900',
+                  availability: 'https://schema.org/InStock',
+                },
               },
             },
             {
@@ -176,7 +211,17 @@ export default function RootLayout({
               itemOffered: {
                 '@type': 'Product',
                 name: 'Precast Perimeter Wall Panels & H-Columns',
-                description: '3.0m sections x 4 horizontal panels (~8ft high) slotted into vertical precast H-Columns for fast plot fencing.',
+                image: 'https://silaprecast.co.ke/visuals/flat-beam-site-2.jpg',
+                description:
+                  '3.0m sections x 4 horizontal precast wall panels (~8ft high) slotted into vertical precast H-Columns for fast plot fencing in Kenya.',
+                brand: { '@type': 'Brand', name: 'SilaPrecast & EcoSlabs' },
+                offers: {
+                  '@type': 'Offer',
+                  url: 'https://silaprecast.co.ke/products',
+                  priceCurrency: 'KES',
+                  price: '900',
+                  availability: 'https://schema.org/InStock',
+                },
               },
             },
           ],

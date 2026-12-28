@@ -39,7 +39,7 @@ const PRODUCT_CARDS = [
     cta: 'Calculate Now',
   },
   {
-    title: 'Hollow Infill Blocks',
+    title: 'Hollow Pots & Infill Blocks',
     badge: '120mm & 150mm · In Stock',
     image: '/visuals/meta-1x1/flat-beam-site-2.jpg',
     href: '#calculator',
@@ -98,7 +98,7 @@ export function TradeHeroBanner() {
             Kenya&apos;s Trusted Precast Slab &amp; Beam Specialists
           </h1>
           <p className="text-sm sm:text-base text-slate-200 leading-relaxed">
-            Prestressed T-Beams, Flat Beams, Hollow Blocks &amp; Precast Wall Panels — delivered nationwide from Ruiru.
+            Prestressed T-Beams, Flat Beams, Hollow Pots / Hollow Blocks &amp; Precast Wall Panels — delivered nationwide from Ruiru.
           </p>
           <div className="flex flex-wrap items-center gap-3 pt-2">
             <a

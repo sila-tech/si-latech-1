@@ -78,7 +78,7 @@ export default function ProductsPage() {
                 Precast Beam &amp; Block Systems
               </h1>
               <p className="text-[15px] text-[#4B5262] leading-relaxed">
-                Factory-cast prestressed concrete beams, hollow infill blocks, and turnkey suspended floor slab packages manufactured in Ruiru and supplied nationwide.
+                Factory-cast prestressed T-beams, flat precast beams, hollow pots (hollow infill blocks), and precast wall panels manufactured in Ruiru and supplied nationwide across Kenya.
               </p>
             </div>
 
@@ -97,7 +97,7 @@ export default function ProductsPage() {
                 </span>
               </div>
               <div className="p-5">
-                <span className="text-[11px] uppercase tracking-[0.12em] text-[#6E7480] block">Hollow Blocks</span>
+                <span className="text-[11px] uppercase tracking-[0.12em] text-[#6E7480] block">Hollow Pots / Blocks</span>
                 <span className="font-code text-xl sm:text-2xl font-medium text-[#141619] mt-1 block">
                   KES {flatBlockRate.toLocaleString()}–{tBlockRate.toLocaleString()} <span className="text-xs text-[#6E7480]">/ pc</span>
                 </span>
