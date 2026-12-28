@@ -28,6 +28,7 @@ import {
 } from './whatsapp-provider';
 import { createAndSaveWhatsAppQuote, loadLivePricingRates } from './whatsapp-ai-closer';
 import { resolveWallPanelRates } from './wall-panels';
+import { publishDailyStory } from './daily-story-engine';
 
 const FIREBASE_CONFIG = {
   apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY || 'AIzaSyAFGP49gapYCyHkJhyqKhQXKy8gxs_KLT0',
@@ -60,7 +61,7 @@ export function parseBossCommand(text: string): { mode: 'admin' | 'dev'; command
     return { mode: 'admin', command: (adminMatch[1] || 'help').trim() };
   }
   // Allow Simon on his authorized phone (0741557960) to type quick shortcut keywords directly
-  if (/^(?:pending|unanswered|missed|leads|status|today|rates|help)$/i.test(trimmed)) {
+  if (/^(?:pending|unanswered|missed|leads|status|today|rates|story|help)$/i.test(trimmed)) {
     return { mode: 'admin', command: trimmed.toLowerCase() };
   }
   const devMatch = trimmed.match(/^#(?:dev|agent)\b\s*(.*)$/i);
@@ -86,6 +87,7 @@ export async function runCloudBossCommand(
         `- #admin unanswered — list chats waiting for reply\n` +
         `- #admin leads — summary of recent leads\n` +
         `- #admin rates — view live prices & margins\n` +
+        `- #admin story — post today's Story to FB & IG + send to your WhatsApp\n` +
         `- #admin set flat 540 (or tbeam, wall, flatmargin, tbeammargin)\n` +
         `- #admin pause 0722... / #admin unpause 0722...\n` +
         `- #admin reply 0722... <text> — message a client\n` +
@@ -133,6 +135,18 @@ export async function runCloudBossCommand(
       replyText:
         `Last 24h Summary: ${last24h.length} active leads, ${quoted24h} quotes issued, ${unanswered.length} unanswered.\n` +
         (recentList.length > 0 ? recentList.join('\n') : 'No active chats in the last 24h.'),
+    };
+  }
+
+  // 2B. DAILY STORY TRIGGER ("story" / "#admin story")
+  if (lower === 'story' || lower === 'post story' || lower === 'daily story') {
+    const res = await publishDailyStory({ force: true, sendToSimonWhatsApp: true });
+    return {
+      replyText:
+        `Daily Story Published (${res.slide.badge}): "${res.slide.headlineLine1} ${res.slide.headlineLine2}"\n` +
+        `- Facebook Story: ${res.facebookStory?.ok ? 'LIVE' : `Failed (${res.facebookStory?.error || 'error'})`}\n` +
+        `- Instagram Story: ${res.instagramStory?.ok ? 'LIVE' : `Failed (${res.instagramStory?.error || 'error'})`}\n` +
+        `- Sent to your WhatsApp for 1-tap Forward -> My Status!`,
     };
   }
 

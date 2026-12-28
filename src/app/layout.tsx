@@ -18,9 +18,27 @@ export const viewport: Viewport = {
 
 export const metadata: Metadata = {
   metadataBase: new URL('https://silaprecast.co.ke'),
-  title: 'SilaPrecast & EcoSlabs Kenya | Beam & Block Floor Slabs',
-  description: 'Kenya\'s leading precast concrete and EcoSlabs manufacturer. Get instant official material quotes for precast beams, EcoSlab hollow blocks, and turnkey floor systems across Kenya.',
-  keywords: ['SilaPrecast', 'EcoSlabs', 'SilaPrecast & EcoSlabs', 'Precast Kenya', 'EcoSlabs Kenya', 'SilaCalc', 'Construction Calculator', 'Beam and Block', 'Kenya Construction', 'Material Calculator', 'Precast Floor Slabs', 'Precast Beams Kenya'],
+  title: 'SilaPrecast & EcoSlabs Kenya | Precast Flat Beams, T-Beams & Wall Panels',
+  description:
+    'Kenya\'s trusted Ruiru precast concrete manufacturer for Prestressed Flat Beams (spans up to 6m), Zero-Formwork T-Beams, Hollow Infill Blocks, House Wall Panels (+ C-Channels), and Perimeter Walls (+ H-Columns). Get an instant official PDF quote online or on WhatsApp.',
+  keywords: [
+    'SilaPrecast',
+    'EcoSlabs',
+    'Precast Beams and Blocks Kenya',
+    'Prestressed T-Beams Kenya',
+    'Flat Precast Beams Kenya',
+    'Precast Slab Prices Kenya',
+    'Precast Concrete Ruiru',
+    'Precast Wall Panels Kenya',
+    'Precast Perimeter Wall Kenya',
+    'H-Columns Kenya',
+    'Hollow Infill Blocks Kenya',
+    'Beam and Block Calculator Kenya',
+    'Zero Formwork Slab Kenya',
+  ],
+  alternates: {
+    canonical: 'https://silaprecast.co.ke',
+  },
   authors: [{ name: 'SilaPrecast & EcoSlabs' }],
   openGraph: {
     title: 'SilaPrecast & EcoSlabs | Beam & Block Construction Calculator Kenya',
@@ -91,30 +109,113 @@ export default function RootLayout({
       {
         '@type': 'LocalBusiness',
         name: 'SilaPrecast & EcoSlabs',
-        description: 'Precast concrete manufacturer specializing in prestressed T-beams, flat beams, EcoSlab hollow blocks, Cabros, and precast wall panels (house walling & perimeter fences) across Kenya.',
+        image: 'https://silaprecast.co.ke/visuals/tbeam-site-1.jpg',
+        priceRange: 'KES',
+        description:
+          'Precast concrete manufacturer in Ruiru specializing in Prestressed Flat Beams (up to 6m spans), Zero-Formwork Prestressed T-Beams, Hollow Infill Blocks, Precast House Wall Panels (+ C-Channels), and Precast Perimeter Walls (+ H-Columns) delivered nationwide across Kenya.',
         url: 'https://silaprecast.co.ke',
         telephone: '+254185218251',
+        email: 'sales@silaprecast.co.ke',
+        areaServed: {
+          '@type': 'Country',
+          name: 'Kenya',
+        },
+        geo: {
+          '@type': 'GeoCoordinates',
+          latitude: -1.1459,
+          longitude: 36.9611,
+        },
         address: {
           '@type': 'PostalAddress',
           addressCountry: 'KE',
-          addressRegion: 'Ruiru, Kiambu',
-          streetAddress: 'Behind Rubis Petrol Station',
+          addressLocality: 'Ruiru',
+          addressRegion: 'Kiambu County',
+          streetAddress: 'Behind Rubis Petrol Station, Ruiru',
         },
         contactPoint: {
           '@type': 'ContactPoint',
           telephone: '+254185218251',
           contactType: 'customer service',
-          availableLanguage: 'English',
+          areaServed: 'KE',
+          availableLanguage: ['English', 'Swahili'],
         },
         sameAs: [
           'https://wa.me/254185218251',
+          'https://www.facebook.com/431307976723949',
         ],
+        hasOfferCatalog: {
+          '@type': 'OfferCatalog',
+          name: 'Precast Concrete Systems Kenya',
+          itemListElement: [
+            {
+              '@type': 'Offer',
+              itemOffered: {
+                '@type': 'Product',
+                name: 'Prestressed Flat Precast Beams & 120mm Hollow Blocks',
+                description: 'Budget-friendly suspended slab beams spanning up to 6.0m with no plywood trappers and a smooth level ceiling.',
+              },
+            },
+            {
+              '@type': 'Offer',
+              itemOffered: {
+                '@type': 'Product',
+                name: 'Prestressed Inverted T-Beams & 150mm Hollow Blocks',
+                description: '100% self-supporting zero-formwork precast beams (BS 8110 C50/60). Single spans up to 4.2m, doubled above 4.2m.',
+              },
+            },
+            {
+              '@type': 'Offer',
+              itemOffered: {
+                '@type': 'Product',
+                name: 'Precast House Wall Panels & C-Channels',
+                description: '4" x 2ft vertical hollow-core precast wall panels (2.7m / 3.0m) with 2.0m C-Channels for rapid residential walling.',
+              },
+            },
+            {
+              '@type': 'Offer',
+              itemOffered: {
+                '@type': 'Product',
+                name: 'Precast Perimeter Wall Panels & H-Columns',
+                description: '3.0m sections x 4 horizontal panels (~8ft high) slotted into vertical precast H-Columns for fast plot fencing.',
+              },
+            },
+          ],
+        },
         openingHoursSpecification: {
           '@type': 'OpeningHoursSpecification',
           dayOfWeek: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
           opens: '08:00',
           closes: '17:00',
         },
+      },
+      {
+        '@type': 'FAQPage',
+        mainEntity: [
+          {
+            '@type': 'Question',
+            name: 'What is the difference between Prestressed Flat Beams and T-Beams in Kenya?',
+            acceptedAnswer: {
+              '@type': 'Answer',
+              text: 'Prestressed Flat Beams span up to 6.0 metres with light propping (no plywood trappers) and deliver a smooth level ceiling while saving up to 40% vs solid slabs. Prestressed Inverted T-Beams require zero formwork and zero deck props, span up to 4.2m single (doubled above 4.2m), and save up to 30% on multi-storey slabs.',
+            },
+          },
+          {
+            '@type': 'Question',
+            name: 'Does SilaPrecast & EcoSlabs deliver across Kenya?',
+            acceptedAnswer: {
+              '@type': 'Answer',
+              text: 'Yes. We manufacture and dispatch directly from our Ruiru yard (behind Rubis Petrol Station) to sites nationwide across Kenya including Nairobi, Kiambu, Thika, Machakos, Kajiado, Nakuru, Muranga, Nyeri, Meru, Embu, Kisumu, and Eldoret.',
+            },
+          },
+          {
+            '@type': 'Question',
+            name: 'How are SilaPrecast Perimeter Walls and House Wall Panels built?',
+            acceptedAnswer: {
+              '@type': 'Answer',
+              text: 'Precast Perimeter Walls use 3.0m sections with 4 horizontal panels (~2.4m / 8ft high) slotted into precast H-Columns (2 H-Columns at every 90-degree corner, counted up to the gate). Precast House Wall Panels use vertical 4" x 2ft panels (2.7m or 3.0m high) tied across the top with 2.0m C-Channels.',
+            },
+          },
+        ],
       },
     ],
   };
