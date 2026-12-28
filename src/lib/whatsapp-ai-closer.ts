@@ -990,6 +990,27 @@ function regexFallbackAnalyze(
     };
   }
 
+  // Strict single-location rule: SilaPrecast has NO branches outside Ruiru
+  if (
+    /\b(branch|branches|tawi|matawi|(?:have|got|any)\s+(?:an?\s+)?(?:office|yard|shop|store|depot|factory)\s+in\b|(?:office|yard|shop|depot)\s+in\s+(?!ruiru\b)[a-z]+)\b/i.test(
+      lower
+    ) ||
+    /\b(meru|nakuru|mombasa|kisumu|eldoret|nyeri|nanyuki|machakos|kitengela|naivasha|thika|embu|kericho|kakamega|bungoma|kitale|malindi|kilifi|narok|kajiado|garissa|isiolo|kisii|migori|homabay|siaya|bomet|kapsabet|chuka|karatina|murang'?a)\s*(?:branch|office|yard|contact|shop|number)\b/i.test(
+      lower
+    )
+  ) {
+    return {
+      intent: 'BOOK_INSPECTION',
+      shouldReply: true,
+      confidence: 'high',
+      extractedName,
+      extractedLocation,
+      extractedBeamType,
+      replyText:
+        `We do not have any other branches. Our only factory yard is in Ruiru, behind Rubis Petrol Station, and we deliver nationwide directly from Ruiru. Share your house plan or slab measurements and where the site is located so I can prepare a quote.`,
+    };
+  }
+
   if (/\b(where\s*(?:are|is)|mko\s*(?:located\s*)?(?:wapi|wpy)|uko\s*(?:wapi|wpy)|located\s*(?:where|wapi|wpy)|location|located|directions|address|office\s*location|your\s*yard)\b/i.test(lower)) {
     return {
       intent: 'BOOK_INSPECTION',
@@ -998,7 +1019,7 @@ function regexFallbackAnalyze(
       extractedName,
       extractedLocation,
       extractedBeamType,
-      replyText: `Our yard is in Ruiru, behind Rubis Petrol Station, and we deliver nationwide. Where is the site located?`,
+      replyText: `Our only factory yard is in Ruiru, behind Rubis Petrol Station, and we deliver nationwide from Ruiru. Where is the site located?`,
     };
   }
 
@@ -1711,7 +1732,8 @@ LIVE SILAPRECAST RATES (always up to date from Firestore):
   - "mm moja" / "mita moja" / "mm maja ni ngapi" = asking the price per metre!
   - "one class" / "darasa moja" = a single classroom slab (ask for the classroom dimensions in feet or metres and site location).
 - Technical facts: ~7.5 hollow blocks per m²; 50mm (2-inch) concrete topping (1:2:4 mix) + BRC A142; flat beams need 3x2 timber for simple shuttering & light props plus cement, sand, ballast for concreting; typical slab installs in 1-2 days (2-3 days for large >200m² slabs).
-- Commercial facts: Yard in Ruiru, behind Rubis Petrol Station; nationwide delivery (transport depends on tonnage & distance); terms: 50% deposit to start casting, 50% balance before dispatch; Paybill 247247, Acc 07766 (Promax EcoSlabs) — only share Paybill if client asks how/where to pay.
+- SINGLE LOCATION ONLY (NO OTHER BRANCHES): SilaPrecast ONLY has ONE location — our factory yard in Ruiru, behind Rubis Petrol Station. We do NOT have any other branches (no branch in Meru, Nakuru, Mombasa, Eldoret, Kisumu, Nyeri, Thika, or anywhere else). NEVER claim we have a branch in another town or say "our [town] branch will contact you". Always clarify that our only yard is in Ruiru and we deliver nationwide directly from Ruiru.
+- Commercial facts: Only one factory yard in Ruiru, behind Rubis Petrol Station (no other branches); nationwide delivery from Ruiru (transport depends on tonnage & distance); terms: 50% deposit to start casting, 50% balance before dispatch; Paybill 247247, Acc 07766 (Promax EcoSlabs) — only share Paybill if client asks how/where to pay.
 ${customRulesText}
 
 STRICT HUMAN STYLE & BUSINESS RULES:
