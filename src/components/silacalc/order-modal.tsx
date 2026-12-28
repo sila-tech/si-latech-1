@@ -20,6 +20,7 @@ import { CheckCircle2, Loader2, Send, Download } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { getStoredAdAttribution, trackQuoteDownload } from '@/lib/google-ads';
 import { notifySalesLead } from '@/lib/lead-notifications';
+import { getBeamUnitWeightKg, getBlockUnitWeightKg } from '@/lib/calculator';
 import jsPDF from 'jspdf';
 import 'jspdf-autotable';
 
@@ -221,9 +222,13 @@ export function OrderModal({ open, onOpenChange }: OrderModalProps) {
     });
 
     let finalY = ((doc as any).lastAutoTable?.finalY || 140) + 9;
-    const beamsTonnage = (totals.totalInvoiceBeamLength * 18) / 1000;
-    const blocksTonnage = (totals.totalBlocks * 12) / 1000;
-    const approxTonnage = beamsTonnage + blocksTonnage;
+    const beamsTonnage =
+      totals.beamsTonnage ??
+      (totals.totalInvoiceBeamLength * getBeamUnitWeightKg(totals.beamType || settings.beamType)) / 1000;
+    const blocksTonnage =
+      totals.blocksTonnage ??
+      (totals.totalBlocks * getBlockUnitWeightKg(totals.beamType || settings.beamType)) / 1000;
+    const approxTonnage = totals.totalTonnage ?? beamsTonnage + blocksTonnage;
 
     // Clean Side-by-Side Tonnage & Balance Due Boxes
     doc.setFillColor(246, 245, 242);

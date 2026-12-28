@@ -28,6 +28,7 @@ import { Switch } from '@/components/ui/switch';
 import { OrderModal } from './order-modal';
 import { useFirebase } from '@/firebase';
 import { saveGeneratedQuote } from '@/lib/firestore';
+import { getBeamUnitWeightKg, getBlockUnitWeightKg } from '@/lib/calculator';
 
 function formatKes(amount: number): string {
   return amount.toLocaleString('en-KE', {
@@ -107,9 +108,13 @@ export function TotalsCard() {
   const grandTotal =
     precastSubtotal + cementCost + sandCost + ballastCost + brcCost + propsCost;
 
-  // Tonnage (invoiced beams @ 18 kg/m + billed blocks @ 12 kg/pc)
-  const beamsTonnage = totals.beamsTonnage ?? (totalInvoiceBeamLength * 18) / 1000;
-  const blocksTonnage = totals.blocksTonnage ?? (totalBlocks * 12) / 1000;
+  // Tonnage (Flat: 18 kg/m & 12 kg/pc; T-Beam: 30 kg/m & 16 kg/pc)
+  const beamsTonnage =
+    totals.beamsTonnage ??
+    (totalInvoiceBeamLength * getBeamUnitWeightKg(effectiveSingleType)) / 1000;
+  const blocksTonnage =
+    totals.blocksTonnage ??
+    (totalBlocks * getBlockUnitWeightKg(effectiveSingleType)) / 1000;
   const totalTonnage = totals.totalTonnage ?? beamsTonnage + blocksTonnage;
 
   const headerBadgeText = isHybrid

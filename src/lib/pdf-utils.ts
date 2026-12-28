@@ -1,7 +1,17 @@
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import 'jspdf-autotable';
-import { calculateProjectTotals, calcRoomBlocksAndBeams, calcBilledBlocks } from './calculator';
+import {
+    calculateProjectTotals,
+    calcRoomBlocksAndBeams,
+    calcBilledBlocks,
+    FLAT_BEAM_WEIGHT_KG_PER_M,
+    FLAT_BLOCK_WEIGHT_KG_PER_PC,
+    TBEAM_WEIGHT_KG_PER_M,
+    TBEAM_BLOCK_WEIGHT_KG_PER_PC,
+    getBeamUnitWeightKg,
+    getBlockUnitWeightKg,
+} from './calculator';
 import type { PromaxSettlementResult } from './promax-settlement';
 
 export const addLogoToPdf = (doc: jsPDF, color: string) => {
@@ -241,11 +251,19 @@ export const generateQuotePdf = (data: {
     const beamsTonnage =
         safeTotals.beamsTonnage !== undefined
             ? safeTotals.beamsTonnage
-            : ((safeTotals.totalInvoiceBeamLength || 0) * 18) / 1000;
+            : isHybrid
+              ? (hb.tbeam.invoiceBeamLength * TBEAM_WEIGHT_KG_PER_M +
+                    hb.flat.invoiceBeamLength * FLAT_BEAM_WEIGHT_KG_PER_M) /
+                1000
+              : ((safeTotals.totalInvoiceBeamLength || 0) * getBeamUnitWeightKg(isTBeam ? 'tbeam' : 'flat')) / 1000;
     const blocksTonnage =
         safeTotals.blocksTonnage !== undefined
             ? safeTotals.blocksTonnage
-            : ((safeTotals.totalBlocks || 0) * 12) / 1000;
+            : isHybrid
+              ? (hb.tbeam.billedBlocks * TBEAM_BLOCK_WEIGHT_KG_PER_PC +
+                    hb.flat.billedBlocks * FLAT_BLOCK_WEIGHT_KG_PER_PC) /
+                1000
+              : ((safeTotals.totalBlocks || 0) * getBlockUnitWeightKg(isTBeam ? 'tbeam' : 'flat')) / 1000;
     const approxTonnage =
         safeTotals.totalTonnage !== undefined
             ? safeTotals.totalTonnage
@@ -934,8 +952,12 @@ export const generatePromaxPdf = (data: {
         },
     });
 
-    const actualBeamsTonnes = (grandTotalBeamMeters * 18) / 1000;
-    const deliveredBlocksTonnes = (totalBlocksCount * 12) / 1000;
+    const actualBeamsTonnes = isHybrid
+        ? (tbeamTotalMeters * TBEAM_WEIGHT_KG_PER_M + flatTotalMeters * FLAT_BEAM_WEIGHT_KG_PER_M) / 1000
+        : (grandTotalBeamMeters * (isSingleTBeam ? TBEAM_WEIGHT_KG_PER_M : FLAT_BEAM_WEIGHT_KG_PER_M)) / 1000;
+    const deliveredBlocksTonnes = isHybrid
+        ? (tbeamDeliveredBlocks * TBEAM_BLOCK_WEIGHT_KG_PER_PC + flatDeliveredBlocks * FLAT_BLOCK_WEIGHT_KG_PER_PC) / 1000
+        : (totalBlocksCount * (isSingleTBeam ? TBEAM_BLOCK_WEIGHT_KG_PER_PC : FLAT_BLOCK_WEIGHT_KG_PER_PC)) / 1000;
     const actualLoadTonnes = actualBeamsTonnes + deliveredBlocksTonnes;
 
     let finalY = (doc as any).lastAutoTable.finalY + 8;
@@ -959,8 +981,11 @@ export const generatePromaxPdf = (data: {
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(8);
     doc.setTextColor(70);
+    const loadDetailText = isHybrid
+        ? `Beams (T-Beam ${tbeamTotalMeters.toFixed(1)}m @ ${TBEAM_WEIGHT_KG_PER_M}kg/m + Flat ${flatTotalMeters.toFixed(1)}m @ ${FLAT_BEAM_WEIGHT_KG_PER_M}kg/m): ${actualBeamsTonnes.toFixed(2)}t | Blocks: ${deliveredBlocksTonnes.toFixed(2)}t`
+        : `Actual Cast Beams (${grandTotalBeamMeters.toFixed(2)}m @ ${isSingleTBeam ? TBEAM_WEIGHT_KG_PER_M : FLAT_BEAM_WEIGHT_KG_PER_M} kg/m): ${actualBeamsTonnes.toFixed(2)} t   |   Delivered Blocks (${totalBlocksCount.toLocaleString()} pcs @ ${isSingleTBeam ? TBEAM_BLOCK_WEIGHT_KG_PER_PC : FLAT_BLOCK_WEIGHT_KG_PER_PC} kg/pc): ${deliveredBlocksTonnes.toFixed(2)} t`;
     doc.text(
-        `Actual Cast Beams (${grandTotalBeamMeters.toFixed(2)}m @ 18 kg/m): ${actualBeamsTonnes.toFixed(2)} t   |   Delivered Blocks (${totalBlocksCount.toLocaleString()} pcs @ 12 kg/pc): ${deliveredBlocksTonnes.toFixed(2)} t`,
+        loadDetailText,
         18,
         finalY + 10.5
     );

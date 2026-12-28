@@ -259,6 +259,19 @@ export interface LintelSteelCalculation {
 
 const m = (mm: number) => mm / 1000;
 
+export const FLAT_BEAM_WEIGHT_KG_PER_M = 18;
+export const FLAT_BLOCK_WEIGHT_KG_PER_PC = 12;
+export const TBEAM_WEIGHT_KG_PER_M = 30;
+export const TBEAM_BLOCK_WEIGHT_KG_PER_PC = 16;
+
+export function getBeamUnitWeightKg(beamType?: string): number {
+  return beamType === 'tbeam' ? TBEAM_WEIGHT_KG_PER_M : FLAT_BEAM_WEIGHT_KG_PER_M;
+}
+
+export function getBlockUnitWeightKg(beamType?: string): number {
+  return beamType === 'tbeam' ? TBEAM_BLOCK_WEIGHT_KG_PER_PC : FLAT_BLOCK_WEIGHT_KG_PER_PC;
+}
+
 export const DEFAULTS: CalculationDefaults = {
   blockLength: m(400),
   blockWidth: m(220),
@@ -1108,8 +1121,14 @@ export function calculateProjectTotals(
   tbeamBucket.blocksCost = tbeamBucket.billedBlocks * tbeamBlockRate;
   flatBucket.beamsCost = flatBucket.invoiceBeamLength * flatRate;
   flatBucket.blocksCost = flatBucket.billedBlocks * flatBlockRate;
-  tbeamBucket.tonnage = (tbeamBucket.invoiceBeamLength * 18 + tbeamBucket.billedBlocks * 12) / 1000;
-  flatBucket.tonnage = (flatBucket.invoiceBeamLength * 18 + flatBucket.billedBlocks * 12) / 1000;
+  tbeamBucket.tonnage =
+    (tbeamBucket.invoiceBeamLength * TBEAM_WEIGHT_KG_PER_M +
+      tbeamBucket.billedBlocks * TBEAM_BLOCK_WEIGHT_KG_PER_PC) /
+    1000;
+  flatBucket.tonnage =
+    (flatBucket.invoiceBeamLength * FLAT_BEAM_WEIGHT_KG_PER_M +
+      flatBucket.billedBlocks * FLAT_BLOCK_WEIGHT_KG_PER_PC) /
+    1000;
 
   aggregated.totalProfitBeamLength = aggregated.totalInvoiceBeamLength - aggregated.totalActualBeamLength;
 
@@ -1135,14 +1154,22 @@ export function calculateProjectTotals(
     aggregated.totalProjectProfit = aggregated.totalBeamProfitValue + aggregated.totalBlockCommission;
   }
 
-  const beamsTonnage = (aggregated.totalInvoiceBeamLength * 18) / 1000;
-  const blocksTonnage = (aggregated.totalBlocks * 12) / 1000;
-  const totalTonnage = beamsTonnage + blocksTonnage;
   const effectiveBeamType = isHybrid
     ? 'hybrid'
     : tbeamBucket.roomCount > 0
       ? 'tbeam'
       : (settings.beamType || 'flat');
+  const beamsTonnage = isHybrid
+    ? (tbeamBucket.invoiceBeamLength * TBEAM_WEIGHT_KG_PER_M +
+        flatBucket.invoiceBeamLength * FLAT_BEAM_WEIGHT_KG_PER_M) /
+      1000
+    : (aggregated.totalInvoiceBeamLength * getBeamUnitWeightKg(effectiveBeamType)) / 1000;
+  const blocksTonnage = isHybrid
+    ? (tbeamBucket.billedBlocks * TBEAM_BLOCK_WEIGHT_KG_PER_PC +
+        flatBucket.billedBlocks * FLAT_BLOCK_WEIGHT_KG_PER_PC) /
+      1000
+    : (aggregated.totalBlocks * getBlockUnitWeightKg(effectiveBeamType)) / 1000;
+  const totalTonnage = beamsTonnage + blocksTonnage;
 
   return {
     ...aggregated,

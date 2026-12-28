@@ -103,6 +103,10 @@ import {
 
   calcConcrete,
 
+  getBeamUnitWeightKg,
+
+  getBlockUnitWeightKg,
+
   calcBRC,
 
   calcTimberAndProps,
@@ -1719,9 +1723,9 @@ export function ActionsCard() {
 
       let finalY = (doc as any).lastAutoTable.finalY + 9;
 
-      const beamsTonnage = pageTotals.beamsTonnage ?? (pageTotals.totalInvoiceBeamLength * 18) / 1000;
+      const beamsTonnage = pageTotals.beamsTonnage ?? (pageTotals.totalInvoiceBeamLength * getBeamUnitWeightKg(pageTotals.beamType || settings.beamType)) / 1000;
 
-      const blocksTonnage = pageTotals.blocksTonnage ?? (pageTotals.totalBlocks * 12) / 1000;
+      const blocksTonnage = pageTotals.blocksTonnage ?? (pageTotals.totalBlocks * getBlockUnitWeightKg(pageTotals.beamType || settings.beamType)) / 1000;
 
       const approxTonnage = pageTotals.totalTonnage ?? beamsTonnage + blocksTonnage;
 
@@ -2423,11 +2427,11 @@ export function ActionsCard() {
 
       let finalY = (doc as any).lastAutoTable.finalY + 9;
 
-      const beamsTonnage = (pageTotals.totalInvoiceBeamLength * 18) / 1000;
+      const beamsTonnage = pageTotals.beamsTonnage ?? (pageTotals.totalInvoiceBeamLength * getBeamUnitWeightKg(pageTotals.beamType || settings.beamType)) / 1000;
 
-      const blocksTonnage = (pageTotals.totalBlocks * 12) / 1000;
+      const blocksTonnage = pageTotals.blocksTonnage ?? (pageTotals.totalBlocks * getBlockUnitWeightKg(pageTotals.beamType || settings.beamType)) / 1000;
 
-      const approxTonnage = beamsTonnage + blocksTonnage;
+      const approxTonnage = pageTotals.totalTonnage ?? beamsTonnage + blocksTonnage;
 
 
 

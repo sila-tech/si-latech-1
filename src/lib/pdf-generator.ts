@@ -2,7 +2,12 @@ import fs from 'fs';
 import path from 'path';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
-import { calculateProjectTotals, DEFAULTS } from './calculator';
+import {
+  calculateProjectTotals,
+  DEFAULTS,
+  getBeamUnitWeightKg,
+  getBlockUnitWeightKg,
+} from './calculator';
 
 export interface QuoteCalculationResult {
   buffer: Buffer;
@@ -212,11 +217,23 @@ export async function generateQuotePdfDetails(clientInfo: any, rooms: any[]): Pr
     ? wallPanelsOrder.totalSupplyCost
     : totals.totalInvoiceBeamLength * BEAM_PRICE_PER_METER;
   const grandTotal = wallPanelsOrder ? wallPanelsOrder.totalSupplyCost : blocksTotal + beamsTotal;
+  const beamUnitWeightKg = getBeamUnitWeightKg(isTBeam ? 'tbeam' : 'flat');
+  const blockUnitWeightKg = getBlockUnitWeightKg(isTBeam ? 'tbeam' : 'flat');
   const beamsTonnage = wallPanelsOrder
     ? wallPanelsOrder.estimatedTonnes
-    : (totals.totalInvoiceBeamLength * 18) / 1000;
-  const blocksTonnage = wallPanelsOrder ? 0 : (totals.totalBlocks * 12) / 1000;
-  const totalTonnage = wallPanelsOrder ? wallPanelsOrder.estimatedTonnes : beamsTonnage + blocksTonnage;
+    : typeof (totals as any).beamsTonnage === 'number'
+      ? (totals as any).beamsTonnage
+      : (totals.totalInvoiceBeamLength * beamUnitWeightKg) / 1000;
+  const blocksTonnage = wallPanelsOrder
+    ? 0
+    : typeof (totals as any).blocksTonnage === 'number'
+      ? (totals as any).blocksTonnage
+      : (totals.totalBlocks * blockUnitWeightKg) / 1000;
+  const totalTonnage = wallPanelsOrder
+    ? wallPanelsOrder.estimatedTonnes
+    : typeof (totals as any).totalTonnage === 'number'
+      ? (totals as any).totalTonnage
+      : beamsTonnage + blocksTonnage;
   const totalArea = Number(totals.totalArea || 0);
   const brcRollsNeeded = Math.max(1, Math.ceil(totalArea / 115.2));
 
