@@ -1,7 +1,12 @@
 import type {NextConfig} from 'next';
 
 const nextConfig: NextConfig = {
-  webpack: (config) => {
+  webpack: (config, { dev }) => {
+    if (!dev) {
+      // Prevent Next.js from writing 1GB+ webpack cache into .next/cache,
+      // which firebase-frameworks zips and uploads on every hosting deploy.
+      config.cache = false;
+    }
     config.resolve.alias = {
       ...config.resolve.alias,
       canvas: false,
