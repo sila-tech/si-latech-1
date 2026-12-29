@@ -36,18 +36,28 @@ export function Footer() {
             </h3>
             <ul className="space-y-2.5 text-[13px] text-[#D1D5DB]">
               <li>
-                <Link href="/products" className="hover:text-white transition-colors">
-                  Prestressed T-Beams
+                <Link href="/ecoslabs-kenya" className="hover:text-white transition-colors">
+                  EcoSlabs Kenya
                 </Link>
               </li>
               <li>
-                <Link href="/products" className="hover:text-white transition-colors">
-                  Flat Precast Beams
+                <Link href="/t-beams-kenya" className="hover:text-white transition-colors">
+                  Prestressed T-Beams Kenya
                 </Link>
               </li>
               <li>
-                <Link href="/products" className="hover:text-white transition-colors">
-                  Hollow Infill Blocks
+                <Link href="/flat-precast-beams-kenya" className="hover:text-white transition-colors">
+                  Flat Precast Beams Kenya
+                </Link>
+              </li>
+              <li>
+                <Link href="/hollow-pots-kenya" className="hover:text-white transition-colors">
+                  Hollow Pots &amp; Hollow Blocks
+                </Link>
+              </li>
+              <li>
+                <Link href="/precast-wall-panels-kenya" className="hover:text-white transition-colors">
+                  Precast Wall Panels &amp; Fences
                 </Link>
               </li>
               <li>
