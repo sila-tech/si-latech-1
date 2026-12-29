@@ -19,6 +19,7 @@ import {
   resolvePageAccessToken,
 } from './meta-server';
 import { sendOutboundWhatsAppImage, normalizePhone } from './whatsapp-provider';
+import { publishDailyXPost, type DailyXPublishResult } from './x-daily-poster';
 
 const GRAPH_BASE = 'https://graph.facebook.com/v22.0';
 const SIMON_WHATSAPP_PHONE = normalizePhone(process.env.BOSS_ALERT_PHONE || '254741557960');
@@ -361,6 +362,7 @@ export interface DailyStoryPublishResult {
   facebookStory?: { ok: boolean; photoId?: string; postId?: string; error?: string };
   instagramStory?: { ok: boolean; mediaId?: string; error?: string };
   whatsappToSimon?: { ok: boolean; messageId?: string; error?: string };
+  xPost?: DailyXPublishResult;
 }
 
 function getNairobiDateKey(): string {
@@ -511,6 +513,14 @@ export async function publishDailyStory(options?: {
       : 'No hosted image URL returned';
   }
 
+  // 4b. Publish Daily Tweet to X (Twitter) with safe Kenya trending hashtags & real site photo
+  let xPost: DailyXPublishResult | undefined;
+  try {
+    xPost = await publishDailyXPost(slide, { force: options?.force });
+  } catch (err: any) {
+    xPost = { ok: false, error: err?.message || 'X daily post error' };
+  }
+
   // 5. Send the exact ready-made 9:16 Story graphic to Simon (0741557960) for 1-tap WhatsApp Status!
   const whatsappToSimon: DailyStoryPublishResult['whatsappToSimon'] = { ok: false };
   if (options?.sendToSimonWhatsApp !== false && SIMON_WHATSAPP_PHONE && hostedImageUrl) {
@@ -518,7 +528,10 @@ export async function publishDailyStory(options?: {
       const statusSummary = [
         facebookStory.ok ? 'FB Story LIVE' : 'FB pending',
         instagramStory.ok ? 'IG Story LIVE' : 'IG pending',
-      ].join(' · ');
+        xPost?.ok && !xPost?.skipped ? 'X Tweet LIVE' : null,
+      ]
+        .filter(Boolean)
+        .join(' · ');
       const waRes = await sendOutboundWhatsAppImage({
         toPhone: SIMON_WHATSAPP_PHONE,
         imageUrl: hostedImageUrl,
@@ -550,6 +563,7 @@ export async function publishDailyStory(options?: {
           fbOk: facebookStory.ok,
           igOk: instagramStory.ok,
           waOk: whatsappToSimon.ok,
+          xOk: Boolean(xPost?.ok),
         },
       ],
     },
@@ -565,5 +579,6 @@ export async function publishDailyStory(options?: {
     facebookStory,
     instagramStory,
     whatsappToSimon,
+    xPost,
   };
 }
