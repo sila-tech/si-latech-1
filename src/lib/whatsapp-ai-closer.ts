@@ -2054,6 +2054,74 @@ function parseJsonObjectSafely(rawContent: string): any | null {
 }
 
 /**
+ * Reconstructs readable words and dimension tokens from PDF.js text items —
+ * specifically handling GSPublisher / ArchiCAD CAD PDFs that emit one glyph per
+ * text item (`"1"`, `"3"`, `"4"`, `"\""` -> `"134\""`; `"B"`, `"e"`, `"d"` -> `"Bed"`).
+ */
+function assemblePdfTextItems(items: any[]): string {
+  const parts: string[] = [];
+  let prevEndX: number | null = null;
+  let prevEndY: number | null = null;
+  let prevX: number | null = null;
+  let prevY: number | null = null;
+  let prevFont = 10;
+
+  for (const it of items || []) {
+    const raw = String(it?.str ?? '');
+    if (!raw) {
+      if (it?.hasEOL && parts.length > 0) parts.push('\n');
+      continue;
+    }
+    const tr = Array.isArray(it?.transform) ? it.transform : null;
+    const x = tr ? Number(tr[4]) : null;
+    const y = tr ? Number(tr[5]) : null;
+    const fontSize = tr ? Math.max(4, Math.hypot(Number(tr[0]) || 0, Number(tr[1]) || 0) || Math.hypot(Number(tr[2]) || 0, Number(tr[3]) || 0) || 10) : 10;
+    const w = typeof it?.width === 'number' && Number.isFinite(it.width) ? Math.abs(it.width) : raw.length * fontSize * 0.55;
+    const isRotatedVertical = tr ? Math.abs(Number(tr[1]) || 0) > Math.abs(Number(tr[0]) || 0) * 1.5 : false;
+
+    if (parts.length > 0 && x !== null && y !== null && prevX !== null && prevY !== null) {
+      const sameHorizontalLine = !isRotatedVertical && Math.abs(y - prevY) <= Math.max(fontSize, prevFont) * 0.6;
+      const sameVerticalLine = isRotatedVertical && Math.abs(x - prevX) <= Math.max(fontSize, prevFont) * 0.6;
+      if (sameHorizontalLine) {
+        const gap = prevEndX !== null ? x - prevEndX : Math.abs(x - prevX);
+        if (gap > Math.max(fontSize, prevFont) * 0.35 || gap < -Math.max(fontSize, prevFont) * 1.2) {
+          parts.push(' ');
+        }
+      } else if (sameVerticalLine) {
+        const gap = prevEndY !== null ? Math.abs(y - prevEndY) : Math.abs(y - prevY);
+        if (gap > Math.max(fontSize, prevFont) * 0.45) {
+          parts.push(' ');
+        }
+      } else {
+        parts.push('\n');
+      }
+    } else if (parts.length > 0) {
+      // Fallback when transform missing: join single-character tokens cleanly
+      const last = parts[parts.length - 1];
+      if (!(last.length === 1 && raw.length === 1 && !/\s/.test(last) && !/\s/.test(raw))) {
+        parts.push(' ');
+      }
+    }
+
+    parts.push(raw);
+    if (it?.hasEOL) {
+      parts.push('\n');
+    }
+    prevX = x;
+    prevY = y;
+    prevEndX = x !== null ? x + (isRotatedVertical ? 0 : w) : null;
+    prevEndY = y !== null ? y + (isRotatedVertical ? w : 0) : null;
+    prevFont = fontSize;
+  }
+
+  return parts
+    .join('')
+    .replace(/[ \t]{2,}/g, ' ')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+/**
  * Extracts text from architectural CAD / ArchiCAD / GSPublisherEngine / AutoCAD PDFs using `pdfjs-dist`
  * (which decodes CID/TrueType font glyph maps that raw regex misses), falling back to zlib stream scan.
  */
@@ -2071,12 +2139,9 @@ async function extractTextFromPdfSmart(buf: Buffer): Promise<string> {
     for (let p = 1; p <= maxPages; p++) {
       const page = await doc.getPage(p);
       const tc = await page.getTextContent();
-      const pageText = (tc.items || [])
-        .map((it: any) => String(it?.str || '').trim())
-        .filter(Boolean)
-        .join(' ');
+      const pageText = assemblePdfTextItems(tc.items || []);
       if (pageText) {
-        pages.push(`[Page ${p}] ${pageText}`);
+        pages.push(`[Page ${p}]\n${pageText}`);
       }
     }
     const joined = pages.join('\n').trim();
@@ -2240,7 +2305,7 @@ export async function extractHousePlanAreaFromMedia(
                   (clientMessageHint ? `Client note: "${clientMessageHint.slice(0, 200)}". ` : '') +
                   'Determine if this image is a house floor plan / architectural drawing / sketch with dimensions. ' +
                   'If it IS a house plan, extract:\n' +
-                  '1) rooms: list EVERY labeled room/space on ONE primary slab floor (if multi-storey and client wants 1st floor, extract FIRST FLOOR rooms; if twin units and only 1 unit requested, extract 1 unit) with {"name": string, "length": metres, "width": metres}. Convert mm (e.g. 3,700 -> 3.7) and feet (x 0.3048) to metres!\n' +
+                  '1) rooms: list EVERY labeled room/space on ONE primary slab floor (if multi-storey and client wants 1st floor, extract FIRST FLOOR / TYPICAL UPPER FLOOR rooms; if twin units and only 1 unit requested, extract 1 unit) with {"name": string, "length": metres, "width": metres}. Convert mm (÷ 1000, e.g. 3,700 -> 3.7), feet (× 0.3048), AND inches marked with " (× 0.0254, e.g. 134" -> 3.40, 192" -> 4.88) to metres! Exclude staircases and "Void open to sky".\n' +
                   '2) totalAreaSqm: total single-floor slab area in m² (sum of rooms or printed floor area like "131M2", converting sq.ft via x 0.092903).\n' +
                   '3) totalWallLengthM & doorCount: combined linear length in metres of all walls before deducting doors (keep windows included!), plus doorCount.\n' +
                   'Keep thinking brief and return ONLY valid JSON: {"isHousePlan": true or false, "rooms": [{"name": "Bedroom 1", "length": 3.5, "width": 3.0}] or null, "totalAreaSqm": number or null, "totalWallLengthM": number or null, "doorCount": number or null, "confidence": "high" | "medium" | "low"}.',
@@ -2289,6 +2354,83 @@ export async function extractHousePlanAreaFromMedia(
     const nodeBuf = Buffer.from(arrBuf);
 
     if (isPdf) {
+      // Primary #1 for Architectural PDFs: Gemini 2.5 Flash natively reads visual CAD blueprints,
+      // vector drawings, multi-page plans, and scanned PDFs directly from PDF bytes!
+      const geminiKey = (
+        process.env.GEMINI_API_KEY ||
+        process.env.GOOGLE_GENAI_API_KEY ||
+        process.env.GOOGLE_API_KEY ||
+        ''
+      ).trim();
+      if (geminiKey && nodeBuf.byteLength <= 15 * 1024 * 1024) {
+        try {
+          const gRes = await fetch(
+            `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(geminiKey)}`,
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                contents: [
+                  {
+                    role: 'user',
+                    parts: [
+                      {
+                        inline_data: {
+                          mime_type: 'application/pdf',
+                          data: nodeBuf.toString('base64'),
+                        },
+                      },
+                      {
+                        text:
+                          'You are a senior Kenyan quantity surveyor reading an architectural house/apartment floor plan PDF. ' +
+                          (clientMessageHint ? `Client note: "${clientMessageHint.slice(0, 200)}". ` : '') +
+                          'Determine if this PDF is a house/building floor plan with dimensions. If YES, extract:\n' +
+                          '1) rooms: list EVERY labeled slab room/bay on ONE primary floor (for multi-storey buildings, extract ONE Typical Upper Floor or First Floor slab unless client specifically asked for ground floor; EXCLUDE staircases and "Void open to sky"). Give {"name": string, "length": metres, "width": metres}. Convert ALL units carefully into METRES: mm ÷ 1000 (e.g. 3700 -> 3.70), feet × 0.3048, AND inches marked with " × 0.0254 (e.g. 134" -> 3.40, 192" -> 4.88, 172" -> 4.37, 94" -> 2.39).\n' +
+                          '2) totalAreaSqm: net single-floor slab area in m² (sum of extracted slab rooms, excluding voids/staircase).\n' +
+                          '3) totalWallLengthM & doorCount: combined linear wall length in metres if clear, else null.\n' +
+                          'Return ONLY valid JSON: {"isHousePlan": true or false, "rooms": [{"name": "Bedsitter 1", "length": 4.88, "width": 3.40}] or null, "totalAreaSqm": number or null, "totalWallLengthM": number or null, "doorCount": number or null, "confidence": "high" | "medium" | "low"}.',
+                      },
+                    ],
+                  },
+                ],
+                generationConfig: {
+                  temperature: 0.1,
+                  responseMimeType: 'application/json',
+                },
+              }),
+            }
+          );
+          if (gRes.ok) {
+            const gData = await gRes.json();
+            const gRaw = String(gData?.candidates?.[0]?.content?.parts?.[0]?.text || '');
+            const gParsed = parseJsonObjectSafely(gRaw);
+            if (gParsed) {
+              const gRooms = sanitizePlanRooms(gParsed.rooms);
+              const gRoomsArea = gRooms?.reduce((s, r) => s + r.length * r.width, 0) || 0;
+              const gRawArea = Number(gParsed?.totalAreaSqm || 0);
+              const gArea = gRoomsArea >= 10 ? gRoomsArea : gRawArea;
+              const gWallM = Number(gParsed?.totalWallLengthM || 0);
+              const gDoors = Math.max(0, Math.round(Number(gParsed?.doorCount || 0)));
+              if (
+                gParsed?.isHousePlan &&
+                gParsed?.confidence !== 'low' &&
+                (gRooms?.length || (gArea >= 10 && gArea <= 5000))
+              ) {
+                return {
+                  isHousePlan: true,
+                  rooms: gRooms,
+                  totalAreaSqm: gArea >= 10 && gArea <= 5000 ? Number(gArea.toFixed(1)) : undefined,
+                  totalWallLengthM: gWallM >= 5 && gWallM <= 1500 ? Number(gWallM.toFixed(1)) : undefined,
+                  doorCount: gDoors,
+                };
+              }
+            }
+          }
+        } catch {
+          // Non-fatal: fall through to pdfjs-dist + Groq extractor below
+        }
+      }
+
       const pdfText = await extractTextFromPdfSmart(nodeBuf);
       if (pdfText && pdfText.length >= 25) {
         const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
@@ -2299,8 +2441,9 @@ export async function extractHousePlanAreaFromMedia(
           },
           body: JSON.stringify({
             model: 'openai/gpt-oss-120b',
+            reasoning_effort: 'low',
             temperature: 0.1,
-            max_tokens: 1800,
+            max_tokens: 4096,
             response_format: { type: 'json_object' },
             messages: [
               {
@@ -2309,7 +2452,7 @@ export async function extractHousePlanAreaFromMedia(
                   'You are a Kenyan quantity surveyor reading extracted text from an architectural house plan PDF (ArchiCAD / AutoCAD / GSPublisher). ' +
                   (clientMessageHint ? `Client note: "${clientMessageHint.slice(0, 200)}". ` : '') +
                   'Determine if this is a house floor plan and extract:\n' +
-                  '1) rooms: list the rooms on ONE primary slab floor (prefer FIRST FLOOR if multi-storey, unless client asked for ground/second floor; if room sizes like "3.0Mx3.5M" or mm grids like "3,700" x "4,100" appear next to room names like Master Bedroom, Bedroom 1/2, Lounge, Kitchen, Dining, Bath, Balcony, Passage, extract each room in metres!).\n' +
+                  '1) rooms: list the rooms on ONE primary slab floor (prefer FIRST FLOOR / TYPICAL UPPER FLOOR if multi-storey, unless client asked for ground/second floor; convert metres, mm ÷ 1000 like "3,700" -> 3.7, feet × 0.3048, AND inches with " × 0.0254 like 134" -> 3.40m and 192" -> 4.88m into metres! Exclude staircases and open-to-sky voids; if grid dimensions like 394" x 787" = 10.0m x 20.0m are shown with repeated bays like Bed-sitters/Sitting/Bedroom, list every slab bay clearly).\n' +
                   '2) totalAreaSqm: single-floor slab area in m² (if printed e.g. "FLOOR AREA- 131M2" or "FIRST FLOOR 228 M2", or sum of extracted rooms; do NOT double-count multiple sheets/floors unless twin units are explicitly requested).\n' +
                   '3) totalWallLengthM & doorCount: estimated total wall length in metres if clear, else null.\n' +
                   'Return ONLY valid JSON: {"isHousePlan": true or false, "rooms": [{"name": "Master Bedroom", "length": 4.8, "width": 3.5}] or null, "totalAreaSqm": number or null, "totalWallLengthM": number or null, "doorCount": number or null, "confidence": "high" | "medium" | "low"}.',

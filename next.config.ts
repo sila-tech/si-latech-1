@@ -1,6 +1,7 @@
 import type {NextConfig} from 'next';
 
 const nextConfig: NextConfig = {
+  serverExternalPackages: ['sharp'],
   webpack: (config, { dev }) => {
     if (!dev) {
       // Prevent Next.js from writing 1GB+ webpack cache into .next/cache,
