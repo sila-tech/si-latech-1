@@ -43,7 +43,7 @@ export const DEFAULT_WALL_PANEL_RATES = {
   wallPanelRate: 900,
   wallPanelBuyRate: 650,
   wallPanelProfitMarginPercentage: 0,
-  wallPanelWeightKgPerM: 50, // ~135 kg per 2.7m panel (editable in Admin)
+  wallPanelWeightKgPerM: 130 / 3, // Exact 130 kg per 3.0m panel (~43.33 kg/m; 117 kg per 2.7m panel)
   hColumnRate: 3500, // Per H-Column for Perimeter Walls (3.0m spacing)
   hColumnWeightKg: 110, // Approx weight per precast H-column
   cChannelRate: 1100, // Per 2.0m C-Channel for House Walling tops

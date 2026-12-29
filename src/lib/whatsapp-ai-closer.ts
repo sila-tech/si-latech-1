@@ -153,7 +153,7 @@ export async function loadLivePricingRates(): Promise<Record<string, number>> {
     wallPanelRate: 900,
     wallPanelBuyRate: 650,
     wallPanelProfitMarginPercentage: 0,
-    wallPanelWeightKgPerM: 50,
+    wallPanelWeightKgPerM: 130 / 3,
     hColumnRate: 3500,
     cChannelRate: 1100,
     cementRate: 800,
