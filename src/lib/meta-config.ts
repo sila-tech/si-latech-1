@@ -39,8 +39,19 @@ export const DEFAULT_META_CONFIG: MetaSettingsConfig = {
   whatsappNumber: '+254185218251',
   defaultDailyBudgetKes: 300,
   defaultAgeMin: 26,
-  defaultAgeMax: 60,
-  defaultCorridorIds: ['ruiru_kiambu', 'kangundo_rd', 'nyeri', 'meru', 'embu'],
+  defaultAgeMax: 62,
+  defaultCorridorIds: [
+    'ruiru_kiambu',
+    'nairobi_west',
+    'kangundo_rd',
+    'machakos_syokimau',
+    'makueni',
+    'muranga_kirinyaga',
+    'embu',
+    'meru',
+    'nanyuki',
+    'isiolo',
+  ],
 };
 
 export const KNOWN_AD_ACCOUNTS = [
@@ -99,12 +110,20 @@ export const KENYA_DELIVERY_CORRIDORS: KenyaDeliveryCorridor[] = [
     radiusKm: 30,
   },
   {
+    id: 'nanyuki',
+    label: 'Nanyuki & Laikipia (+28 km)',
+    shortLabel: 'Nanyuki',
+    latitude: 0.0167,
+    longitude: 37.0728,
+    radiusKm: 28,
+  },
+  {
     id: 'isiolo',
-    label: 'Isiolo & Nanyuki Corridor (+30 km)',
-    shortLabel: 'Isiolo / Nanyuki',
+    label: 'Isiolo County (+25 km)',
+    shortLabel: 'Isiolo',
     latitude: 0.3546,
     longitude: 37.5822,
-    radiusKm: 30,
+    radiusKm: 25,
   },
   {
     id: 'nairobi_west',
@@ -129,6 +148,14 @@ export const KENYA_DELIVERY_CORRIDORS: KenyaDeliveryCorridor[] = [
     latitude: -1.4500,
     longitude: 37.1300,
     radiusKm: 25,
+  },
+  {
+    id: 'makueni',
+    label: 'Makueni (Wote, Emali & Makindu +38 km)',
+    shortLabel: 'Makueni',
+    latitude: -1.7808,
+    longitude: 37.6288,
+    radiusKm: 38,
   },
   {
     id: 'muranga_kirinyaga',

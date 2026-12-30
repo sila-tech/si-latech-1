@@ -29,12 +29,14 @@ import {
     Target,
     Megaphone,
     MessageCircle,
+    Flame,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useState } from 'react';
 
 export type AdminSection =
     | 'overview'
+    | 'hot_deals'
     | 'projects'
     | 'quotes'
     | 'finances'
@@ -58,8 +60,9 @@ interface NavItem {
 }
 
 const NAV_ITEMS: NavItem[] = [
-    { id: 'overview',     label: 'Overview',     icon: LayoutDashboard, activeBg: 'bg-sky-600',     activeText: 'text-white font-bold',     iconColor: 'text-white' },
-    { id: 'projects',     label: 'Projects',     icon: FolderKanban,    activeBg: 'bg-blue-600',    activeText: 'text-white font-bold',    iconColor: 'text-white' },
+    { id: 'overview',     label: 'Overview',         icon: LayoutDashboard, activeBg: 'bg-sky-600',     activeText: 'text-white font-bold',     iconColor: 'text-white' },
+    { id: 'hot_deals',    label: 'Hot Deals & Visits', icon: Flame,         activeBg: 'bg-orange-600',  activeText: 'text-white font-bold',     iconColor: 'text-white' },
+    { id: 'projects',     label: 'Projects',         icon: FolderKanban,    activeBg: 'bg-blue-600',    activeText: 'text-white font-bold',    iconColor: 'text-white' },
     { id: 'quotes',       label: 'Quotes',       icon: FileText,        activeBg: 'bg-purple-600',  activeText: 'text-white font-bold',  iconColor: 'text-white' },
     { id: 'finances',     label: 'Finances',     icon: DollarSign,      activeBg: 'bg-emerald-600', activeText: 'text-white font-bold', iconColor: 'text-white' },
     { id: 'investments',  label: 'Investments',  icon: TrendingUp,      activeBg: 'bg-amber-500',   activeText: 'text-slate-950 font-bold',   iconColor: 'text-slate-950' },

@@ -29,6 +29,12 @@ import {
 } from '@/lib/whatsapp-provider';
 import { runWhatsAppAiCloser, type WhatsAppChatTurn } from '@/lib/whatsapp-ai-closer';
 import {
+  extractAppointmentDate,
+  extractCastingSignals,
+  isTargetCorridorLocation,
+  recordHotDealOrAppointment,
+} from '@/lib/hot-deals';
+import {
   isAuthorizedBossPhone,
   parseBossCommand,
   runCloudBossCommand,
@@ -53,9 +59,12 @@ async function notifySimonPendingQueries(args: {
   clientPhone: string;
   clientName: string;
   location?: string;
-  reason?: 'SITE_VISIT' | 'NEEDS_TEAM' | 'CALL_REQUEST' | 'HOUSE_PLAN';
+  reason?: 'SITE_VISIT' | 'NEEDS_TEAM' | 'CALL_REQUEST' | 'HOUSE_PLAN' | 'HOT_SLAB_DEAL';
   clientMessage: string;
   fromNumber?: string;
+  appointmentDate?: string;
+  areaSqm?: number;
+  estimatedValueKes?: number;
 }) {
   if (!BOSS_ALERT_PHONE || normalizePhone(args.clientPhone) === BOSS_ALERT_PHONE) {
     return;
@@ -63,7 +72,11 @@ async function notifySimonPendingQueries(args: {
   try {
     const reasonLabel =
       args.reason === 'SITE_VISIT'
-        ? 'SITE VISIT / FIELD REQUEST'
+        ? args.appointmentDate
+          ? `APPOINTMENT BOOKED (${args.appointmentDate})`
+          : 'SITE / YARD VISIT REQUEST'
+        : args.reason === 'HOT_SLAB_DEAL'
+        ? 'HOT SLAB DEAL — CALL NOW'
         : args.reason === 'CALL_REQUEST'
         ? 'CLIENT REQUESTED A CALL'
         : args.reason === 'HOUSE_PLAN'
@@ -92,7 +105,13 @@ async function notifySimonPendingQueries(args: {
       `Sila AI Alert — ${reasonLabel}\n` +
       `Client: ${args.clientName} (+${args.clientPhone})\n` +
       (args.location ? `Site: ${args.location}\n` : '') +
+      (args.appointmentDate ? `Appointment: ${args.appointmentDate}\n` : '') +
+      (args.areaSqm ? `Slab Size: ${args.areaSqm.toFixed(1)} m²\n` : '') +
+      (args.estimatedValueKes
+        ? `Est. Quote: KES ${Math.round(args.estimatedValueKes).toLocaleString('en-KE')}\n`
+        : '') +
       `Message: "${previewMsg}"\n` +
+      `Saved to Dashboard -> Hot Deals & Visits.\n` +
       (pendingLines.length > 0
         ? `\nAll Pending Queries (${pendingList.length}):\n${pendingLines.join('\n')}`
         : '') +
@@ -515,15 +534,83 @@ async function handleInboundClientMessage(inbound: NormalizedInbound) {
     pendingQuote: null,
   });
 
-  // Notify Simon (0741557960) immediately whenever Sila AI escalates a site visit, call request, or team query!
-  if (aiResult.notifyTeam) {
+  // Record Hot Deals & Appointments automatically in Firestore for the Admin Dashboard!
+  const effectiveLocation = aiResult.extractedLocation || updatedThread.location || '';
+  const castingSig = extractCastingSignals(effectiveInboundText);
+  const apptDate = aiResult.extractedAppointmentDate || extractAppointmentDate(effectiveInboundText);
+  const quotedArea = quoteSummary?.totalArea || updatedThread.latestQuote?.totalArea;
+  const quotedValue = quoteSummary?.grandTotal || updatedThread.latestQuote?.grandTotal;
+  const isHotQuotedSlab = Boolean(
+    quoteSummary &&
+      ((quotedArea && quotedArea >= 40) ||
+        (quotedValue && quotedValue >= 120000) ||
+        isTargetCorridorLocation(effectiveLocation) ||
+        castingSig.isApartmentProject ||
+        castingSig.isReadySoon)
+  );
+  const shouldRecordDeal = Boolean(
+    !isAuthorizedBossPhone(cleanPhone) &&
+      (aiResult.notifyTeamReason === 'SITE_VISIT' ||
+        aiResult.notifyTeamReason === 'CALL_REQUEST' ||
+        Boolean(apptDate) ||
+        castingSig.isSiteVisit ||
+        castingSig.isYardVisit ||
+        castingSig.isApartmentProject ||
+        isHotQuotedSlab)
+  );
+
+  if (shouldRecordDeal) {
+    const dealType =
+      apptDate || aiResult.notifyTeamReason === 'SITE_VISIT' || castingSig.isSiteVisit
+        ? 'site_visit'
+        : castingSig.isYardVisit
+        ? 'yard_visit'
+        : castingSig.isApartmentProject
+        ? 'apartment_project'
+        : aiResult.notifyTeamReason === 'CALL_REQUEST'
+        ? 'call_request'
+        : 'hot_slab_quote';
+
+    await recordHotDealOrAppointment({
+      phone: cleanPhone,
+      clientName: aiResult.extractedName || resolvedName,
+      location: effectiveLocation,
+      dealType,
+      productType: aiResult.extraSavedQuotes?.length
+        ? 'both'
+        : quoteSummary?.beamType || updatedThread.beamType,
+      areaSqm: quotedArea,
+      estimatedValueKes: quotedValue,
+      invoiceNumber: quoteSummary?.invoiceNumber || updatedThread.latestQuote?.invoiceNumber,
+      appointmentDate: apptDate,
+      castingTimeline: aiResult.extractedCastingTimeline || castingSig.castingTimeline,
+      notes: aiResult.notifyTeamSummary || (quoteSummary ? `Auto-quoted ${quoteSummary.invoiceNumber}` : undefined),
+      lastClientMessage: effectiveInboundText,
+      source: isAdLead ? 'meta_whatsapp_ad' : 'whatsapp_ai',
+    }).catch(() => {});
+  }
+
+  // Notify Simon (0741557960) immediately for site visits, appointments, call requests, OR hot slab quotes (>=45 m² / KES 150K+)!
+  const shouldAlertBossForHotDeal = Boolean(
+    !aiResult.notifyTeam &&
+      quoteSummary &&
+      ((quotedArea && quotedArea >= 45) ||
+        (quotedValue && quotedValue >= 150000) ||
+        castingSig.isApartmentProject ||
+        castingSig.isReadySoon)
+  );
+
+  if (aiResult.notifyTeam || shouldAlertBossForHotDeal) {
     await notifySimonPendingQueries({
       clientPhone: cleanPhone,
       clientName: aiResult.extractedName || resolvedName,
-      location: aiResult.extractedLocation || updatedThread.location,
-      reason: aiResult.notifyTeamReason,
+      location: effectiveLocation || undefined,
+      reason: aiResult.notifyTeam ? aiResult.notifyTeamReason : 'HOT_SLAB_DEAL',
       clientMessage: effectiveInboundText,
       fromNumber: settings.fromNumber,
+      appointmentDate: apptDate,
+      areaSqm: quotedArea,
+      estimatedValueKes: quotedValue,
     });
   }
 }

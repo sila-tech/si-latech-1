@@ -20,6 +20,11 @@ import {
 } from './meta-server';
 import { sendOutboundWhatsAppImage, normalizePhone } from './whatsapp-provider';
 import { publishDailyXPost, type DailyXPublishResult } from './x-daily-poster';
+import {
+  publishDailyTikTokPost,
+  type DailyTikTokPublishResult,
+} from './tiktok-daily-poster';
+import { runAutoQuoteFollowUps, type AutoFollowUpRunResult } from './hot-deals';
 
 const GRAPH_BASE = 'https://graph.facebook.com/v22.0';
 const SIMON_WHATSAPP_PHONE = normalizePhone(process.env.BOSS_ALERT_PHONE || '254741557960');
@@ -363,6 +368,8 @@ export interface DailyStoryPublishResult {
   instagramStory?: { ok: boolean; mediaId?: string; error?: string };
   whatsappToSimon?: { ok: boolean; messageId?: string; error?: string };
   xPost?: DailyXPublishResult;
+  tiktokPost?: DailyTikTokPublishResult;
+  quoteFollowUps?: AutoFollowUpRunResult;
 }
 
 function getNairobiDateKey(): string {
@@ -521,6 +528,22 @@ export async function publishDailyStory(options?: {
     xPost = { ok: false, error: err?.message || 'X daily post error' };
   }
 
+  // 4c. Send Daily 2-Slide Branded Photo Carousel Draft to TikTok App Inbox (MEDIA_UPLOAD)
+  let tiktokPost: DailyTikTokPublishResult | undefined;
+  try {
+    tiktokPost = await publishDailyTikTokPost(slide, { force: options?.force });
+  } catch (err: any) {
+    tiktokPost = { ok: false, error: err?.message || 'TikTok daily draft error' };
+  }
+
+  // 4d. Automatically follow up on unclosed quoted slab leads strictly inside their FREE 24h/72h window ($0)
+  let quoteFollowUps: AutoFollowUpRunResult | undefined;
+  try {
+    quoteFollowUps = await runAutoQuoteFollowUps({ minHoursSinceLastReply: 14, maxSend: 10 });
+  } catch {
+    // non-fatal
+  }
+
   // 5. Send the exact ready-made 9:16 Story graphic to Simon (0741557960) for 1-tap WhatsApp Status!
   const whatsappToSimon: DailyStoryPublishResult['whatsappToSimon'] = { ok: false };
   if (options?.sendToSimonWhatsApp !== false && SIMON_WHATSAPP_PHONE && hostedImageUrl) {
@@ -529,6 +552,7 @@ export async function publishDailyStory(options?: {
         facebookStory.ok ? 'FB Story LIVE' : 'FB pending',
         instagramStory.ok ? 'IG Story LIVE' : 'IG pending',
         xPost?.ok && !xPost?.skipped ? 'X Tweet LIVE' : null,
+        tiktokPost?.ok && !tiktokPost?.skipped ? 'TikTok Draft READY' : null,
       ]
         .filter(Boolean)
         .join(' · ');
@@ -564,6 +588,7 @@ export async function publishDailyStory(options?: {
           igOk: instagramStory.ok,
           waOk: whatsappToSimon.ok,
           xOk: Boolean(xPost?.ok),
+          tiktokOk: Boolean(tiktokPost?.ok),
         },
       ],
     },
@@ -580,5 +605,7 @@ export async function publishDailyStory(options?: {
     instagramStory,
     whatsappToSimon,
     xPost,
+    tiktokPost,
+    quoteFollowUps,
   };
 }

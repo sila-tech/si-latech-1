@@ -39,6 +39,9 @@ import {
     BarChart3,
     Sparkles,
     PlayCircle,
+    Flame,
+    CalendarClock,
+    PhoneCall,
 } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { format, isToday, isYesterday, isThisWeek } from 'date-fns';
@@ -67,6 +70,7 @@ const ProductManagement = dynamic(() => import('@/components/admin/product-manag
 const PartnerManagement = dynamic(() => import('@/components/admin/partner-management').then(m => m.PartnerManagement), { ssr: false, loading: TabLoader });
 const MarketingAiManagement = dynamic(() => import('@/components/admin/marketing-ai-management').then(m => m.MarketingAiManagement), { ssr: false, loading: TabLoader });
 const WhatsAppAiInbox = dynamic(() => import('@/components/admin/whatsapp-ai-inbox').then(m => m.WhatsAppAiInbox), { ssr: false, loading: TabLoader });
+const HotDealsPanel = dynamic(() => import('@/components/admin/hot-deals-panel').then(m => m.HotDealsPanel), { ssr: false, loading: TabLoader });
 const GrowthMarketingPlan = dynamic(() => import('@/components/admin/growth-marketing-plan').then(m => m.GrowthMarketingPlan), { ssr: false, loading: TabLoader });
 const AdminProjectEditorModal = dynamic(() => import('@/components/admin/admin-project-editor-modal').then(m => m.AdminProjectEditorModal), { ssr: false });
 const AdminOperationsAiModal = dynamic(() => import('@/components/admin/admin-operations-ai-modal').then(m => m.AdminOperationsAiModal), { ssr: false });
@@ -133,6 +137,28 @@ export default function AdminDashboardPage() {
     const [tempAdsConfig, setTempAdsConfig] = useState<GoogleAdsConfig>({ ...DEFAULT_GOOGLE_ADS_CONFIG });
     const [tempSalesAlertEmail, setTempSalesAlertEmail] = useState('simonmaina4927@gmail.com');
     const [isSendingTestEmail, setIsSendingTestEmail] = useState(false);
+    const [hotDealsSummary, setHotDealsSummary] = useState<any[]>([]);
+
+    useEffect(() => {
+        if (!firestore) return;
+        const hdQuery = query(collection(firestore, 'sales_activities'), where('channel', '==', 'hot_deal'));
+        const unsubDeals = onSnapshot(
+            hdQuery,
+            (snap) => {
+                const items: any[] = [];
+                snap.forEach((d) => items.push({ ...d.data(), id: d.id }));
+                items.sort((a, b) => {
+                    const aAppt = a.appointmentDate ? 0 : 1;
+                    const bAppt = b.appointmentDate ? 0 : 1;
+                    if (aAppt !== bAppt) return aAppt - bAppt;
+                    return (b.updatedAtMs || 0) - (a.updatedAtMs || 0);
+                });
+                setHotDealsSummary(items.filter((x) => x.status !== 'lost' && x.status !== 'closed_won'));
+            },
+            () => {}
+        );
+        return () => unsubDeals();
+    }, [firestore]);
 
     useEffect(() => {
         if (!firestore) return;
@@ -682,6 +708,65 @@ export default function AdminDashboardPage() {
                 }}
             />
 
+            {/* Hot Deals & Upcoming Appointments Live Strip */}
+            {hotDealsSummary.length > 0 && (
+                <Card className="bg-gradient-to-r from-orange-50 via-amber-50/70 to-white border border-orange-200 rounded-2xl p-4 sm:p-5 shadow-xs">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+                        <h2 className="text-base font-black text-slate-900 flex items-center gap-2">
+                            <Flame size={18} className="text-orange-600" />
+                            Hot Slab Deals &amp; Booked Appointments ({hotDealsSummary.length})
+                        </h2>
+                        <Button
+                            size="sm"
+                            onClick={() => setActiveSection('hot_deals')}
+                            className="bg-orange-600 hover:bg-orange-700 text-white font-bold text-xs h-8 rounded-xl"
+                        >
+                            Open Full Pipeline &rarr;
+                        </Button>
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                        {hotDealsSummary.slice(0, 6).map((deal: any) => (
+                            <div
+                                key={deal.id}
+                                className="bg-white border border-orange-200/80 rounded-xl p-3 flex flex-col justify-between gap-2 shadow-2xs"
+                            >
+                                <div>
+                                    <div className="flex items-center justify-between gap-2">
+                                        <span className="font-bold text-xs text-slate-900 truncate">{deal.clientName}</span>
+                                        {deal.appointmentDate ? (
+                                            <Badge className="bg-amber-100 text-amber-800 border-amber-300 text-[10px] font-black shrink-0">
+                                                <CalendarClock className="h-3 w-3 mr-1" /> {deal.appointmentDate}
+                                            </Badge>
+                                        ) : (
+                                            <Badge variant="outline" className="text-[10px] font-bold text-orange-700 border-orange-200 bg-orange-50 shrink-0">
+                                                {deal.priority === 'urgent' ? 'URGENT' : 'HOT'}
+                                            </Badge>
+                                        )}
+                                    </div>
+                                    <p className="text-[11px] text-slate-600 mt-1 truncate">
+                                        {deal.location || 'Kenya'}{deal.areaSqm ? ` · ${deal.areaSqm} m²` : ''}{deal.estimatedValueKes ? ` · KES ${Number(deal.estimatedValueKes).toLocaleString('en-KE')}` : ''}
+                                    </p>
+                                </div>
+                                <div className="flex items-center gap-1.5 pt-1">
+                                    <a
+                                        href={`tel:+${String(deal.phone || '').replace(/\D/g, '')}`}
+                                        className="flex-1 inline-flex items-center justify-center gap-1 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px]"
+                                    >
+                                        <PhoneCall className="h-3 w-3" /> Call
+                                    </a>
+                                    <button
+                                        onClick={() => setActiveSection('hot_deals')}
+                                        className="px-2.5 py-1.5 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 font-bold text-[11px]"
+                                    >
+                                        Manage
+                                    </button>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                </Card>
+            )}
+
             {/* Quick Actions Panel */}
             <Card className="bg-white border border-slate-200/80 rounded-2xl p-4 sm:p-5 shadow-xs">
                 <h2 className="text-base font-bold text-slate-900 mb-4 flex items-center gap-2">
@@ -1139,6 +1224,7 @@ export default function AdminDashboardPage() {
     const renderSection = () => {
         switch (activeSection) {
             case 'overview': return renderOverview();
+            case 'hot_deals': return <HotDealsPanel />;
             case 'projects': return renderProjects();
             case 'quotes': return renderQuotes();
             case 'finances': return <FinanceManagement isSuperAdmin={isSuperAdmin} activeSubTab={financeSubTab} onSubTabChange={setFinanceSubTab} onOpenAiAssistant={() => setIsAiModalOpen(true)} />;

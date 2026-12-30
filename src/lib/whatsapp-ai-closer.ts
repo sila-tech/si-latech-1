@@ -29,6 +29,7 @@ import {
 } from './wall-panels';
 import { generateQuotePdfDetails, type QuoteCalculationResult } from './pdf-generator';
 import { buildLeadAlertEmail } from './email-templates';
+import { extractAppointmentDate, extractCastingSignals } from './hot-deals';
 
 const FIREBASE_CONFIG = {
   apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY || 'AIzaSyAFGP49gapYCyHkJhyqKhQXKy8gxs_KLT0',
@@ -136,8 +137,10 @@ export interface AiCloserOutput {
   };
   usedFallback?: boolean;
   notifyTeam?: boolean;
-  notifyTeamReason?: 'SITE_VISIT' | 'NEEDS_TEAM' | 'CALL_REQUEST' | 'HOUSE_PLAN';
+  notifyTeamReason?: 'SITE_VISIT' | 'NEEDS_TEAM' | 'CALL_REQUEST' | 'HOUSE_PLAN' | 'HOT_SLAB_DEAL';
   notifyTeamSummary?: string;
+  extractedAppointmentDate?: string;
+  extractedCastingTimeline?: string;
   savedQuote?: SavedWhatsAppQuote;
   extraSavedQuotes?: SavedWhatsAppQuote[];
 }
@@ -3257,7 +3260,7 @@ export async function runWhatsAppAiCloser(args: {
         ? ' (counted in feet, let us know if you meant metres)'
         : '';
       finalReply =
-        `Here are both options for ${sizeText}${finalLocation ? ` in ${finalLocation}` : ''}${assumedFeetNote} so you can compare. Tell us which one suits you.`;
+        `Here are both options for ${sizeText}${finalLocation ? ` in ${finalLocation}` : ''}${assumedFeetNote} so you can compare.\n\nAre your walls already at slab/ring-beam level? We can arrange a technician site measurement or welcome you to our Ruiru yard behind Rubis to see the beams.`;
     } else if (!explicitBeamChoice) {
       const planRoomsPreview = planRooms?.length ? ` (${planRooms.length} rooms)` : '';
       const dimPreview = rawDimMatches
@@ -3300,11 +3303,13 @@ export async function runWhatsAppAiCloser(args: {
         ? ' We counted your measurements in feet — let us know if you meant metres.'
         : '';
 
+      const closingInvite =
+        ' Are your walls already at slab/ring-beam level? We can send our technician to measure on site or welcome you to our Ruiru yard behind Rubis to inspect the beams.';
       finalReply = asksAboutTransport
-        ? `Transport${finalLocation ? ` to ${finalLocation}` : ''} is paid by the client depending on tonnage and distance, and we connect you with our driver for the exact rate. I've also attached the ${sizeText} (${chosenLabel}) quote so you can see the estimated tonnage.${assumedFeetNote}`
+        ? `Transport${finalLocation ? ` to ${finalLocation}` : ''} is paid by the client depending on tonnage and distance, and we connect you with our driver for the exact rate. I've also attached the ${sizeText} (${chosenLabel}) quote so you can see the estimated tonnage.${assumedFeetNote}${closingInvite}`
         : assumedBareDimsAsFeet
-        ? `Here is the quote for ${sizeText} (${chosenLabel}). We counted your measurements in feet, let us know if you meant metres.`
-        : `Here is the quote for ${sizeText} (${chosenLabel}). Let us know what you think.`;
+        ? `Here is the quote for ${sizeText} (${chosenLabel}). We counted your measurements in feet, let us know if you meant metres.${closingInvite}`
+        : `Here is the quote for ${sizeText} (${chosenLabel}).${closingInvite}`;
     }
   }
 
@@ -3334,13 +3339,16 @@ export async function runWhatsAppAiCloser(args: {
     trimmedMsg.length > 15 &&
     !/\b(don'?t\s+call|do\s+not\s+call|no\s+need)\b/i.test(trimmedMsg);
 
+  const extractedAppointmentDate = extractAppointmentDate(trimmedMsg);
+  const castingSignals = extractCastingSignals(trimmedMsg);
+
   const isSiteVisitOrFieldRequest =
     !hasMeasurementsToPrice &&
-    (/\b(site\s*(?:visit|inspection|survey|check|measurement)|field\s*(?:visit|work|check|team)|come\s*(?:to\s*(?:the\s*)?site|measure|and\s*measure|visit)|visit\s*(?:my|the|our)?\s*site|technician\s*(?:visit|come|pass\s*by|measure)|schedule\s*(?:a\s*)?(?:site\s*)?visit|book\s*(?:a\s*)?(?:site\s*)?(?:visit|inspection)|when\s*can\s*you\s*visit)\b/i.test(
-      trimmedMsg
-    ) ||
+    (castingSignals.isSiteVisit ||
+      castingSignals.isYardVisit ||
+      Boolean(extractedAppointmentDate) ||
       (Boolean(args.context.lastQuotedAreaSqm) &&
-        /\b(i(?:'m|\s+am)\s+interested|looks?\s+good|let(?:'s|\s+us)\s+proceed|go\s+ahead|we\s+can\s+work\s+with|ready\s+to\s+proceed)\b/i.test(
+        /\b(i(?:'m|\s+am)\s+interested|looks?\s+good|let(?:'s|\s+us)\s+proceed|go\s+ahead|we\s+can\s+work\s+with|ready\s+to\s+proceed|walls?\s*(?:are\s*)?(?:ready|at\s*ring\s*beam|at\s*slab))\b/i.test(
           trimmedMsg
         )));
 
@@ -3364,10 +3372,16 @@ export async function runWhatsAppAiCloser(args: {
   } else if (isPureClosingAck) {
     finalReply = '';
   } else if (isSiteVisitOrFieldRequest) {
-    finalReply = `Our technician will call or text you shortly to arrange a suitable day for the site visit.${!finalLocation ? ' Where is the site located?' : ''}`;
+    finalReply = extractedAppointmentDate
+      ? `Noted! We have logged your appointment request for ${extractedAppointmentDate} and notified our team — our technician will call or text you shortly to confirm.${!finalLocation ? ' Where is the site located?' : ''}`
+      : castingSignals.isYardVisit
+      ? `You are welcome to visit our factory yard in Ruiru, behind Rubis Petrol Station. I have notified our team — let us know what day and time works best so we can expect you!`
+      : `Our technician will call or text you shortly to arrange a suitable day for the site visit.${!finalLocation ? ' Where is the site located?' : ''}`;
     notifyTeam = true;
     notifyTeamReason = 'SITE_VISIT';
-    notifyTeamSummary = `Site visit / field request: "${trimmedMsg.slice(0, 140)}"`;
+    notifyTeamSummary = extractedAppointmentDate
+      ? `Appointment booked (${extractedAppointmentDate}): "${trimmedMsg.slice(0, 120)}"`
+      : `Site/yard visit request: "${trimmedMsg.slice(0, 140)}"`;
   } else if (isCallOrHumanRequest) {
     finalReply = `I have notified the team and we will get back to you in a short while.`;
     notifyTeam = true;
@@ -3467,6 +3481,8 @@ export async function runWhatsAppAiCloser(args: {
     notifyTeam,
     notifyTeamReason,
     notifyTeamSummary,
+    extractedAppointmentDate,
+    extractedCastingTimeline: castingSignals.castingTimeline,
     savedQuote,
     extraSavedQuotes,
   };
