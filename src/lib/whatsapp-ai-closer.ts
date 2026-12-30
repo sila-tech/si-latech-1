@@ -990,6 +990,44 @@ function regexFallbackAnalyze(
     };
   }
 
+  // Official SilaPrecast contacts (deterministic so LLM can NEVER echo client's own phone number!)
+  if (
+    /\b(your\s*contacts?|contacts?\s*(?:details|info|number|kindly|please)|phone\s*number|call\s*number|email\s*address|how\s*(?:do|can)\s*i\s*(?:reach|contact)|get\s*more\s*info\s*on\s*your\s*contacts?)\b/i.test(
+      lower
+    ) &&
+    !/\d\s*(?:x|×|\*|by)\s*\d/i.test(lower)
+  ) {
+    return {
+      intent: 'PRICE_INQUIRY',
+      shouldReply: true,
+      confidence: 'high',
+      extractedName,
+      extractedLocation,
+      extractedBeamType,
+      replyText:
+        `You can reach SilaPrecast & EcoSlabs on +254 185 218 251 (0185 218 251), email sales@silaprecast.co.ke, or visit our factory yard in Ruiru behind Rubis Petrol Station. Share your house plan or slab measurements anytime for a quote.`,
+    };
+  }
+
+  // Physical beam & hollow block sizes/weights question (never trigger a duplicate quote!)
+  if (
+    /\b((?:t[-\s]?beam|flat\s*beam|beam|block|hollow\s*(?:block|pot))s?\s*(?:size|sizes|dimensions?|thickness|depth|weight)|size\s+of\s+(?:the\s+)?(?:t[-\s]?beam|flat\s*beam|beam|block|hollow))\b/i.test(
+      lower
+    ) &&
+    !/\d\s*(?:x|×|\*|by)\s*\d/i.test(lower)
+  ) {
+    return {
+      intent: 'PRICE_INQUIRY',
+      shouldReply: true,
+      confidence: 'high',
+      extractedName,
+      extractedLocation,
+      extractedBeamType,
+      replyText:
+        `Prestressed T-beams are 150mm deep x 120mm base (30 kg/m, cut to your room spans) with 150mm hollow blocks (450x200x150mm, 16 kg). Flat beams are 120x60mm (18 kg/m) with 120mm hollow blocks (450x200x120mm, 12 kg).`,
+    };
+  }
+
   // Strict single-location rule: SilaPrecast has NO branches outside Ruiru
   if (
     /\b(branch|branches|tawi|matawi|(?:have|got|any)\s+(?:an?\s+)?(?:office|yard|shop|store|depot|factory)\s+in\b|(?:office|yard|shop|depot)\s+in\s+(?!ruiru\b)[a-z]+)\b/i.test(
@@ -1036,7 +1074,7 @@ function regexFallbackAnalyze(
     !/\d/.test(msgTrimmed) &&
     msgTrimmed.length >= 3 &&
     msgTrimmed.length <= 45 &&
-    !/\b(yes|no|ok|okay|sawa|thanks|asante|hi|hello|price|cost|how|what|why|when|can|do)\b/i.test(lower);
+    !/\b(yes|no|ok|okay|sawa|thanks|asante|hi|hello|price|cost|how|what|why|when|can|do|stop|bot|ai|waiting|chat|chatting|charting|texting)\b/i.test(lower);
   const resolvedLocationReply = extractedLocation || (isShortPlaceReply ? msgTrimmed : undefined);
 
   if (resolvedLocationReply && askedForLocation && !/\b(price|cost|how much|bei|ngapi|quote|rate|beam|block|panel|cabro|photo|picture)\b/i.test(lower)) {
@@ -1733,6 +1771,7 @@ LIVE SILAPRECAST RATES (always up to date from Firestore):
   - "one class" / "darasa moja" = a single classroom slab (ask for the classroom dimensions in feet or metres and site location).
 - Technical facts: ~7.5 hollow blocks per m²; 50mm (2-inch) concrete topping (1:2:4 mix) + BRC A142; flat beams need 3x2 timber for simple shuttering & light props plus cement, sand, ballast for concreting; typical slab installs in 1-2 days (2-3 days for large >200m² slabs).
 - SINGLE LOCATION ONLY (NO OTHER BRANCHES): SilaPrecast ONLY has ONE location — our factory yard in Ruiru, behind Rubis Petrol Station. We do NOT have any other branches (no branch in Meru, Nakuru, Mombasa, Eldoret, Kisumu, Nyeri, Thika, or anywhere else). NEVER claim we have a branch in another town or say "our [town] branch will contact you". Always clarify that our only yard is in Ruiru and we deliver nationwide directly from Ruiru.
+- OFFICIAL SILAPRECAST CONTACTS ONLY: Our ONLY phone/WhatsApp is +254 185 218 251 (0185 218 251), email sales@silaprecast.co.ke, website silaprecast.co.ke. NEVER give the customer their own phone number or invent info@silaprecast.co.ke!
 - Commercial facts: Only one factory yard in Ruiru, behind Rubis Petrol Station (no other branches); nationwide delivery from Ruiru (transport depends on tonnage & distance); terms: 50% deposit to start casting, 50% balance before dispatch; Paybill 247247, Acc 07766 (Promax EcoSlabs) — only share Paybill if client asks how/where to pay.
 ${customRulesText}
 
@@ -2782,9 +2821,18 @@ export async function runWhatsAppAiCloser(args: {
       : undefined) ||
     planAreaSqm;
 
-  // Enforce strict sq.ft -> m² conversion even on safety-merged values!
+  // Enforce strict sq.ft -> m² conversion ONLY when the message did NOT explicitly specify metres!
+  const msgExplicitMetres =
+    /\d\s*(?:m|mtrs?|meters?|metres?)\b/i.test(args.message) &&
+    !/\b(?:ft|fts|feet|feets|sq\.?\s*ft)\b/i.test(args.message);
   const curSqft = Number((analysis as any).extractedAreaSqft || 0);
-  if (curSqft >= 20 && currentArea && Math.abs(currentArea - curSqft) < Math.max(5, curSqft * 0.25)) {
+  if (
+    !msgExplicitMetres &&
+    !footprintAreaFromSingleBox &&
+    curSqft >= 20 &&
+    currentArea &&
+    Math.abs(currentArea - curSqft) < Math.max(5, curSqft * 0.25)
+  ) {
     currentArea = Number((curSqft * 0.092903).toFixed(2));
   }
 
@@ -2972,7 +3020,7 @@ export async function runWhatsAppAiCloser(args: {
   // Informational question guard: if the client is asking a question ("do they work the same?", "what's the difference?",
   // "how do you charge transport?"), NEVER suppress their question with a duplicate quote PDF!
   const isPureInfoQuestion =
-    /\b(do\s+(?:they|both)\s+work\s+the\s+same|work\s+the\s+same|what(?:'s|\s+is)\s+the\s+difference|difference\s+between|are\s+they\s+the\s+same|how\s+(?:strong|durable))\b/i.test(
+    /\b(do\s+(?:they|both)\s+work\s+the\s+same|work\s+the\s+same|what(?:'s|\s+is)\s+the\s+difference|difference\s+between|are\s+they\s+the\s+same|how\s+(?:strong|durable)|(?:t[-\s]?beam|flat\s*beam|beam|block|hollow\s*(?:block|pot))s?\s*(?:size|sizes|dimensions?|thickness|depth|weight)|size\s+of\s+(?:the\s+)?(?:t[-\s]?beam|flat\s*beam|beam|block|hollow))\b/i.test(
       args.message
     );
   const asksAboutTransport = /\b(transport|traspost|transportation|delivery|usafiri|deliver)\b/i.test(
@@ -3277,7 +3325,7 @@ export async function runWhatsAppAiCloser(args: {
     (/^(ok|okay|k|sawa|sawa sawa|asante|thanks|thank you|noted|poa|alright|cool|sure|good|great|fine|👍|🙏|👌|\.+|[\s!.]*)$/i.test(
       trimmedMsg
     ) ||
-      /\b(don'?t\s+call|do\s+not\s+call|we\s+will\s+call\s+you|i(?:'ll|\s+will|\s+shall)\s+(?:call\s+you|get\s+back\s+to\s+you|let\s+you\s+know|reach\s+out|contact\s+you)|let\s+me\s+(?:discuss|consult|think|check|confirm)\b.*(?:let\s+you\s+know|get\s+back)|let'?s\s+keep\s+in\s+touch|no\s+need\.?\s*don'?t|will\s+share\s+(?:once|when)|once\s+.*\s+ready\s+will\s+share|do\s+later|next\s+month)\b/i.test(
+      /\b(don'?t\s+call|do\s+not\s+call|stop\s*(?:charting|chatting|texting|messaging|bot|ai|replying)|ai\s*stop|bot\s*stop|don'?t\s*(?:text|chat|reply)|we\s+will\s+call\s+you|i(?:'ll|\s+will|\s+shall)\s+(?:call\s+you|get\s+back\s+to\s+you|let\s+you\s+know|reach\s+out|contact\s+you)|let\s+me\s+(?:discuss|consult|think|check|confirm)\b.*(?:let\s+you\s+know|get\s+back)|let'?s\s+keep\s+in\s+touch|no\s+need\.?\s*don'?t|will\s+share\s+(?:once|when)|once\s+.*\s+ready\s+will\s+share|do\s+later|next\s+month)\b/i.test(
         trimmedMsg
       ));
 
