@@ -838,9 +838,15 @@ function regexFallbackAnalyze(
   }
 
   // Client asks for project photos / videos / samples / portfolio / previous work / beam visuals
+  // NEVER trigger on system media placeholders like "[Client sent a photo/plan]"!
+  const cleanedLowerForVisuals = lower
+    .replace(/^\[client sent a (?:photo\/plan|document|voice note|location)(?::\s*)?/i, '')
+    .replace(/\]$/, '')
+    .trim();
   if (
+    cleanedLowerForVisuals &&
     /\b(photos?|pictures?|pics?|picha|images?|videos?|samples?|portfolio|projects?\s*(?:you\s*have\s*done|done|completed)|previous\s*(?:work|projects?)|past\s*projects?|show\s*me\s*(?:your\s*)?(?:work|projects?|beams?|slabs?)|see\s+(?:this|these|the)\s*(?:beams?|blocks?|slabs?|floors?))\b/i.test(
-      lower
+      cleanedLowerForVisuals
     )
   ) {
     return {
@@ -1994,7 +2000,11 @@ Return ONLY valid JSON with these exact keys (ONLY fill extracted* measurement f
           extractedBeamsOnly: beamsOnly,
           extractedWallPanels,
           wantsWallPanelsQuote,
-          photoAttachments: parsed.wantsProjectPhotos ? PROJECT_PHOTO_ATTACHMENTS : undefined,
+          photoAttachments:
+            parsed.wantsProjectPhotos &&
+            !/^\[client sent a (?:photo|document)/i.test(message.trim())
+              ? PROJECT_PHOTO_ATTACHMENTS
+              : undefined,
           replyText: shouldReply ? cleanReply : '',
         };
       }
@@ -3004,12 +3014,25 @@ export async function runWhatsAppAiCloser(args: {
   );
   const isWallPanelsOnlyInquiry = Boolean(wantsWallPanels && !alsoMentionsSlabsOrBeams);
 
-  // Also ensure direct WhatsApp photos are attached whenever client asks for photos/videos of beams, blocks, or completed floors!
+  // Also ensure direct WhatsApp photos are attached ONLY when client genuinely asks for photos/videos
+  // (NEVER when client uploaded a photo/plan — "[Client sent a photo/plan]" contains the word "photo"!)
+  const isUploadedMediaMessage =
+    Boolean(args.mediaUrl) ||
+    /^\[client sent a (?:photo\/plan|document|voice note|location)/i.test(args.message.trim());
+  const cleanedMessageForVisuals = args.message
+    .trim()
+    .replace(/^\[client sent a (?:photo\/plan|document|voice note|location)(?::\s*)?/i, '')
+    .replace(/\]$/, '')
+    .trim();
   const asksForVisuals =
+    !isUploadedMediaMessage &&
+    Boolean(cleanedMessageForVisuals) &&
     /\b(photos?|pictures?|pics?|picha|images?|videos?|samples?|show\s*me\s*(?:your\s*)?(?:work|projects?|beams?|slabs?|floors?)|see\s+(?:this|these|the)\s*(?:beams?|blocks?|slabs?|floors?))\b/i.test(
-      args.message
+      cleanedMessageForVisuals
     );
-  if (asksForVisuals && !(analysis as any).photoAttachments?.length) {
+  if (isUploadedMediaMessage) {
+    (analysis as any).photoAttachments = undefined;
+  } else if (asksForVisuals && !(analysis as any).photoAttachments?.length) {
     (analysis as any).photoAttachments = PROJECT_PHOTO_ATTACHMENTS;
   }
 
@@ -3017,9 +3040,17 @@ export async function runWhatsAppAiCloser(args: {
     currentRooms || currentArea || currentBeamsOnly || currentWallPanels
   );
 
-  const wantsBothBeamTypes = /\b(both|compare|flat.*and.*t[-\s]?beam|t[-\s]?beam.*and.*flat)\b/i.test(
-    args.message
+  // If we previously asked "flat beams or T-beams?" on pending measurements and the client replied
+  // without choosing one (e.g. only gave their site location), automatically share BOTH quotes!
+  const previouslyAskedBeamChoice = /flat\s*beams?\s+or\s+t[-\s]?beams?/i.test(lastOutboundText);
+  const clientRepliedWithoutPickingBeam = Boolean(
+    previouslyAskedBeamChoice &&
+      (args.context.pendingAreaSqm || args.context.pendingRooms?.length) &&
+      !explicitBeamChoice
   );
+  const wantsBothBeamTypes =
+    /\b(both|compare|flat.*and.*t[-\s]?beam|t[-\s]?beam.*and.*flat)\b/i.test(args.message) ||
+    clientRepliedWithoutPickingBeam;
   // Informational question guard: if the client is asking a question ("do they work the same?", "what's the difference?",
   // "how do you charge transport?"), NEVER suppress their question with a duplicate quote PDF!
   const isPureInfoQuestion =

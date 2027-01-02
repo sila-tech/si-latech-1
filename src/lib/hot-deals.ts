@@ -23,9 +23,14 @@ import {
   getWhatsAppSettings,
   listWhatsAppThreads,
   normalizePhone,
+  sendOutboundWhatsAppDocument,
   sendOutboundWhatsAppText,
   upsertWhatsAppThread,
 } from './whatsapp-provider';
+import {
+  createAndSaveWhatsAppQuote,
+  loadLivePricingRates,
+} from './whatsapp-ai-closer';
 
 const FIREBASE_CONFIG = {
   apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY || 'AIzaSyAFGP49gapYCyHkJhyqKhQXKy8gxs_KLT0',
@@ -302,20 +307,161 @@ export async function runAutoQuoteFollowUps(options?: {
     const cleanPhone = normalizePhone(t.phone);
     if (!cleanPhone || cleanPhone === bossPhone) continue;
     if (t.aiPaused) continue;
-    if (!t.latestQuote) continue;
-    if ((t as any).followUpSentAtMs) continue;
     if (t.lastMessageDirection !== 'outbound') continue;
 
     // Respect opt-outs / stop requests strictly
     const lastText = String(t.lastMessageText || '').toLowerCase();
     if (/stop|don'?t\s+call|charting|no\s+need/.test(lastText)) continue;
 
-    const hoursSinceOutbound = (now - (t.lastMessageAt || 0)) / (1000 * 60 * 60);
-    if (hoursSinceOutbound < minHours) continue;
-
     // Strictly verify FREE messaging window is STILL OPEN with at least 30 min buffer
     const win = getFreeWindowInfo(t);
     if (!win.isOpen || win.expiresAt - now < 30 * 60 * 1000) continue;
+
+    // CASE A: Client shared measurements/plan, AI asked "flat beams or T-beams?", and client
+    // hasn't replied after >= 2 hours -> automatically share BOTH Flat Beams & T-Beams quotes!
+    const hasPendingDims = Boolean(
+      !t.latestQuote &&
+        ((t.pendingAreaSqm && Number(t.pendingAreaSqm) > 0) ||
+          (Array.isArray(t.pendingRooms) && t.pendingRooms.length > 0))
+    );
+    const hoursSinceOutbound = (now - (t.lastMessageAt || 0)) / (1000 * 60 * 60);
+
+    if (hasPendingDims && hoursSinceOutbound >= 2) {
+      eligibleCount++;
+      if (options?.dryRun) {
+        sentTo.push({
+          phone: cleanPhone,
+          clientName: t.clientName,
+          location: t.location,
+          invoiceNumber: 'AUTO_BOTH_QUOTES',
+        });
+        continue;
+      }
+
+      try {
+        const rates = await loadLivePricingRates();
+        const rooms =
+          Array.isArray(t.pendingRooms) && t.pendingRooms.length > 0
+            ? t.pendingRooms
+            : undefined;
+        const areaSqm = !rooms && t.pendingAreaSqm ? Number(t.pendingAreaSqm) : undefined;
+        const [flatSaved, tbeamSaved] = await Promise.all([
+          createAndSaveWhatsAppQuote({
+            phone: cleanPhone,
+            clientName: t.clientName,
+            location: t.location || 'Kenya',
+            beamType: 'flat',
+            rooms,
+            areaSqm,
+            rates,
+            isSimulation: false,
+            leadSource: t.source || 'whatsapp_ai',
+          }),
+          createAndSaveWhatsAppQuote({
+            phone: cleanPhone,
+            clientName: t.clientName,
+            location: t.location || 'Kenya',
+            beamType: 'tbeam',
+            rooms,
+            areaSqm,
+            rates,
+            isSimulation: false,
+            leadSource: t.source || 'whatsapp_ai',
+          }),
+        ]);
+
+        const bothMsg =
+          `Hi! Since you hadn't picked between Flat Beams and T-Beams yet, I have shared both official quotes for your ${flatSaved.totalArea.toFixed(1)} m² slab${t.location ? ` in ${t.location}` : ''} so you can compare side by side:\n` +
+          `1. Flat Beams (${flatSaved.invoiceNumber})\n` +
+          `2. Prestressed T-Beams — zero deck formwork (${tbeamSaved.invoiceNumber})\n\n` +
+          `Are your walls already at slab/ring-beam level? We can arrange a technician site measurement or welcome you to our Ruiru yard behind Rubis.`;
+
+        const sendRes = await sendOutboundWhatsAppText(cleanPhone, bothMsg, settings.fromNumber);
+        if (!sendRes.ok) {
+          errors.push({ phone: cleanPhone, error: sendRes.error || 'Auto-both send failed' });
+          continue;
+        }
+
+        await sendOutboundWhatsAppDocument({
+          toPhone: cleanPhone,
+          pdfUrl: flatSaved.pdfUrl,
+          filename: flatSaved.pdfFilename,
+          caption: `Flat Beams Quote (${flatSaved.invoiceNumber})`,
+          fromNumberOverride: settings.fromNumber,
+        }).catch(() => {});
+
+        await sendOutboundWhatsAppDocument({
+          toPhone: cleanPhone,
+          pdfUrl: tbeamSaved.pdfUrl,
+          filename: tbeamSaved.pdfFilename,
+          caption: `T-Beams Quote (${tbeamSaved.invoiceNumber})`,
+          fromNumberOverride: settings.fromNumber,
+        }).catch(() => {});
+
+        const ts = Date.now();
+        const quoteSummary = {
+          projectId: flatSaved.projectId,
+          quoteId: flatSaved.quoteId,
+          invoiceNumber: flatSaved.invoiceNumber,
+          beamType: 'flat' as const,
+          totalArea: flatSaved.totalArea,
+          totalBlocks: flatSaved.totalBlocks,
+          totalBeamsM: flatSaved.totalBeamsM,
+          totalTonnage: flatSaved.totalTonnage,
+          grandTotal: flatSaved.grandTotal,
+          pdfFilename: flatSaved.pdfFilename,
+          pdfUrl: flatSaved.pdfUrl,
+          createdAt: new Date().toISOString(),
+        };
+
+        await appendWhatsAppMessage(cleanPhone, {
+          externalId: sendRes.messageId,
+          direction: 'outbound',
+          sender: 'ai',
+          text: bothMsg,
+          timestampMs: ts,
+          quote: quoteSummary,
+          deliveryProvider: sendRes.provider,
+        }).catch(() => {});
+
+        await upsertWhatsAppThread(cleanPhone, {
+          latestQuote: quoteSummary,
+          pendingAreaSqm: null,
+          pendingRooms: null,
+          lastMessageText: bothMsg,
+          lastMessageDirection: 'outbound',
+          lastMessageAt: ts,
+        }).catch(() => {});
+
+        await recordHotDealOrAppointment({
+          phone: cleanPhone,
+          clientName: t.clientName,
+          location: t.location || '',
+          dealType: 'hot_slab_quote',
+          productType: 'both',
+          areaSqm: flatSaved.totalArea,
+          estimatedValueKes: flatSaved.grandTotal,
+          invoiceNumber: `${flatSaved.invoiceNumber} / ${tbeamSaved.invoiceNumber}`,
+          notes: 'Auto-sent both Flat & T-Beam quotes after client did not choose a beam type.',
+          source: t.source || 'whatsapp_ai',
+        }).catch(() => {});
+
+        sentTo.push({
+          phone: cleanPhone,
+          clientName: t.clientName,
+          location: t.location,
+          invoiceNumber: `${flatSaved.invoiceNumber} / ${tbeamSaved.invoiceNumber}`,
+        });
+      } catch (e: any) {
+        errors.push({ phone: cleanPhone, error: e?.message || 'Auto-both quote error' });
+      }
+      continue;
+    }
+
+    // CASE B: Already quoted -> warm check-in after minHours (14-22h)
+    if (!t.latestQuote) continue;
+    if ((t as any).followUpSentAtMs) continue;
+    if (hoursSinceOutbound < minHours) continue;
 
     eligibleCount++;
     if (options?.dryRun) {
