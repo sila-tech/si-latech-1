@@ -73,6 +73,7 @@ export interface ThreadLeadContext {
   };
   lastQuotedAreaSqm?: number;
   lastQuotedBeamType?: 'flat' | 'tbeam';
+  hasUploadedPlan?: boolean;
 }
 
 export interface SavedWhatsAppQuote {
@@ -3361,20 +3362,55 @@ export async function runWhatsAppAiCloser(args: {
     (/^(ok|okay|k|sawa|sawa sawa|asante|thanks|thank you|noted|poa|alright|cool|sure|good|great|fine|👍|🙏|👌|\.+|[\s!.]*)$/i.test(
       trimmedMsg
     ) ||
-      /\b(don'?t\s+call|do\s+not\s+call|stop\s*(?:charting|chatting|texting|messaging|bot|ai|replying)|ai\s*stop|bot\s*stop|don'?t\s*(?:text|chat|reply)|we\s+will\s+call\s+you|i(?:'ll|\s+will|\s+shall)\s+(?:call\s+you|get\s+back\s+to\s+you|let\s+you\s+know|reach\s+out|contact\s+you)|let\s+me\s+(?:discuss|consult|think|check|confirm)\b.*(?:let\s+you\s+know|get\s+back)|let'?s\s+keep\s+in\s+touch|no\s+need\.?\s*don'?t|will\s+share\s+(?:once|when)|once\s+.*\s+ready\s+will\s+share|do\s+later|next\s+month)\b/i.test(
+      /\b(don'?t\s+call|do\s+not\s+call|stop\s*(?:charting|chatting|texting|messaging|bot|ai|replying)|ai\s*stop|bot\s*stop|don'?t\s*(?:text|chat|reply)|we\s+will\s+call\s+you|hope\s+to\s+(?:contact|hear|work|reach)|will\s+contact\s+you|i(?:'ll|\s+will|\s+shall)\s+(?:call\s+you|get\s+back\s+to\s+you|let\s+you\s+know|reach\s+out|contact\s+you)|let\s+me\s+(?:discuss|consult|think|check|confirm)\b.*(?:let\s+you\s+know|get\s+back)|let'?s\s+keep\s+in\s+touch|no\s+need\.?\s*don'?t|will\s+share\s+(?:once|when)|once\s+.*\s+ready\s+will\s+share|do\s+later|next\s+month)\b/i.test(
         trimmedMsg
       ));
 
   const isPoliteDeferralNeedingShortNote =
     isPureClosingAck &&
     trimmedMsg.length > 15 &&
-    !/\b(don'?t\s+call|do\s+not\s+call|no\s+need)\b/i.test(trimmedMsg);
+    !/\b(don'?t\s+call|do\s+not\s+call|no\s+need|stop\s*(?:charting|chatting|texting|messaging|bot|ai|replying))\b/i.test(
+      trimmedMsg
+    );
+
+  // Guard 1: ANTI-HALLUCINATION — NEVER claim we have an ongoing project or active site in any county/town!
+  const asksAboutOngoingProjects =
+    /\b(ongoing\s*projects?|current\s*projects?|active\s*projects?|any\s*(?:ongoing\s*)?(?:project|site|work)\s*(?:in|near|around|at)\b|projects?\s*(?:in|near|around)\s+[a-z]{3,}|where\s+exactly\s+(?:in|is\s+the\s+project)|site\s+to\s+inspect\s+in)\b/i.test(
+      trimmedMsg
+    );
+  const replyHallucinatesOngoingProject =
+    /\b(we\s+have\s+(?:an?\s+)?ongoing\s+project|our\s+current\s+project\s+is\s+in|currently\s+working\s+on\s+a\s+project\s+in|active\s+project\s+in|near\s+the\s+main\s+market)\b/i.test(
+      finalReply
+    );
+
+  // Guard 2: UPLOADED-PLAN MEMORY — If client already uploaded a plan/PDF in this chat and no quote
+  // has been issued yet, NEVER loop asking them for slab dimensions!
+  const historyHasUploadedPlan =
+    Boolean(args.context.hasUploadedPlan) ||
+    args.history.some(
+      (h) =>
+        h.direction === 'inbound' &&
+        /^\[client sent a (?:document|photo\/plan)/i.test((h.text || '').trim())
+    );
+  const isFollowUpOnUnquotedUploadedPlan =
+    historyHasUploadedPlan &&
+    !args.context.lastQuotedAreaSqm &&
+    !hasMeasurementsToPrice &&
+    !savedQuote &&
+    !isPureClosingAck &&
+    (/\b(shared\s*(?:the\s*)?(?:plan|pkan|drawing|pdf)|sent\s*(?:the\s*)?(?:plan|pkan|drawing|pdf)|no\s*idea\s*about\s*(?:the\s*)?(?:slab\s*|dka\s*)?dimension|don'?t\s*know\s*(?:the\s*)?dimension|check\s*(?:the\s*)?plan)\b/i.test(
+      trimmedMsg
+    ) ||
+      /please\s+share\s+(?:your\s+)?(?:slab\s+)?(?:dimensions|length\s+and\s+width|house\s+plan)/i.test(
+        finalReply
+      ));
 
   const extractedAppointmentDate = extractAppointmentDate(trimmedMsg);
   const castingSignals = extractCastingSignals(trimmedMsg);
 
   const isSiteVisitOrFieldRequest =
     !hasMeasurementsToPrice &&
+    !asksAboutOngoingProjects &&
     (castingSignals.isSiteVisit ||
       castingSignals.isYardVisit ||
       Boolean(extractedAppointmentDate) ||
@@ -3402,6 +3438,20 @@ export async function runWhatsAppAiCloser(args: {
     finalReply = `Noted, feel free to reach out anytime when ready.`;
   } else if (isPureClosingAck) {
     finalReply = '';
+  } else if (asksAboutOngoingProjects || replyHallucinatesOngoingProject) {
+    finalReply = `I have notified our team to confirm our nearest completed or ongoing projects to your area — they will get back to you shortly. You are also welcome to visit our factory yard in Ruiru, behind Rubis Petrol Station, to inspect our beams and hollow blocks.`;
+    notifyTeam = true;
+    notifyTeamReason = 'NEEDS_TEAM';
+    notifyTeamSummary = `Client asked about ongoing/nearby projects: "${trimmedMsg.slice(0, 140)}"`;
+  } else if (isFollowUpOnUnquotedUploadedPlan) {
+    const beamNote = explicitBeamChoice
+      ? ` (${explicitBeamChoice === 'tbeam' ? 'T-beams' : 'flat beams'})`
+      : '';
+    const locNote = finalLocation ? ` for ${finalLocation}` : '';
+    finalReply = `Noted — we already have your plan${beamNote}${locNote}! Our technical team is reviewing your drawing now to prepare your official quote and will share it shortly.`;
+    notifyTeam = true;
+    notifyTeamReason = 'HOUSE_PLAN';
+    notifyTeamSummary = `Client following up on uploaded plan${beamNote}${locNote}: "${trimmedMsg.slice(0, 120)}"`;
   } else if (isSiteVisitOrFieldRequest) {
     finalReply = extractedAppointmentDate
       ? `Noted! We have logged your appointment request for ${extractedAppointmentDate} and notified our team — our technician will call or text you shortly to confirm.${!finalLocation ? ' Where is the site located?' : ''}`

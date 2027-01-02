@@ -375,6 +375,7 @@ async function handleInboundClientMessage(inbound: NormalizedInbound) {
       pendingWallPanels: (updatedThread as any).pendingWallPanels ?? undefined,
       lastQuotedAreaSqm: updatedThread.latestQuote?.totalArea ?? undefined,
       lastQuotedBeamType: updatedThread.latestQuote?.beamType ?? undefined,
+      hasUploadedPlan: Boolean(updatedThread.lastPlanUrl),
     },
     defaultBeamType: settings.defaultBeamType,
     autoSaveQuote: true,
