@@ -45,7 +45,8 @@ export async function GET(req: NextRequest) {
   }
   try {
     const force = req.nextUrl.searchParams.get('force') === '1';
-    const result = await publishDailyStory({ force });
+    const feedOnly = req.nextUrl.searchParams.get('feedOnly') === '1';
+    const result = await publishDailyStory({ force, feedOnly });
     return NextResponse.json(result);
   } catch (err: any) {
     return NextResponse.json(
@@ -63,6 +64,7 @@ export async function POST(req: NextRequest) {
     const body = await req.json().catch(() => ({}));
     const result = await publishDailyStory({
       force: Boolean(body?.force),
+      feedOnly: Boolean(body?.feedOnly),
       slideIndex: body?.slideIndex !== undefined ? Number(body.slideIndex) : undefined,
       sendToSimonWhatsApp: body?.sendToSimonWhatsApp !== false,
     });

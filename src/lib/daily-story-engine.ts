@@ -25,6 +25,10 @@ import {
   type DailyTikTokPublishResult,
 } from './tiktok-daily-poster';
 import { runAutoQuoteFollowUps, type AutoFollowUpRunResult } from './hot-deals';
+import {
+  scanAndReplyMetaComments,
+  type MetaCommentsScanResult,
+} from './meta-comment-responder';
 
 const GRAPH_BASE = 'https://graph.facebook.com/v22.0';
 const SIMON_WHATSAPP_PHONE = normalizePhone(process.env.BOSS_ALERT_PHONE || '254741557960');
@@ -341,6 +345,93 @@ export async function renderStoryImageBuffer(slide: DailyStorySlide): Promise<Bu
   return rendered;
 }
 
+/**
+ * Renders a crisp 1080x1350 (4:5 portrait) branded Feed Post JPEG matching the Story design
+ * (optimized for both Facebook Page Feed and Instagram Grid — IG rejects 9:16 on Feed).
+ */
+export async function renderFeedPostImageBuffer(slide: DailyStorySlide): Promise<Buffer> {
+  const sharp = (await import('sharp')).default;
+  const imgPath = path.join(process.cwd(), 'public', slide.imageRelPath);
+  if (!existsSync(imgPath)) {
+    throw new Error(`Feed post photo not found at ${imgPath}`);
+  }
+
+  const isTBeam = slide.product === 'tbeam';
+  const badgeBg = isTBeam ? '#F59E0B' : '#0EA5E9';
+  const badgeInk = isTBeam ? '#0F172A' : '#FFFFFF';
+  const accentLine = isTBeam ? '#F59E0B' : '#38BDF8';
+  const subLines = wrapLines(slide.subline, 42);
+
+  const svgOverlay = `
+  <svg width="1080" height="1350" viewBox="0 0 1080 1350" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <linearGradient id="topScrimF" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#07111E" stop-opacity="0.86"/>
+        <stop offset="65%" stop-color="#07111E" stop-opacity="0.30"/>
+        <stop offset="100%" stop-color="#07111E" stop-opacity="0"/>
+      </linearGradient>
+      <linearGradient id="botScrimF" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#07111E" stop-opacity="0"/>
+        <stop offset="30%" stop-color="#07111E" stop-opacity="0.72"/>
+        <stop offset="68%" stop-color="#07111E" stop-opacity="0.94"/>
+        <stop offset="100%" stop-color="#07111E" stop-opacity="0.98"/>
+      </linearGradient>
+    </defs>
+
+    <rect x="0" y="0" width="1080" height="260" fill="url(#topScrimF)"/>
+    <rect x="0" y="650" width="1080" height="700" fill="url(#botScrimF)"/>
+
+    <!-- Top Brand Bar -->
+    <rect x="56" y="44" width="968" height="86" rx="18" fill="#0F172A" fill-opacity="0.82" stroke="#FFFFFF" stroke-opacity="0.18" stroke-width="2"/>
+    <rect x="78" y="66" width="10" height="42" rx="5" fill="${accentLine}"/>
+    <text x="106" y="92" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="28" font-weight="800" fill="#FFFFFF" letter-spacing="1.4">SILAPRECAST &amp; ECOSLABS</text>
+    <text x="106" y="117" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="17" font-weight="600" fill="#CBD5E1" letter-spacing="1">RUIRU FACTORY DIRECT  |  NATIONWIDE KENYA</text>
+
+    <!-- Product Advantage Badge -->
+    <rect x="56" y="768" width="${isTBeam ? 360 : 395}" height="52" rx="26" fill="${badgeBg}"/>
+    <text x="86" y="802" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="22" font-weight="800" fill="${badgeInk}" letter-spacing="1.4">${escapeXml(slide.badge)}</text>
+
+    <!-- Big Punchy 1-Advantage Headline -->
+    <text x="56" y="902" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="74" font-weight="900" fill="#FFFFFF">${escapeXml(slide.headlineLine1)}</text>
+    <text x="56" y="986" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="74" font-weight="900" fill="${accentLine}">${escapeXml(slide.headlineLine2)}</text>
+
+    <!-- Accent Divider -->
+    <rect x="56" y="1018" width="130" height="6" rx="3" fill="${accentLine}"/>
+
+    <!-- Supporting Proof Line -->
+    ${subLines
+      .map(
+        (line, idx) =>
+          `<text x="56" y="${1070 + idx * 42}" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="31" font-weight="500" fill="#E2E8F0">${escapeXml(line)}</text>`
+      )
+      .join('\n    ')}
+
+    <!-- Bottom WhatsApp CTA Card -->
+    <rect x="56" y="1174" width="968" height="128" rx="22" fill="#095388" stroke="#FFFFFF" stroke-opacity="0.22" stroke-width="2"/>
+    <text x="92" y="1226" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="24" font-weight="700" fill="#BAE6FD" letter-spacing="0.8">FREE INSTANT PDF QUOTE ON WHATSAPP</text>
+    <text x="92" y="1274" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="38" font-weight="900" fill="#FFFFFF">+254 185 218 251   |   silaprecast.co.ke</text>
+  </svg>`;
+
+  const rendered = await sharp(imgPath)
+    .rotate()
+    .resize(1080, 1350, { fit: 'cover', position: 'centre' })
+    .composite([{ input: Buffer.from(svgOverlay), top: 0, left: 0 }])
+    .jpeg({ quality: 88, mozjpeg: true })
+    .toBuffer();
+
+  return rendered;
+}
+
+export function composeMinimalFeedCaption(slide: DailyStorySlide): string {
+  const headline = `${slide.headlineLine1} ${slide.headlineLine2}`.replace(/\s+/g, ' ').trim();
+  const productTag = slide.product === 'tbeam' ? '#TBeamsKenya' : '#FlatBeamsKenya';
+  return (
+    `${headline}.\n` +
+    `WhatsApp +254 185 218 251 for a free quote | Ruiru Factory Direct.\n\n` +
+    `#SilaPrecast #EcoSlabs #BuildInKenya ${productTag}`
+  );
+}
+
 async function waitForIgMedia(containerId: string, token: string): Promise<void> {
   for (let i = 0; i < 15; i++) {
     const url = new URL(`${GRAPH_BASE}/${containerId}`);
@@ -364,12 +455,16 @@ export interface DailyStoryPublishResult {
   slideIndex: number;
   slide: DailyStorySlide;
   hostedImageUrl?: string;
+  hostedFeedImageUrl?: string;
   facebookStory?: { ok: boolean; photoId?: string; postId?: string; error?: string };
   instagramStory?: { ok: boolean; mediaId?: string; error?: string };
+  facebookFeedPost?: { ok: boolean; photoId?: string; postId?: string; error?: string };
+  instagramFeedPost?: { ok: boolean; mediaId?: string; error?: string };
   whatsappToSimon?: { ok: boolean; messageId?: string; error?: string };
   xPost?: DailyXPublishResult;
   tiktokPost?: DailyTikTokPublishResult;
   quoteFollowUps?: AutoFollowUpRunResult;
+  metaComments?: MetaCommentsScanResult;
 }
 
 function getNairobiDateKey(): string {
@@ -381,6 +476,7 @@ export async function publishDailyStory(options?: {
   force?: boolean;
   slideIndex?: number;
   sendToSimonWhatsApp?: boolean;
+  feedOnly?: boolean;
 }): Promise<DailyStoryPublishResult> {
   const dateKey = getNairobiDateKey();
   const db = getServerDb();
@@ -404,6 +500,8 @@ export async function publishDailyStory(options?: {
     options?.slideIndex !== undefined
       ? ((options.slideIndex % DAILY_STORY_SLIDES.length) + DAILY_STORY_SLIDES.length) %
         DAILY_STORY_SLIDES.length
+      : options?.feedOnly && state.lastIndex !== undefined
+      ? Number(state.lastIndex) % DAILY_STORY_SLIDES.length
       : state.lastIndex !== undefined
       ? (Number(state.lastIndex) + 1) % DAILY_STORY_SLIDES.length
       : 0;
@@ -418,106 +516,195 @@ export async function publishDailyStory(options?: {
   const { pageToken, igId } = await resolvePageAccessToken(config.pageId, token);
   const instagramAccountId = igId || config.instagramAccountId;
 
-  // 1. Render 1080x1920 branded Story JPEG
-  const storyBuffer = await renderStoryImageBuffer(slide);
-
-  // 2. Upload unpublished photo directly to Facebook Page (gives us photo_id AND public fbcdn URL!)
-  const form = new FormData();
-  form.append('access_token', pageToken);
-  form.append('published', 'false');
-  form.append(
-    'source',
-    new Blob([new Uint8Array(storyBuffer)], { type: 'image/jpeg' }),
-    `silaprecast-story-${dateKey}-${slide.id}.jpg`
-  );
-
-  const uploadRes = await fetch(`${GRAPH_BASE}/${config.pageId}/photos`, {
-    method: 'POST',
-    body: form,
-  });
-  const uploadData = await uploadRes.json().catch(() => ({}));
-  if (!uploadRes.ok || uploadData?.error || !uploadData?.id) {
-    throw new Error(
-      `Failed to upload Story photo to Facebook: ${uploadData?.error?.message || uploadRes.status}`
-    );
-  }
-  const photoId = String(uploadData.id);
-
-  // Fetch highest-resolution public HTTPS URL hosted on Meta CDN
-  const photoInfoUrl = new URL(`${GRAPH_BASE}/${photoId}`);
-  photoInfoUrl.searchParams.set('fields', 'images');
-  photoInfoUrl.searchParams.set('access_token', pageToken);
-  const photoInfoRes = await fetch(photoInfoUrl.toString());
-  const photoInfoData = await photoInfoRes.json().catch(() => ({}));
-  const hostedImageUrl: string | undefined = photoInfoData?.images?.[0]?.source;
-
-  // 3. Publish Facebook Page Story
-  const facebookStory: DailyStoryPublishResult['facebookStory'] = { ok: false, photoId };
-  try {
-    const fbBody = new URLSearchParams({
-      access_token: pageToken,
-      photo_id: photoId,
-    });
-    const fbRes = await fetch(`${GRAPH_BASE}/${config.pageId}/photo_stories`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: fbBody.toString(),
-    });
-    const fbData = await fbRes.json().catch(() => ({}));
-    if (fbRes.ok && !fbData?.error) {
-      facebookStory.ok = true;
-      facebookStory.postId = String(fbData.post_id || fbData.id || photoId);
-    } else {
-      facebookStory.error = fbData?.error?.message || `FB Story HTTP ${fbRes.status}`;
-    }
-  } catch (err: any) {
-    facebookStory.error = err?.message || 'FB Story error';
-  }
-
-  // 4. Publish Instagram Story (media_type=STORIES)
+  // 1. Render 1080x1920 branded Story JPEG (unless feedOnly=true)
+  let hostedImageUrl: string | undefined;
+  const facebookStory: DailyStoryPublishResult['facebookStory'] = { ok: false };
   const instagramStory: DailyStoryPublishResult['instagramStory'] = { ok: false };
-  if (instagramAccountId && hostedImageUrl) {
-    try {
-      const createBody = new URLSearchParams({
-        access_token: token,
-        image_url: hostedImageUrl,
-        media_type: 'STORIES',
-      });
-      const createRes = await fetch(`${GRAPH_BASE}/${instagramAccountId}/media`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: createBody.toString(),
-      });
-      const createData = await createRes.json().catch(() => ({}));
-      if (!createRes.ok || createData?.error || !createData?.id) {
-        throw new Error(createData?.error?.message || `IG Story create HTTP ${createRes.status}`);
-      }
-      const containerId = String(createData.id);
-      await waitForIgMedia(containerId, token);
 
-      const pubBody = new URLSearchParams({
-        access_token: token,
-        creation_id: containerId,
+  if (!options?.feedOnly) {
+    const storyBuffer = await renderStoryImageBuffer(slide);
+
+    // 2. Upload unpublished photo directly to Facebook Page (gives us photo_id AND public fbcdn URL!)
+    const form = new FormData();
+    form.append('access_token', pageToken);
+    form.append('published', 'false');
+    form.append(
+      'source',
+      new Blob([new Uint8Array(storyBuffer)], { type: 'image/jpeg' }),
+      `silaprecast-story-${dateKey}-${slide.id}.jpg`
+    );
+
+    const uploadRes = await fetch(`${GRAPH_BASE}/${config.pageId}/photos`, {
+      method: 'POST',
+      body: form,
+    });
+    const uploadData = await uploadRes.json().catch(() => ({}));
+    if (!uploadRes.ok || uploadData?.error || !uploadData?.id) {
+      throw new Error(
+        `Failed to upload Story photo to Facebook: ${uploadData?.error?.message || uploadRes.status}`
+      );
+    }
+    const photoId = String(uploadData.id);
+    facebookStory.photoId = photoId;
+
+    // Fetch highest-resolution public HTTPS URL hosted on Meta CDN
+    const photoInfoUrl = new URL(`${GRAPH_BASE}/${photoId}`);
+    photoInfoUrl.searchParams.set('fields', 'images');
+    photoInfoUrl.searchParams.set('access_token', pageToken);
+    const photoInfoRes = await fetch(photoInfoUrl.toString());
+    const photoInfoData = await photoInfoRes.json().catch(() => ({}));
+    hostedImageUrl = photoInfoData?.images?.[0]?.source;
+
+    // 3. Publish Facebook Page Story
+    try {
+      const fbBody = new URLSearchParams({
+        access_token: pageToken,
+        photo_id: photoId,
       });
-      const pubRes = await fetch(`${GRAPH_BASE}/${instagramAccountId}/media_publish`, {
+      const fbRes = await fetch(`${GRAPH_BASE}/${config.pageId}/photo_stories`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: pubBody.toString(),
+        body: fbBody.toString(),
       });
-      const pubData = await pubRes.json().catch(() => ({}));
-      if (pubRes.ok && !pubData?.error && pubData?.id) {
-        instagramStory.ok = true;
-        instagramStory.mediaId = String(pubData.id);
+      const fbData = await fbRes.json().catch(() => ({}));
+      if (fbRes.ok && !fbData?.error) {
+        facebookStory.ok = true;
+        facebookStory.postId = String(fbData.post_id || fbData.id || photoId);
       } else {
-        instagramStory.error = pubData?.error?.message || `IG Story publish HTTP ${pubRes.status}`;
+        facebookStory.error = fbData?.error?.message || `FB Story HTTP ${fbRes.status}`;
       }
     } catch (err: any) {
-      instagramStory.error = err?.message || 'IG Story error';
+      facebookStory.error = err?.message || 'FB Story error';
     }
-  } else {
-    instagramStory.error = !instagramAccountId
-      ? 'No Instagram account connected'
-      : 'No hosted image URL returned';
+
+    // 4. Publish Instagram Story (media_type=STORIES)
+    if (instagramAccountId && hostedImageUrl) {
+      try {
+        const createBody = new URLSearchParams({
+          access_token: token,
+          image_url: hostedImageUrl,
+          media_type: 'STORIES',
+        });
+        const createRes = await fetch(`${GRAPH_BASE}/${instagramAccountId}/media`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: createBody.toString(),
+        });
+        const createData = await createRes.json().catch(() => ({}));
+        if (!createRes.ok || createData?.error || !createData?.id) {
+          throw new Error(createData?.error?.message || `IG Story create HTTP ${createRes.status}`);
+        }
+        const containerId = String(createData.id);
+        await waitForIgMedia(containerId, token);
+
+        const pubBody = new URLSearchParams({
+          access_token: token,
+          creation_id: containerId,
+        });
+        const pubRes = await fetch(`${GRAPH_BASE}/${instagramAccountId}/media_publish`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: pubBody.toString(),
+        });
+        const pubData = await pubRes.json().catch(() => ({}));
+        if (pubRes.ok && !pubData?.error && pubData?.id) {
+          instagramStory.ok = true;
+          instagramStory.mediaId = String(pubData.id);
+        } else {
+          instagramStory.error = pubData?.error?.message || `IG Story publish HTTP ${pubRes.status}`;
+        }
+      } catch (err: any) {
+        instagramStory.error = err?.message || 'IG Story error';
+      }
+    } else {
+      instagramStory.error = !instagramAccountId
+        ? 'No Instagram account connected'
+        : 'No hosted image URL returned';
+    }
+  }
+
+  // 4a. Publish Permanent 4:5 Feed Posts (matching Story graphic + minimal caption) to Facebook Page & Instagram Grid!
+  const facebookFeedPost: DailyStoryPublishResult['facebookFeedPost'] = { ok: false };
+  const instagramFeedPost: DailyStoryPublishResult['instagramFeedPost'] = { ok: false };
+  let hostedFeedImageUrl: string | undefined;
+
+  try {
+    const feedBuffer = await renderFeedPostImageBuffer(slide);
+    const minimalCaption = composeMinimalFeedCaption(slide);
+
+    const feedForm = new FormData();
+    feedForm.append('access_token', pageToken);
+    feedForm.append('published', 'true');
+    feedForm.append('caption', minimalCaption);
+    feedForm.append(
+      'source',
+      new Blob([new Uint8Array(feedBuffer)], { type: 'image/jpeg' }),
+      `silaprecast-post-${dateKey}-${slide.id}.jpg`
+    );
+
+    const fbFeedRes = await fetch(`${GRAPH_BASE}/${config.pageId}/photos`, {
+      method: 'POST',
+      body: feedForm,
+    });
+    const fbFeedData = await fbFeedRes.json().catch(() => ({}));
+    if (fbFeedRes.ok && !fbFeedData?.error && fbFeedData?.id) {
+      const feedPhotoId = String(fbFeedData.id);
+      facebookFeedPost.ok = true;
+      facebookFeedPost.photoId = feedPhotoId;
+      facebookFeedPost.postId = String(fbFeedData.post_id || feedPhotoId);
+
+      // Grab Meta CDN HTTPS URL of the 4:5 image for Instagram Grid post
+      const fInfoUrl = new URL(`${GRAPH_BASE}/${feedPhotoId}`);
+      fInfoUrl.searchParams.set('fields', 'images');
+      fInfoUrl.searchParams.set('access_token', pageToken);
+      const fInfoRes = await fetch(fInfoUrl.toString());
+      const fInfoData = await fInfoRes.json().catch(() => ({}));
+      hostedFeedImageUrl = fInfoData?.images?.[0]?.source;
+
+      if (instagramAccountId && hostedFeedImageUrl) {
+        try {
+          const igFeedCreate = new URLSearchParams({
+            access_token: token,
+            image_url: hostedFeedImageUrl,
+            caption: minimalCaption,
+          });
+          const igCRes = await fetch(`${GRAPH_BASE}/${instagramAccountId}/media`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: igFeedCreate.toString(),
+          });
+          const igCData = await igCRes.json().catch(() => ({}));
+          if (!igCRes.ok || igCData?.error || !igCData?.id) {
+            throw new Error(igCData?.error?.message || `IG Feed create HTTP ${igCRes.status}`);
+          }
+          const igContainerId = String(igCData.id);
+          await waitForIgMedia(igContainerId, token);
+
+          const igPubBody = new URLSearchParams({
+            access_token: token,
+            creation_id: igContainerId,
+          });
+          const igPRes = await fetch(`${GRAPH_BASE}/${instagramAccountId}/media_publish`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: igPubBody.toString(),
+          });
+          const igPData = await igPRes.json().catch(() => ({}));
+          if (igPRes.ok && !igPData?.error && igPData?.id) {
+            instagramFeedPost.ok = true;
+            instagramFeedPost.mediaId = String(igPData.id);
+          } else {
+            instagramFeedPost.error = igPData?.error?.message || `IG Feed publish HTTP ${igPRes.status}`;
+          }
+        } catch (igErr: any) {
+          instagramFeedPost.error = igErr?.message || 'IG Feed post error';
+        }
+      }
+    } else {
+      facebookFeedPost.error = fbFeedData?.error?.message || `FB Feed HTTP ${fbFeedRes.status}`;
+    }
+  } catch (feedErr: any) {
+    facebookFeedPost.error = feedErr?.message || 'Feed post render/upload error';
   }
 
   // 4b. Publish Daily Tweet to X (Twitter) with safe Kenya trending hashtags & real site photo
@@ -544,13 +731,23 @@ export async function publishDailyStory(options?: {
     // non-fatal
   }
 
+  // 4e. Safety-net sweep of any unanswered Facebook/Instagram Ad comments
+  let metaComments: MetaCommentsScanResult | undefined;
+  try {
+    metaComments = await scanAndReplyMetaComments({ dryRun: false, maxReplies: 15 });
+  } catch {
+    // non-fatal
+  }
+
   // 5. Send the exact ready-made 9:16 Story graphic to Simon (0741557960) for 1-tap WhatsApp Status!
   const whatsappToSimon: DailyStoryPublishResult['whatsappToSimon'] = { ok: false };
   if (options?.sendToSimonWhatsApp !== false && SIMON_WHATSAPP_PHONE && hostedImageUrl) {
     try {
       const statusSummary = [
-        facebookStory.ok ? 'FB Story LIVE' : 'FB pending',
-        instagramStory.ok ? 'IG Story LIVE' : 'IG pending',
+        facebookStory.ok ? 'FB Story LIVE' : null,
+        instagramStory.ok ? 'IG Story LIVE' : null,
+        facebookFeedPost.ok ? 'FB Post LIVE' : null,
+        instagramFeedPost.ok ? 'IG Post LIVE' : null,
         xPost?.ok && !xPost?.skipped ? 'X Tweet LIVE' : null,
         tiktokPost?.ok && !tiktokPost?.skipped ? 'TikTok Draft READY' : null,
       ]
@@ -586,6 +783,8 @@ export async function publishDailyStory(options?: {
           slideId: slide.id,
           fbOk: facebookStory.ok,
           igOk: instagramStory.ok,
+          fbFeedOk: facebookFeedPost.ok,
+          igFeedOk: instagramFeedPost.ok,
           waOk: whatsappToSimon.ok,
           xOk: Boolean(xPost?.ok),
           tiktokOk: Boolean(tiktokPost?.ok),
@@ -596,16 +795,20 @@ export async function publishDailyStory(options?: {
   ).catch(() => {});
 
   return {
-    ok: facebookStory.ok || instagramStory.ok,
+    ok: facebookStory.ok || instagramStory.ok || facebookFeedPost.ok || instagramFeedPost.ok,
     dateKey,
     slideIndex: nextIndex,
     slide,
     hostedImageUrl,
+    hostedFeedImageUrl,
     facebookStory,
     instagramStory,
+    facebookFeedPost,
+    instagramFeedPost,
     whatsappToSimon,
     xPost,
     tiktokPost,
     quoteFollowUps,
+    metaComments,
   };
 }
